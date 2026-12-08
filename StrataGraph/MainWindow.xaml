@@ -8,7 +8,7 @@
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
         xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
         mc:Ignorable="d"
-        Title="BZ Terrain Editor" Height="720" Width="1200" MinHeight="600" MinWidth="900">
+        Title="StrataGraph" Height="720" Width="1200" MinHeight="600" MinWidth="900">
     <mah:MetroWindow.InputBindings>
         <KeyBinding Key="Delete" Command="{Binding DeleteSelectedCommand}" />
         <KeyBinding Key="Back" Command="{Binding DeleteSelectedCommand}" />
