@@ -15,6 +15,12 @@ public static class TypeDisplay
             var element = Name(type.GetElementType()!);
             return $"{element}[{new string(',', type.GetArrayRank() - 1)}]";
         }
+        if (type.IsGenericType)
+        {
+            var rawName = type.Name.Split('`')[0];
+            var arguments = string.Join(",", type.GetGenericArguments().Select(Name));
+            return $"{rawName}<{arguments}>";
+        }
         return type.Name switch
         {
             "Object" => "Any",

@@ -35,7 +35,7 @@ public sealed class TerExportNode : Node
             throw new NodeConfigurationException(this, $"Grid {cols}x{rows} is smaller than one {clusterSize}x{clusterSize} cluster.");
 
         var hasNormal = ctx.TryGetInput<byte[,]>("normal", out var normal);
-        var hasColor = ctx.TryGetInput<ColorMapRgb24>("color", out var color);
+        var hasColor = ctx.TryGetInput<Vector3D<byte>>("color", out var color);
         var hasAlpha1 = ctx.TryGetInput<byte[,]>("alpha1", out var alpha1);
         var hasAlpha2 = ctx.TryGetInput<byte[,]>("alpha2", out var alpha2);
         var hasAlpha3 = ctx.TryGetInput<byte[,]>("alpha3", out var alpha3);
@@ -126,7 +126,7 @@ public sealed class TerExportNode : Node
                 int i = 0;
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < cols; x++)
-                        ter.ColorMap[y, x] = new Color24(color!.Rgb[i++], color.Rgb[i++], color.Rgb[i++]);
+                        ter.ColorMap[y, x] = new Color24(color!.Data[i++], color.Data[i++], color.Data[i++]);
             }
             else
             {
@@ -213,7 +213,7 @@ public sealed class TerExportNodeType : NodeType
         new PortSpec("layer1", typeof(UInt4[,]), "Tile indices for layer 1 (cluster space, optional)."),
         new PortSpec("layer2", typeof(UInt4[,]), "Tile indices for layer 2 (cluster space, optional)."),
         new PortSpec("layer3", typeof(UInt4[,]), "Tile indices for layer 3 (cluster space, optional)."),
-        new PortSpec("color", typeof(ColorMapRgb24), "Vertex colors (optional)."),
+        new PortSpec("color", typeof(Vector3D<byte>), "Vertex colors (optional)."),
         new PortSpec("alpha1", typeof(byte[,]), "Alpha of tile layer 1 (UInt8[,], optional)."),
         new PortSpec("alpha2", typeof(byte[,]), "Alpha of tile layer 2 (UInt8[,], optional)."),
         new PortSpec("alpha3", typeof(byte[,]), "Alpha of tile layer 3 (UInt8[,], optional)."),

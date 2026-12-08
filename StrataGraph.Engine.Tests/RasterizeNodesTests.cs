@@ -256,19 +256,19 @@ public class RasterizeNodesTests
     [Fact]
     public async Task Rgba32_SplitThenRasterize_RoundTrips()
     {
-        // ColorMapRgba32 -> Split UInt8 RGBA -> Rasterize RGBA32 (UInt8) returns the original bytes
+        // Vector4D<byte> -> Split UInt8 RGBA -> Rasterize RGBA32 (UInt8) returns the original bytes
         // (the data spans 0..255, so the auto range is the full byte range: values pass through).
         byte[] rgba = { 0, 255, 128, 64, 200, 33, 77, 12, 42, 91, 150, 255, 10, 20, 30, 0 }; // 2x2
-        var map = new ColorMapRgba32(2, 2, rgba);
+        var map = new Vector4D<byte>(2, 2, rgba);
         var registry = StandardNodes.Create();
         var graph = new Graph();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgba-src", null,
-            new[] { new PortSpec("color", typeof(ColorMapRgba32)) },
+            new[] { new PortSpec("color", typeof(Vector4D<byte>)) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["color"] = map })).Create());
         var split = graph.AddNode(registry["color.split.rgba32"].Create());
         var rasterize = graph.AddNode(registry["rasterize.rgba32.uint8"].Create());
-        graph.Connect(source.Output<ColorMapRgba32>("color"), split.Input<ColorMapRgba32>("color"));
+        graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("color"));
         graph.Connect(split.Output<byte[,]>("r"), rasterize.Input<byte[,]>("r"));
         graph.Connect(split.Output<byte[,]>("g"), rasterize.Input<byte[,]>("g"));
         graph.Connect(split.Output<byte[,]>("b"), rasterize.Input<byte[,]>("b"));

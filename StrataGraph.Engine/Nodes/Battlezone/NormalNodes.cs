@@ -10,7 +10,7 @@ internal static class NormalOutputs
 {
     public static ValueTask<IReadOnlyDictionary<string, object?>> Of(int w, int h, float[] rgb)
         => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
-            new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = new Vector3F32(w, h, rgb) });
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = new Vector3D<float>(w, h, rgb) });
 
     public static ValueTask<IReadOnlyDictionary<string, object?>> Null()
         => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
@@ -67,7 +67,7 @@ public sealed class NormalDecodeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(Vector3F32), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        new PortSpec("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
     };
 
     public override Node Create() => new NormalDecodeNode(this);
@@ -84,7 +84,7 @@ public sealed class NormalEncodeNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (!ctx.TryGetInput<Vector3F32>("normal", out var normal))
+        if (!ctx.TryGetInput<Vector3D<float>>("normal", out var normal))
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["stored"] = null }); // no data -> null
 
@@ -95,7 +95,7 @@ public sealed class NormalEncodeNode : Node
         {
             cancellation.ThrowIfCancellationRequested();
             for (int x = 0; x < w; x++)
-                stored[y, x] = TerrainMath.EncodeStoredNormal(normal.Rgb[i++], normal.Rgb[i++], normal.Rgb[i++]);
+                stored[y, x] = TerrainMath.EncodeStoredNormal(normal.Data[i++], normal.Data[i++], normal.Data[i++]);
         }
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["stored"] = stored });
@@ -114,7 +114,7 @@ public sealed class NormalEncodeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(Vector3F32), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        new PortSpec("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
@@ -180,7 +180,7 @@ public sealed class NormalGenerateNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(Vector3F32), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        new PortSpec("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
     };
 
     public override Node Create() => new NormalGenerateNode(this);

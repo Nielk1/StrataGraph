@@ -87,7 +87,7 @@ public sealed class TerImportNode : Node
         return result;
     }
 
-    public static ColorMapRgb24? ToColorMap(Color24[,]? source)
+    public static Vector3D<byte>? ToColorMap(Color24[,]? source)
     {
         if (source is null) return null;
         int h = source.GetLength(0), w = source.GetLength(1);
@@ -101,7 +101,7 @@ public sealed class TerImportNode : Node
                 rgb[i++] = c.G;
                 rgb[i++] = c.B;
             }
-        return new ColorMapRgb24(w, h, rgb);
+        return new Vector3D<byte>(w, h, rgb);
     }
 
     /// <summary>Unpacks one bit of the per-vertex <see cref="CellType"/> into a per-vertex boolean map.</summary>
@@ -150,7 +150,7 @@ public sealed class TerImportNodeType : NodeType
         new PortSpec("layer1", typeof(UInt4[,]), "Texture index map, layer 1 (cluster space)."),
         new PortSpec("layer2", typeof(UInt4[,]), "Texture index map, layer 2 (cluster space)."),
         new PortSpec("layer3", typeof(UInt4[,]), "Texture index map, layer 3 (cluster space)."),
-        new PortSpec("color", typeof(ColorMapRgb24), "Vertex colors."),
+        new PortSpec("color", typeof(Vector3D<byte>), "Vertex colors."),
         new PortSpec("alpha1", typeof(byte[,]), "Alpha of tile layer 1 (UInt8[,])."),
         new PortSpec("alpha2", typeof(byte[,]), "Alpha of tile layer 2 (UInt8[,])."),
         new PortSpec("alpha3", typeof(byte[,]), "Alpha of tile layer 3 (UInt8[,])."),
