@@ -166,7 +166,7 @@ public sealed class Rgba32SplitNodeType : NodeType
     public override Node Create() => new Rgba32SplitNode(this);
 }
 
-/// <summary>Splits a Float32 RGB map into its R, G, B float channels.</summary>
+/// <summary>Splits a Vector3F32 map into its R, G, B float channels.</summary>
 public sealed class RgbF32SplitNode : Node
 {
     internal RgbF32SplitNode(NodeType type) : base(type) { }
@@ -174,7 +174,7 @@ public sealed class RgbF32SplitNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (!ctx.TryGetInput<ColorMapRgbF32>("color", out var color))
+        if (!ctx.TryGetInput<Vector3F32>("color", out var color))
             return ColorNodeOutputs.NullChannels(false); // no data -> null channels
 
         int w = color.W, h = color.H;
@@ -185,18 +185,18 @@ public sealed class RgbF32SplitNode : Node
     }
 }
 
-/// <summary>The "color.split.rgbf32" node type: Float32 RGB map -> R/G/B float channels.</summary>
+/// <summary>The "color.split.rgbf32" node type: Vector3F32 map -> R/G/B float channels.</summary>
 [NodeExport]
 public sealed class RgbF32SplitNodeType : NodeType
 {
     public RgbF32SplitNodeType() : base("color.split.rgbf32") { }
 
-    public override string Name => "Split Float32 RGB";
-    public override string? Description => "Splits a Float32 RGB map into its R, G and B float channels.";
+    public override string Name => "Split Vector3F32";
+    public override string? Description => "Splits a Vector3F32 map into its R, G and B float channels.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("color", typeof(ColorMapRgbF32), "The RGB float map to split."),
+        new PortSpec("color", typeof(Vector3F32), "The Vector3F32 map to split."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
@@ -345,7 +345,7 @@ public sealed class Rgba32ComposeNodeType : NodeType
     public override Node Create() => new Rgba32ComposeNode(this);
 }
 
-/// <summary>Composes R, G, B float channels into a Float32 RGB map (all channels must be the same size).</summary>
+/// <summary>Composes R, G, B float channels into a Vector3F32 map (all channels must be the same size).</summary>
 public sealed class RgbF32ComposeNode : Node
 {
     internal RgbF32ComposeNode(NodeType type) : base(type) { }
@@ -361,18 +361,18 @@ public sealed class RgbF32ComposeNode : Node
             throw new NodeConfigurationException(this, "'r', 'g' and 'b' must be the same size.");
 
         int h = r.GetLength(0), w = r.GetLength(1);
-        return ColorNodeOutputs.Color(new ColorMapRgbF32(w, h, ColorMapChannels.Combine32(w, h, 3, new System.Array[] { r, g, b })));
+        return ColorNodeOutputs.Color(new Vector3F32(w, h, ColorMapChannels.Combine32(w, h, 3, new System.Array[] { r, g, b })));
     }
 }
 
-/// <summary>The "color.compose.rgbf32" node type: R/G/B float channels -> Float32 RGB map.</summary>
+/// <summary>The "color.compose.rgbf32" node type: R/G/B float channels -> Vector3F32 map.</summary>
 [NodeExport]
 public sealed class RgbF32ComposeNodeType : NodeType
 {
     public RgbF32ComposeNodeType() : base("color.compose.rgbf32") { }
 
-    public override string Name => "Compose Float32 RGB";
-    public override string? Description => "Composes R, G and B float channels (same size) into a Float32 RGB map.";
+    public override string Name => "Compose Vector3F32";
+    public override string? Description => "Composes R, G and B float channels (same size) into a Vector3F32 map.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
@@ -383,7 +383,7 @@ public sealed class RgbF32ComposeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("color", typeof(ColorMapRgbF32), "The composed RGB float map."),
+        new PortSpec("color", typeof(Vector3F32), "The composed Vector3F32 map."),
     };
 
     public override Node Create() => new RgbF32ComposeNode(this);

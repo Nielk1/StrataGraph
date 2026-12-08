@@ -17,7 +17,7 @@ public class NodeDiscoveryTests
         {
             "CoalesceNodeType", "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "RasterizeRgbNodeType", "Rgb24ComposeNodeType", "Rgb24SplitNodeType", "RgbF32ComposeNodeType", "RgbF32SplitNodeType",
+            "Rgb24ComposeNodeType", "Rgb24SplitNodeType", "RgbF32ComposeNodeType", "RgbF32SplitNodeType",
             "Rgba32ComposeNodeType", "Rgba32SplitNodeType", "RgbaF32ComposeNodeType", "RgbaF32SplitNodeType",
             "SaveImageNodeType", "TerExportNodeType", "TerImportNodeType", "TextNodeType", "UpsampleNodeType",
         }, names);
@@ -36,10 +36,10 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 21 discovered + 6 values + 8 extents + 8 rasterize + 8 casts
+        // 20 discovered + 6 values + 8 extents + 8 scalar rasterize + 8 RGB24 + 8 RGBA32 + 8 casts
         // + 5 value nodes auto-created by the [NodeFactory] enum factory (ImageFormat, UVMode,
         // TileSymmetry, TileScale and UpsampleMode appear on built-in node ports).
-        Assert.Equal(21 + 6 + 8 + 8 + 8 + 5, registry.Count);
+        Assert.Equal(20 + 6 + 8 + 8 + 8 + 8 + 8 + 5, registry.Count);
     }
 
     [Fact]

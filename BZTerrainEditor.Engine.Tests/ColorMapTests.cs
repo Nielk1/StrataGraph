@@ -12,12 +12,12 @@ public class ColorMapTests
     [Fact]
     public void MapRecords_ValidatePayloadLength()
     {
-        Assert.Throws<ArgumentException>(() => new ColorMapRgbF32(2, 2, new float[5]));
+        Assert.Throws<ArgumentException>(() => new Vector3F32(2, 2, new float[5]));
         Assert.Throws<ArgumentException>(() => new ColorMapRgba32(2, 2, new byte[7]));
         Assert.Throws<ArgumentException>(() => new ColorMapRgbaF32(2, 2, new float[9]));
         Assert.Throws<ArgumentException>(() => new ColorMapRgb24(2, 2, new byte[5]));
 
-        Assert.Equal(12, new ColorMapRgbF32(2, 2, new float[12]).Rgb.Length);
+        Assert.Equal(12, new Vector3F32(2, 2, new float[12]).Rgb.Length);
         Assert.Equal(16, new ColorMapRgba32(2, 2, new byte[16]).Rgba.Length);
         Assert.Equal(16, new ColorMapRgbaF32(2, 2, new float[16]).Rgba.Length);
     }
@@ -79,15 +79,15 @@ public class ColorMapTests
     public async Task RgbF32_SplitThenCompose_RoundTrips()
     {
         float[] rgb = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f, 0.5f, 0.25f }; // 2x2
-        var map = new ColorMapRgbF32(2, 2, rgb);
+        var map = new Vector3F32(2, 2, rgb);
 
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgbf32", null,
-            new[] { new PortSpec("color", typeof(ColorMapRgbF32)) }, (ctx, ct) => Value("color", map)).Create());
+            new[] { new PortSpec("color", typeof(Vector3F32)) }, (ctx, ct) => Value("color", map)).Create());
         var split = graph.AddNode(registry["color.split.rgbf32"].Create());
         var compose = graph.AddNode(registry["color.compose.rgbf32"].Create());
-        graph.Connect(source.Output<ColorMapRgbF32>("color"), split.Input<ColorMapRgbF32>("color"));
+        graph.Connect(source.Output<Vector3F32>("color"), split.Input<Vector3F32>("color"));
         graph.Connect(split.Output<float[,]>("r"), compose.Input<float[,]>("r"));
         graph.Connect(split.Output<float[,]>("g"), compose.Input<float[,]>("g"));
         graph.Connect(split.Output<float[,]>("b"), compose.Input<float[,]>("b"));
@@ -95,7 +95,7 @@ public class ColorMapTests
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(split);
         Assert.Equal(0.6f, ((float[,])evaluator.TryGetOutput(split, "b")!)[0, 1]); // first row, second pixel
-        var roundTripped = (ColorMapRgbF32)await evaluator.PullAsync<ColorMapRgbF32>(compose.Output<ColorMapRgbF32>("color"));
+        var roundTripped = (Vector3F32)await evaluator.PullAsync<Vector3F32>(compose.Output<Vector3F32>("color"));
         Assert.Equal(rgb, roundTripped.Rgb);
     }
 
@@ -147,9 +147,9 @@ public class ColorMapTests
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.nullcolor", null,
-            new[] { new PortSpec("color", typeof(ColorMapRgbF32)) }, (ctx, ct) => Value("color", null)).Create());
+            new[] { new PortSpec("color", typeof(Vector3F32)) }, (ctx, ct) => Value("color", null)).Create());
         var split = graph.AddNode(registry["color.split.rgbf32"].Create());
-        graph.Connect(source.Output<ColorMapRgbF32>("color"), split.Input<ColorMapRgbF32>("color"));
+        graph.Connect(source.Output<Vector3F32>("color"), split.Input<Vector3F32>("color"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(split);
@@ -166,8 +166,8 @@ public class ColorMapTests
         Assert.Equal("Compose UInt8 RGB", registry["color.compose.rgb24"].Name);
         Assert.Equal("Split UInt8 RGBA", registry["color.split.rgba32"].Name);
         Assert.Equal("Compose UInt8 RGBA", registry["color.compose.rgba32"].Name);
-        Assert.Equal("Split Float32 RGB", registry["color.split.rgbf32"].Name);
-        Assert.Equal("Compose Float32 RGB", registry["color.compose.rgbf32"].Name);
+        Assert.Equal("Split Vector3F32", registry["color.split.rgbf32"].Name);
+        Assert.Equal("Compose Vector3F32", registry["color.compose.rgbf32"].Name);
         Assert.Equal("Split Float32 RGBA", registry["color.split.rgbaf32"].Name);
         Assert.Equal("Compose Float32 RGBA", registry["color.compose.rgbaf32"].Name);
     }

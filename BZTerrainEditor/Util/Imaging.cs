@@ -7,7 +7,7 @@ namespace BZTerrainEditor.Util;
 /// <summary>Converts engine image types into WPF bitmaps (the engine itself stays UI-free).</summary>
 public static class Imaging
 {
-    /// <summary>A frozen WPF bitmap for an <see cref="ImageMap8"/> ("gray8" → Gray8, "rgb24" → Bgr24).</summary>
+    /// <summary>A frozen WPF bitmap for an <see cref="ImageMap8"/> ("gray8" → Gray8, "rgb24" → Bgr24, "rgba32" → Bgra32).</summary>
     public static BitmapSource ToBitmapSource(ImageMap8 map)
     {
         if (map is null) throw new ArgumentNullException(nameof(map));
@@ -24,6 +24,23 @@ public static class Imaging
                 bgr[i + 2] = map.Pixels[i];
             }
             var bmp = BitmapSource.Create(map.W, map.H, 96, 96, PixelFormats.Bgr24, null, bgr, rowBytes);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        if (map.Format == "rgba32")
+        {
+            // WPF's Bgra32 packs bytes B,G,R,A; ours are R,G,B,A — swap R and B.
+            int rowBytes = map.W * 4;
+            var bgra = new byte[map.H * rowBytes];
+            for (int i = 0; i < map.Pixels.Length; i += 4)
+            {
+                bgra[i] = map.Pixels[i + 2];
+                bgra[i + 1] = map.Pixels[i + 1];
+                bgra[i + 2] = map.Pixels[i];
+                bgra[i + 3] = map.Pixels[i + 3];
+            }
+            var bmp = BitmapSource.Create(map.W, map.H, 96, 96, PixelFormats.Bgra32, null, bgra, rowBytes);
             bmp.Freeze();
             return bmp;
         }

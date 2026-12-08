@@ -16,13 +16,6 @@ public class RasterizeNodesTests
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = data })).Create();
 
-    /// <summary>A source node with an object-typed "value" output carrying a boxed value (or null).</summary>
-    private static Node Source(string id, object? value)
-        => new TestFunctionNodeType(id, null,
-            new[] { new PortSpec("value", typeof(object)) },
-            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
-                new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = value })).Create();
-
     /// <summary>A source node with an ImageMap8 "image" output.</summary>
     private static Node ImageSource(string id, ImageMap8? image)
         => new TestFunctionNodeType(id, null,
@@ -40,15 +33,53 @@ public class RasterizeNodesTests
         return await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
     }
 
-    private static Graph RgbGraph(object? r, object? g, object? b, out Node rasterize)
+    private static Graph Rgb24Graph<T>(T[,] r, T[,] g, T[,] b, out Node rasterize) where T : struct
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        rasterize = graph.AddNode(registry["rasterize.rgb"].Create());
-        graph.Connect(graph.AddNode(Source("test.rgb-r", r)).Output<object>("value"), rasterize.Input<object>("r"));
-        graph.Connect(graph.AddNode(Source("test.rgb-g", g)).Output<object>("value"), rasterize.Input<object>("g"));
-        graph.Connect(graph.AddNode(Source("test.rgb-b", b)).Output<object>("value"), rasterize.Input<object>("b"));
+        var shortName = StandardNodes.RasterizeShortName(typeof(T)) ?? throw new InvalidOperationException("not a rasterizable type");
+        rasterize = graph.AddNode(registry[$"rasterize.rgb24.{shortName}"].Create());
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgb24-r-{shortName}", r)).Output<T[,]>("value"), rasterize.Input<T[,]>("r"));
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgb24-g-{shortName}", g)).Output<T[,]>("value"), rasterize.Input<T[,]>("g"));
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgb24-b-{shortName}", b)).Output<T[,]>("value"), rasterize.Input<T[,]>("b"));
         return graph;
+    }
+
+    private static Graph Rgba32Graph<T>(T[,] r, T[,] g, T[,] b, T[,] a, out Node rasterize) where T : struct
+    {
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var shortName = StandardNodes.RasterizeShortName(typeof(T)) ?? throw new InvalidOperationException("not a rasterizable type");
+        rasterize = graph.AddNode(registry[$"rasterize.rgba32.{shortName}"].Create());
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgba32-r-{shortName}", r)).Output<T[,]>("value"), rasterize.Input<T[,]>("r"));
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgba32-g-{shortName}", g)).Output<T[,]>("value"), rasterize.Input<T[,]>("g"));
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgba32-b-{shortName}", b)).Output<T[,]>("value"), rasterize.Input<T[,]>("b"));
+        graph.Connect(graph.AddNode(Source2D<T>($"test.rgba32-a-{shortName}", a)).Output<T[,]>("value"), rasterize.Input<T[,]>("a"));
+        return graph;
+    }
+
+    [Fact]
+    public void Rgb24_NamesAndDefaults_PerType()
+    {
+        var registry = StandardNodes.Create();
+        Assert.Equal("Rasterize RGB24 (Float32)", registry["rasterize.rgb24.float32"].Name);
+        Assert.Equal("Rasterize RGB24 (Float64)", registry["rasterize.rgb24.float64"].Name);
+        Assert.Equal("Rasterize RGB24 (UInt8)", registry["rasterize.rgb24.uint8"].Name);
+        Assert.Equal("Rasterize RGBA32 (Float32)", registry["rasterize.rgba32.float32"].Name);
+        Assert.Equal("Rasterize RGBA32 (UInt8)", registry["rasterize.rgba32.uint8"].Name);
+
+        // Decimal types default to the 0..1 display range.
+        Assert.Equal(0f, registry["rasterize.rgb24.float32"].Inputs.Single(p => p.Name == "min").DefaultValue);
+        Assert.Equal(1f, registry["rasterize.rgb24.float32"].Inputs.Single(p => p.Name == "max").DefaultValue);
+        Assert.Equal(0.0, registry["rasterize.rgb24.float64"].Inputs.Single(p => p.Name == "min").DefaultValue);
+        Assert.Equal(1.0, registry["rasterize.rgb24.float64"].Inputs.Single(p => p.Name == "max").DefaultValue);
+        // Integer types default to their minimum/maximum possible values.
+        Assert.Equal((byte)0, registry["rasterize.rgb24.uint8"].Inputs.Single(p => p.Name == "min").DefaultValue);
+        Assert.Equal((byte)255, registry["rasterize.rgb24.uint8"].Inputs.Single(p => p.Name == "max").DefaultValue);
+        Assert.Equal(new UInt4(0), registry["rasterize.rgb24.uint4"].Inputs.Single(p => p.Name == "min").DefaultValue);
+        Assert.Equal(new UInt4(15), registry["rasterize.rgb24.uint4"].Inputs.Single(p => p.Name == "max").DefaultValue);
+        Assert.Equal(short.MinValue, registry["rasterize.rgb24.int16"].Inputs.Single(p => p.Name == "min").DefaultValue);
+        Assert.Equal(short.MaxValue, registry["rasterize.rgb24.int16"].Inputs.Single(p => p.Name == "max").DefaultValue);
     }
 
     [Fact]
@@ -94,44 +125,73 @@ public class RasterizeNodesTests
     }
 
     [Fact]
-    public async Task Rgb_ThreeByteChannels_ProducesExactPixels()
+    public async Task Rgb24_Uint8_ThreeByteChannels_ProducesExactPixels()
     {
-        var graph = RgbGraph(new byte[,] { { 255, 0 } }, new byte[,] { { 10, 20 } }, new byte[,] { { 1, 2 } }, out var rasterize);
-        rasterize.SetValue("min", 0.0); // shared 0-255 range: byte channels pass through untouched
-        rasterize.SetValue("max", 255.0);
+        // min/max at the full byte range = auto; the data spans 0..255, so channels pass through untouched.
+        var graph = Rgb24Graph<byte>(new byte[,] { { 255, 0 } }, new byte[,] { { 10, 20 } }, new byte[,] { { 1, 2 } }, out var rasterize);
+        rasterize.SetValue("min", (byte)0);
+        rasterize.SetValue("max", (byte)255);
         var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
         Assert.Equal("rgb24", image.Format);
         Assert.Equal(new byte[] { 255, 10, 1, 0, 20, 2 }, image.Pixels);
     }
 
     [Fact]
-    public async Task Rgb_MixedTypes_EachChannelAutoScalesToFullRange()
+    public async Task Rgb24_Float32_DefaultRangeIsZeroToOne_ClampsOutOfRange()
     {
-        // Different element type (and range) per channel; each must end up spanning 0..255 on its own.
-        var graph = RgbGraph(
-            new sbyte[,] { { 0, 1 } },
-            new float[,] { { 0f, 1000f } },
-            new UInt4[,] { { new UInt4(0), new UInt4(15) } },
+        // min/max left at their defaults (0/1): out-of-range values clamp to black/white —
+        // floats do NOT auto-scale to their data range by default.
+        var graph = Rgb24Graph<float>(
+            new float[,] { { -1f, 0f, 0.5f, 2f } },
+            new float[,] { { 0f, 0.25f, 0.75f, 1f } },
+            new float[,] { { 0f, 0.5f, 0.5f, 0f } },
             out var rasterize);
         var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
-        Assert.Equal(new byte[] { 0, 0, 0, 255, 255, 255 }, image.Pixels);
+        Assert.Equal("rgb24", image.Format);
+        // pixels: [r0,g0,b0, r1,g1,b1, r2,g2,b2, r3,g3,b3]
+        Assert.Equal(0, image.Pixels[0]);     // r[0] = -1 clamps to black
+        Assert.Equal(255, image.Pixels[9]);   // r[3] = 2 clamps to white
+        Assert.Equal(63, image.Pixels[4]);    // g[1] = 0.25
+        Assert.Equal(255, image.Pixels[10]);  // g[3] = 1
+        Assert.Equal(127, image.Pixels[5]);   // b[1] = 0.5
     }
 
     [Fact]
-    public async Task Rgb_SharedMinMaxClampsOutOfRangeValues()
+    public async Task Rgb24_Uint8_AutoRange_SpansEveryChannel()
+    {
+        // Left at their defaults (the type's own 0/255) = auto: the shared range spans all three
+        // channels, so narrow channels keep their absolute values.
+        var graph = Rgb24Graph<byte>(
+            new byte[,] { { 0, 255 } },
+            new byte[,] { { 127, 128 } },
+            new byte[,] { { 10, 20 } },
+            out var rasterize);
+        var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
+        Assert.Equal(127, image.Pixels[1]);  // green 127/255
+        Assert.Equal(10, image.Pixels[2]);   // blue stays 10
+        Assert.Equal(20, image.Pixels[5]);   // blue stays 20
+    }
+
+    [Fact]
+    public async Task Rgb24_Uint8_SharedMinMaxClampsOutOfRangeValues()
     {
         var channel = new byte[,] { { 0, 5, 10, 20 } };
-        var graph = RgbGraph(channel, channel, channel, out var rasterize);
-        rasterize.SetValue("min", 0.0);
-        rasterize.SetValue("max", 10.0);
+        var graph = Rgb24Graph<byte>(channel, channel, channel, out var rasterize);
+        rasterize.SetValue("min", (byte)0);
+        rasterize.SetValue("max", (byte)10);
         var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
         Assert.Equal(new byte[] { 0, 0, 0, 127, 127, 127, 255, 255, 255, 255, 255, 255 }, image.Pixels);
     }
 
     [Fact]
-    public async Task Rgb_MissingChannel_IsNulled()
+    public async Task Rgb24_MissingChannel_IsNulled()
     {
-        var graph = RgbGraph(new byte[,] { { 1, 2 } }, null, new byte[,] { { 3, 4 } }, out var rasterize);
+        // Leave the green channel unconnected: the node has no data for it, so it emits a null image.
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var rasterize = graph.AddNode(registry["rasterize.rgb24.uint8"].Create());
+        graph.Connect(graph.AddNode(Source2D<byte>("test.ras-r", new byte[,] { { 1, 2 } })).Output<byte[,]>("value"), rasterize.Input<byte[,]>("r"));
+        graph.Connect(graph.AddNode(Source2D<byte>("test.ras-b", new byte[,] { { 3, 4 } })).Output<byte[,]>("value"), rasterize.Input<byte[,]>("b"));
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(rasterize);
         Assert.Null(evaluator.TryGetOutput(rasterize, "image"));
@@ -139,34 +199,83 @@ public class RasterizeNodesTests
     }
 
     [Fact]
-    public async Task Rgb_ScalarChannel_IsNulled()
+    public void Rgb24_WrongElementType_CannotBeConnected()
     {
-        var graph = RgbGraph(42, new byte[,] { { 1 } }, new byte[,] { { 1 } }, out var rasterize);
-        var ex = await Record.ExceptionAsync(async () => await new GraphEvaluator(graph).PullNodeAsync(rasterize));
-        Assert.Equal(NodeStatus.Nulled, rasterize.Status); // an unusable input is a soft fault in this engine
-        var nce = Assert.IsType<NodeConfigurationException>(ex);
-        Assert.Contains("'r'", nce.Message);
-        Assert.Contains("Int32", nce.Message);
+        // The channels are strictly typed (byte), so a different element type is rejected at
+        // connect time rather than leaking through as a runtime fault.
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var rasterize = graph.AddNode(registry["rasterize.rgb24.uint8"].Create());
+        var wrongType = graph.AddNode(Source2D<int>("test.ras-wrong", new int[,] { { 1, 2 } }));
+        var ex = Record.Exception(() => graph.Connect(wrongType.Output<int[,]>("value"), rasterize.Input<byte[,]>("r")));
+        Assert.IsType<TypeMismatchException>(ex);
     }
 
     [Fact]
-    public async Task Rgb_NonCountableChannel_IsNulled()
+    public async Task Rgb24_MismatchedChannelSizes_Fails()
     {
-        var graph = RgbGraph(new bool[,] { { true } }, new byte[,] { { 1 } }, new byte[,] { { 1 } }, out var rasterize);
-        var ex = await Record.ExceptionAsync(async () => await new GraphEvaluator(graph).PullNodeAsync(rasterize));
-        Assert.Equal(NodeStatus.Nulled, rasterize.Status);
-        var nce = Assert.IsType<NodeConfigurationException>(ex);
-        Assert.Contains("'r'", nce.Message);
-        Assert.Contains("2D array", nce.Message);
-    }
-
-    [Fact]
-    public async Task Rgb_SizeMismatch_IsNulled()
-    {
-        var graph = RgbGraph(new byte[,] { { 1, 2 } }, new byte[,] { { 1 } }, new byte[,] { { 1 } }, out var rasterize);
+        var graph = Rgb24Graph<byte>(new byte[,] { { 1, 2 } }, new byte[,] { { 1 } }, new byte[,] { { 1 } }, out var rasterize);
         var ex = await Record.ExceptionAsync(async () => await new GraphEvaluator(graph).PullNodeAsync(rasterize));
         Assert.Equal(NodeStatus.Nulled, rasterize.Status);
         Assert.Contains("same size", Assert.IsType<NodeConfigurationException>(ex).Message);
+    }
+
+    [Fact]
+    public async Task Rgba32_Uint8_FourByteChannels_ProducesExactPixels()
+    {
+        // min/max at the full byte range = auto; the data spans 0..255, so channels pass through untouched.
+        var graph = Rgba32Graph<byte>(
+            new byte[,] { { 255, 0 } },
+            new byte[,] { { 10, 20 } },
+            new byte[,] { { 1, 2 } },
+            new byte[,] { { 128, 64 } },
+            out var rasterize);
+        rasterize.SetValue("min", (byte)0);
+        rasterize.SetValue("max", (byte)255);
+        var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
+        Assert.Equal("rgba32", image.Format);
+        Assert.Equal(new byte[] { 255, 10, 1, 128, 0, 20, 2, 64 }, image.Pixels);
+    }
+
+    [Fact]
+    public async Task Rgba32_MissingChannel_IsNulled()
+    {
+        // Leave the alpha channel unconnected: the node has no data for it, so it emits a null image.
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var rasterize = graph.AddNode(registry["rasterize.rgba32.uint8"].Create());
+        graph.Connect(graph.AddNode(Source2D<byte>("test.rgba-r", new byte[,] { { 1 } })).Output<byte[,]>("value"), rasterize.Input<byte[,]>("r"));
+        graph.Connect(graph.AddNode(Source2D<byte>("test.rgba-g", new byte[,] { { 1 } })).Output<byte[,]>("value"), rasterize.Input<byte[,]>("g"));
+        graph.Connect(graph.AddNode(Source2D<byte>("test.rgba-b", new byte[,] { { 1 } })).Output<byte[,]>("value"), rasterize.Input<byte[,]>("b"));
+        var evaluator = new GraphEvaluator(graph);
+        await evaluator.PullNodeAsync(rasterize);
+        Assert.Null(evaluator.TryGetOutput(rasterize, "image"));
+        Assert.Equal(NodeStatus.Nulled, rasterize.Status);
+    }
+
+    [Fact]
+    public async Task Rgba32_SplitThenRasterize_RoundTrips()
+    {
+        // ColorMapRgba32 -> Split UInt8 RGBA -> Rasterize RGBA32 (UInt8) returns the original bytes
+        // (the data spans 0..255, so the auto range is the full byte range: values pass through).
+        byte[] rgba = { 0, 255, 128, 64, 200, 33, 77, 12, 42, 91, 150, 255, 10, 20, 30, 0 }; // 2x2
+        var map = new ColorMapRgba32(2, 2, rgba);
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var source = graph.AddNode(new TestFunctionNodeType("test.rgba-src", null,
+            new[] { new PortSpec("color", typeof(ColorMapRgba32)) },
+            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["color"] = map })).Create());
+        var split = graph.AddNode(registry["color.split.rgba32"].Create());
+        var rasterize = graph.AddNode(registry["rasterize.rgba32.uint8"].Create());
+        graph.Connect(source.Output<ColorMapRgba32>("color"), split.Input<ColorMapRgba32>("color"));
+        graph.Connect(split.Output<byte[,]>("r"), rasterize.Input<byte[,]>("r"));
+        graph.Connect(split.Output<byte[,]>("g"), rasterize.Input<byte[,]>("g"));
+        graph.Connect(split.Output<byte[,]>("b"), rasterize.Input<byte[,]>("b"));
+        graph.Connect(split.Output<byte[,]>("a"), rasterize.Input<byte[,]>("a"));
+        var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
+        Assert.Equal("rgba32", image.Format);
+        Assert.Equal(rgba, image.Pixels);
     }
 
     private static Graph DecomposeGraph(ImageMap8? image, out Node decompose)
@@ -215,17 +324,17 @@ public class RasterizeNodesTests
     [Fact]
     public async Task Decompose_ThenRgbRasterize_RoundTrips()
     {
+        // The data spans 0..255, so the rasterizer's auto range is the full byte range and the
+        // decomposed bytes pass through untouched (a byte-exact round trip).
         var registry = StandardNodes.Create();
         var graph = new Graph();
         var decompose = graph.AddNode(registry["image.decompose"].Create());
-        var rgb = graph.AddNode(registry["rasterize.rgb"].Create());
-        rgb.SetValue("min", 0.0); // shared 0-255 range: the decomposed bytes pass through untouched
-        rgb.SetValue("max", 255.0);
-        var original = new ImageMap8(2, 1, new byte[] { 10, 20, 30, 40, 50, 60 }, "rgb24");
+        var rgb = graph.AddNode(registry["rasterize.rgb24.uint8"].Create());
+        var original = new ImageMap8(2, 2, new byte[] { 0, 128, 255, 10, 20, 30, 40, 50, 60, 70, 80, 90 }, "rgb24");
         graph.Connect(graph.AddNode(ImageSource("test.img-src", original)).Output<ImageMap8>("image"), decompose.Input<ImageMap8>("image"));
-        graph.Connect(decompose.Output<byte[,]>("r"), rgb.Input<object>("r"));
-        graph.Connect(decompose.Output<byte[,]>("g"), rgb.Input<object>("g"));
-        graph.Connect(decompose.Output<byte[,]>("b"), rgb.Input<object>("b"));
+        graph.Connect(decompose.Output<byte[,]>("r"), rgb.Input<byte[,]>("r"));
+        graph.Connect(decompose.Output<byte[,]>("g"), rgb.Input<byte[,]>("g"));
+        graph.Connect(decompose.Output<byte[,]>("b"), rgb.Input<byte[,]>("b"));
         var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rgb.Output<ImageMap8>("image"));
         Assert.Equal("rgb24", image.Format);
         Assert.Equal(original.Pixels, image.Pixels);
@@ -324,5 +433,29 @@ public class RasterizeNodesTests
         Assert.Equal(0, image.Pixels[0]);
         Assert.InRange(image.Pixels[1], 127, 128);
         Assert.Equal(255, image.Pixels[2]);
+    }
+
+    // ── colorMode regression: a changed colorMode must be reflected when the graph is re-run ──
+
+    [Fact]
+    public async Task Uint4_ColorModeChange_IsReflectedOnRerun()
+    {
+        // Greyscale then Hue on the SAME node/evaluator: the re-run must produce the (different)
+        // hue image, not replay the cached grey one.
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var data = new UInt4[,] { { new UInt4(0), new UInt4(7), new UInt4(15) } };
+        var rasterize = graph.AddNode(registry["rasterize.uint4"].Create());
+        graph.Connect(graph.AddNode(Source2D<UInt4>("test.cmode-src", data)).Output<UInt4[,]>("value"),
+            rasterize.Input<UInt4[,]>("value"));
+
+        var evaluator = new GraphEvaluator(graph);
+        var grey = await evaluator.PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
+        Assert.Equal("gray8", grey.Format);
+
+        rasterize.SetValue("colorMode", PreviewColorMode.Hue);
+        var hue = await evaluator.PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
+        Assert.Equal("rgb24", hue.Format);
+        Assert.NotEqual(grey.Pixels, hue.Pixels);
     }
 }

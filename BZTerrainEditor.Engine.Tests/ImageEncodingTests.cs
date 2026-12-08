@@ -17,6 +17,9 @@ public class ImageEncodingTests
     // rgb24: 2x2 = [[(1,2,3),(4,5,6)], [(7,8,9),(10,11,12)]]
     private static ImageMap8 Rgb2x2() => new(2, 2, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }, "rgb24");
 
+    // rgba32: 2x2 = [[(1,2,3,4),(5,6,7,8)], [(9,10,11,12),(13,14,15,16)]]
+    private static ImageMap8 Rgba2x2() => new(2, 2, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }, "rgba32");
+
     private static int ReadBE32(byte[] buffer, int offset)
         => (buffer[offset] << 24) | (buffer[offset + 1] << 16) | (buffer[offset + 2] << 8) | buffer[offset + 3];
 
@@ -83,6 +86,59 @@ public class ImageEncodingTests
         int ihdr = 16; // 8 (signature) + 4 (length) + 4 (type)
         Assert.Equal(8, png[ihdr + 8]);   // bit depth
         Assert.Equal(2, png[ihdr + 9]);   // color type: truecolor
+    }
+
+    [Fact]
+    public void Png_Rgba_UsesColorType6()
+    {
+        var png = ImageEncoders.Encode(Rgba2x2(), ImageFormat.Png);
+        int ihdr = 16;
+        Assert.Equal(8, png[ihdr + 8]);   // bit depth
+        Assert.Equal(6, png[ihdr + 9]);   // color type: truecolor + alpha
+    }
+
+    [Fact]
+    public void Bmp_Rgba_Uses32BitBitFields_ExactPixels()
+    {
+        var bmp = ImageEncoders.Encode(Rgba2x2(), ImageFormat.Bmp);
+
+        // Layout: 14 (file) + 40 (DIB) + 12 (masks) = 66, then bottom-up 4-byte pixels.
+        Assert.Equal(66, ReadLE32(bmp, 10));                    // pixel-data offset
+        Assert.Equal(32, ReadLE16(bmp, 28));                    // bpp
+        Assert.Equal(3, ReadLE32(bmp, 30));                     // BI_BITFIELDS
+        Assert.Equal(0x00FF0000, ReadLE32(bmp, 54));            // red mask
+        Assert.Equal(0x0000FF00, ReadLE32(bmp, 58));            // green mask
+        Assert.Equal(0x000000FF, ReadLE32(bmp, 62));            // blue mask
+
+        var p = bmp.Skip(66).ToArray();
+        // Bottom row first (row 1): (9,10,11,12) -> B,G,R,A then (13,14,15,16) -> B,G,R,A.
+        Assert.Equal(11, p[0]);
+        Assert.Equal(10, p[1]);
+        Assert.Equal(9, p[2]);
+        Assert.Equal(12, p[3]);
+        Assert.Equal(15, p[4]);
+        Assert.Equal(14, p[5]);
+        Assert.Equal(13, p[6]);
+        Assert.Equal(16, p[7]);
+        // Top row (row 0): (1,2,3,4) -> 3,2,1,4 then (5,6,7,8) -> 7,6,5,8.
+        Assert.Equal(3, p[8]);
+        Assert.Equal(2, p[9]);
+        Assert.Equal(1, p[10]);
+        Assert.Equal(4, p[11]);
+        Assert.Equal(7, p[12]);
+        Assert.Equal(6, p[13]);
+        Assert.Equal(5, p[14]);
+        Assert.Equal(8, p[15]);
+    }
+
+    [Fact]
+    public void Pnm_Rgba_IsPamWithAlphaChannel()
+    {
+        var pam = ImageEncoders.Encode(Rgba2x2(), ImageFormat.Pnm);
+        const string header = "P7\nwidth 2\nheight 2\nDEPTH 4\nMAXVAL 255\nALPHA\n";
+        Assert.Equal(header, Encoding.ASCII.GetString(pam, 0, header.Length));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 },
+            pam.Skip(header.Length).ToArray());
     }
 
     [Fact]

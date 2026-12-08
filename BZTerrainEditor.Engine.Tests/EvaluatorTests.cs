@@ -48,6 +48,40 @@ public class EvaluatorTests
     }
 
     [Fact]
+    public async Task Pull_Recomputes_WhenOutputsOfSameUpstream_AreSwapped()
+    {
+        // Regression: swapping two outputs of the SAME upstream node into different inputs of the
+        // SAME downstream node (e.g. R and G of a rasterizer) must change the result. The upstream
+        // node's own stamp is unchanged by the swap, so the downstream stamp has to include which
+        // upstream OUTPUT feeds each input — otherwise the cache replays the old wiring's result.
+        var graph = new Graph();
+        var source = graph.AddNode(new TestFunctionNodeType("test.twosrc",
+            null,
+            new[] { new PortSpec("a", typeof(int)), new PortSpec("b", typeof(int)) },
+            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["a"] = 1, ["b"] = 2 })).Create());
+        var consumer = graph.AddNode(new TestFunctionNodeType("test.pairpack",
+            new[] { new PortSpec("x", typeof(int)), new PortSpec("y", typeof(int)) },
+            new[] { new PortSpec("out", typeof(int)) },
+            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal)
+                { ["out"] = ctx.GetInput<int>("x") * 1000 + ctx.GetInput<int>("y") })).Create());
+
+        graph.Connect(source.Output<int>("a"), consumer.Input<int>("x"));
+        graph.Connect(source.Output<int>("b"), consumer.Input<int>("y"));
+
+        var evaluator = new GraphEvaluator(graph);
+        Assert.Equal(1002, await evaluator.PullAsync<int>(consumer.Output<int>("out")));
+
+        // Swap the two wires (Connect replaces the connection feeding each target):
+        // x now gets b(2), y gets a(1) — same upstream node, same upstream stamp, new wiring.
+        graph.Connect(source.Output<int>("b"), consumer.Input<int>("x"));
+        graph.Connect(source.Output<int>("a"), consumer.Input<int>("y"));
+
+        Assert.Equal(2001, await evaluator.PullAsync<int>(consumer.Output<int>("out")));
+    }
+
+    [Fact]
     public async Task Pull_UnconnectedInput_ThrowsNodeConfigurationException()
     {
         var graph = new Graph();

@@ -6,13 +6,13 @@ namespace BZTerrainEditor.Engine.IO;
 /// <summary>Raster image formats the engine can encode (pure managed writers — no UI or platform dependencies).</summary>
 public enum ImageFormat
 {
-    /// <summary>PNG: 8-bit, color type 0 (gray) or 2 (RGB), zlib-compressed.</summary>
+    /// <summary>PNG: 8-bit, color type 0 (gray), 2 (RGB) or 6 (RGBA), zlib-compressed.</summary>
     Png,
 
-    /// <summary>BMP: 24-bit RGB, or 8-bit with a grayscale palette. Uncompressed.</summary>
+    /// <summary>BMP: 24-bit RGB, 8-bit with a grayscale palette, or 32-bit RGBA (BI_BITFIELDS). Uncompressed.</summary>
     Bmp,
 
-    /// <summary>PNM: P5 (gray) / P6 (RGB). Uncompressed, trivial to parse.</summary>
+    /// <summary>PNM: P5 (gray) / P6 (RGB) / P7 PAM (RGBA, with an ALPHA channel). Uncompressed, trivial to parse.</summary>
     Pnm,
 }
 
@@ -39,7 +39,8 @@ public static class ImageEncoders
     }
 
     private static bool IsGray(ImageMap8 map) => map.Format == "gray8";
-    private static int Bpp(ImageMap8 map) => IsGray(map) ? 1 : 3;
+    private static bool IsRgba(ImageMap8 map) => map.Format == "rgba32";
+    private static int Bpp(ImageMap8 map) => IsGray(map) ? 1 : (IsRgba(map) ? 4 : 3);
 
     // ── PNG ────────────────────────────────────────────────────────────────
 
@@ -61,7 +62,7 @@ public static class ImageEncoders
         WriteBE32(data, 0, (uint)map.W);
         WriteBE32(data, 4, (uint)map.H);
         data[8] = 8;                          // bit depth
-        data[9] = IsGray(map) ? (byte)0 : (byte)2; // color type: 0 = grayscale, 2 = truecolor
+        data[9] = IsGray(map) ? (byte)0 : (IsRgba(map) ? (byte)6 : (byte)2); // color type: 0=gray, 2=truecolor, 6=truecolor+alpha
         data[10] = 0;                         // compression method
         data[11] = 0;                         // filter method
         data[12] = 0;                         // interlace method
@@ -127,11 +128,13 @@ public static class ImageEncoders
     private static byte[] EncodeBmp(ImageMap8 map)
     {
         bool isGray = IsGray(map);
-        int bpp = isGray ? 8 : 24;
+        bool isRgba = IsRgba(map);
+        int bpp = isGray ? 8 : (isRgba ? 32 : 24);
         int paletteSize = isGray ? 256 * 4 : 0;
-        int rowBytes = isGray ? map.W : (map.W * 3 + 3) & ~3; // rows are padded to 4 bytes
+        int maskSize = isRgba ? 3 * 4 : 0; // BI_BITFIELDS per-channel masks (red, green, blue)
+        int rowBytes = isGray ? map.W : ((map.W * bpp / 8) + 3) & ~3; // rows are padded to 4 bytes
         int pixelData = rowBytes * map.H;
-        int offset = 14 + 40 + paletteSize;
+        int offset = 14 + 40 + paletteSize + maskSize;
 
         using var ms = new MemoryStream(offset + pixelData);
         var bw = new BinaryWriter(ms);
@@ -148,12 +151,19 @@ public static class ImageEncoders
         WriteLE32(bw, map.H);
         WriteLE16(bw, 1);         // planes
         WriteLE16(bw, bpp);
-        WriteLE32(bw, 0);         // BI_RGB
+        WriteLE32(bw, isRgba ? 3 : 0); // BI_BITFIELDS (32-bit RGBA) or BI_RGB
         WriteLE32(bw, pixelData); // image size (uncompressed)
         WriteLE32(bw, 2835);      // ~72 dpi
         WriteLE32(bw, 2835);
         WriteLE32(bw, isGray ? 256 : 0);
         WriteLE32(bw, 0);
+        // 32-bit RGBA: the per-channel bitmasks (BI_BITFIELDS; the remaining bits are alpha).
+        if (isRgba)
+        {
+            WriteLE32(bw, 0x00FF0000); // red
+            WriteLE32(bw, 0x0000FF00); // green
+            WriteLE32(bw, 0x000000FF); // blue
+        }
         // Grayscale palette (identity ramp)
         if (isGray)
             for (int i = 0; i < 256; i++)
@@ -172,15 +182,26 @@ public static class ImageEncoders
             }
             else
             {
-                int rowStart = y * map.W * 3;
+                int channels = isRgba ? 4 : 3;
+                int rowStart = y * map.W * channels;
                 for (int x = 0; x < map.W; x++)
                 {
-                    int p = rowStart + x * 3;
-                    bw.Write(map.Pixels[p + 2]); // B
-                    bw.Write(map.Pixels[p + 1]); // G
-                    bw.Write(map.Pixels[p]);     // R
+                    int p = rowStart + x * channels;
+                    if (isRgba)
+                    {
+                        bw.Write(map.Pixels[p + 2]); // B
+                        bw.Write(map.Pixels[p + 1]); // G
+                        bw.Write(map.Pixels[p]);     // R
+                        bw.Write(map.Pixels[p + 3]); // A
+                    }
+                    else
+                    {
+                        bw.Write(map.Pixels[p + 2]); // B
+                        bw.Write(map.Pixels[p + 1]); // G
+                        bw.Write(map.Pixels[p]);     // R
+                    }
                 }
-                for (int i = 0; i < rowBytes - map.W * 3; i++)
+                for (int i = 0; i < rowBytes - map.W * channels; i++)
                     bw.Write((byte)0);
             }
         }
@@ -192,7 +213,10 @@ public static class ImageEncoders
 
     private static byte[] EncodePnm(ImageMap8 map)
     {
-        string header = $"{(IsGray(map) ? "P5" : "P6")}\n{map.W} {map.H}\n255\n";
+        // P7 (PAM) is the PNM-family format that carries an ALPHA channel; P5/P6 cannot.
+        string header = IsRgba(map)
+            ? $"P7\nwidth {map.W}\nheight {map.H}\nDEPTH 4\nMAXVAL 255\nALPHA\n"
+            : $"{(IsGray(map) ? "P5" : "P6")}\n{map.W} {map.H}\n255\n";
         var headerBytes = System.Text.Encoding.ASCII.GetBytes(header);
         var result = new byte[headerBytes.Length + map.Pixels.Length];
         headerBytes.CopyTo(result, 0);

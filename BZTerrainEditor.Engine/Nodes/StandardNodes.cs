@@ -28,6 +28,24 @@ public static class StandardNodes
         typeof(float), typeof(double),
     };
 
+    /// <summary>
+    /// The short id segment for a rasterizable element type (the "X" in "rasterize.X" — e.g.
+    /// <c>float</c> → "float32"); null for anything that has no rasterizer.
+    /// </summary>
+    public static string? RasterizeShortName(Type element)
+    {
+        if (element is null) return null;
+        if (element == typeof(Int8)) return "int8";
+        if (element == typeof(Int16)) return "int16";
+        if (element == typeof(Int32)) return "int32";
+        if (element == typeof(UInt8)) return "uint8";
+        if (element == typeof(UInt32)) return "uint32";
+        if (element == typeof(UInt4)) return "uint4";
+        if (element == typeof(float)) return "float32";
+        if (element == typeof(double)) return "float64";
+        return null;
+    }
+
     /// <summary>The constant value types offered as Value nodes, with their stable ids.</summary>
     public static readonly IReadOnlyList<(Type Value, string Id)> ValueFamilies = new (Type, string)[]
     {
@@ -68,9 +86,14 @@ public static class StandardNodes
             if (typeof(IComparable).IsAssignableFrom(element))
                 registry.Register(ExtentsNodeTypes.For(element));
 
-        // Channel rasterizers for each rasterizable element type.
+        // Channel rasterizers for each rasterizable element type: one scalar, one 3-channel (RGB24)
+        // and one 4-channel (RGBA32) rasterizer per type.
         foreach (var element in RasterElementTypes)
+        {
             registry.Register(RasterizeNodeTypes.For(element));
+            registry.Register(RasterizeRgb24NodeTypes.For(element));
+            registry.Register(RasterizeRgba32NodeTypes.For(element));
+        }
 
         // Casts: one "To X" node per scalar element type (Any in; X — or an X array — out).
         foreach (var to in ScalarElementTypes)

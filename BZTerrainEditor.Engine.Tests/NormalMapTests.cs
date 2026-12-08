@@ -82,7 +82,7 @@ public class NormalMapTests
         graph.Connect(source.Output<byte[,]>("stored"), decode.Input<byte[,]>("stored"));
 
         var evaluator = new GraphEvaluator(graph);
-        var normal = await evaluator.PullAsync<ColorMapRgbF32>(decode.Output<ColorMapRgbF32>("normal"));
+        var normal = await evaluator.PullAsync<Vector3F32>(decode.Output<Vector3F32>("normal"));
 
         int[] indices = { 0, 1, 32, 33 };
         for (int i = 0; i < 4; i++)
@@ -106,16 +106,16 @@ public class NormalMapTests
             rgb[i * 3 + 1] = table[indices[i]].Y;
             rgb[i * 3 + 2] = table[indices[i]].Z;
         }
-        var map = new ColorMapRgbF32(2, 2, rgb);
+        var map = new Vector3F32(2, 2, rgb);
 
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgbnormals", null,
-            new[] { new PortSpec("normal", typeof(ColorMapRgbF32)) },
+            new[] { new PortSpec("normal", typeof(Vector3F32)) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = map })).Create());
         var encode = graph.AddNode(registry["battlezone.ter.normal.encode"].Create());
-        graph.Connect(source.Output<ColorMapRgbF32>("normal"), encode.Input<ColorMapRgbF32>("normal"));
+        graph.Connect(source.Output<Vector3F32>("normal"), encode.Input<Vector3F32>("normal"));
 
         var stored = await new GraphEvaluator(graph).PullAsync<byte[,]>(encode.Output<byte[,]>("stored"));
         for (int i = 0; i < 4; i++)
@@ -137,7 +137,7 @@ public class NormalMapTests
         graph.Connect(source.Output<float[,]>("height"), gen.Input<float[,]>("height"));
 
         var evaluator = new GraphEvaluator(graph);
-        var normal = await evaluator.PullAsync<ColorMapRgbF32>(gen.Output<ColorMapRgbF32>("normal"));
+        var normal = await evaluator.PullAsync<Vector3F32>(gen.Output<Vector3F32>("normal"));
 
         for (int y = 0; y < 4; y++)
             for (int x = 0; x < 4; x++)
@@ -163,7 +163,7 @@ public class NormalMapTests
         var gen = graph.AddNode(registry["battlezone.ter.normal.generate"].Create());
         graph.Connect(source.Output<float[,]>("height"), gen.Input<float[,]>("height"));
 
-        var normal = await new GraphEvaluator(graph).PullAsync<ColorMapRgbF32>(gen.Output<ColorMapRgbF32>("normal"));
+        var normal = await new GraphEvaluator(graph).PullAsync<Vector3F32>(gen.Output<Vector3F32>("normal"));
         int i = (4 * 8 + 4) * 3; // vertex (x=4, z=4) of the 8x8 map
         Assert.InRange(normal!.Rgb[i + 2], -1f, -0.5f);  // B (Z): faces downhill (toward -z)
         Assert.InRange(normal.Rgb[i + 1], 0.05f, 0.5f);  // G (Y): still upward, but strongly tilted

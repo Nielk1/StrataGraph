@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using BZTerrainEditor.Engine.Core;
@@ -45,6 +46,10 @@ public class EditorViewModel : INotifyPropertyChanged
         _observable = new ObservableGraph(_graph);
         _evaluator = new GraphEvaluator(_graph);
         _observable.PropertyChanged += OnObservablePropertyChanged;
+        // Re-wiring (or removing) connections changes the data flow: refresh the live previews
+        // right away, so e.g. swapping the R and G inputs of a rasterizer shows the new image
+        // without hunting for the Run button.
+        _observable.Connections.CollectionChanged += (_, _) => RefreshPreview();
 
         NewCommand = new RelayCommand(_ => New());
         OpenCommand = new RelayCommand(_ => Open());
@@ -228,6 +233,7 @@ public class EditorViewModel : INotifyPropertyChanged
     {
         if (_observable.SelectedNode is not { } node) return;
         int applied = 0;
+        string? firstProblem = null;
         foreach (var pe in _parameterEditors)
         {
             if (pe.IsPinned) continue; // already bound to a global; leave it
@@ -251,12 +257,16 @@ public class EditorViewModel : INotifyPropertyChanged
             }
             catch (Exception ex)
             {
-                Status = $"Could not set '{pe.ParamName}': {ex.GetBaseException().Message}";
-                return;
+                // One bad slot must not silently stop the rest: previously a failing min/max used
+                // to abort the loop before colorMode was ever applied.
+                firstProblem ??= $"'{pe.ParamName}': {ex.GetBaseException().Message}";
             }
         }
-        Status = $"Applied {applied} parameter(s) to '{node.Title}'.";
+        Status = firstProblem is null
+            ? $"Applied {applied} parameter(s) to '{node.Title}'."
+            : $"Applied {applied} parameter(s) to '{node.Title}'; problem: {firstProblem}";
         UpdateSelection();
+        RefreshPreview();
     }
 
     /// <summary>Applies a single slot's edited text to the node (pressing Enter in a field).</summary>
@@ -291,6 +301,7 @@ public class EditorViewModel : INotifyPropertyChanged
             }
             UpdateSelection();
             CommandManager.InvalidateRequerySuggested();
+            RefreshPreview();
             return;
         }
 
@@ -333,8 +344,39 @@ public class EditorViewModel : INotifyPropertyChanged
         }
         UpdateSelection();
         CommandManager.InvalidateRequerySuggested();
+        RefreshPreview();
     }
 
+    // ── Live preview refresh ───────────────────────────────────────────────────────
+    private int _runInFlight;
+
+    /// <summary>
+    /// Re-runs the graph after a parameter commit or a re-wiring so the live previews (node
+    /// thumbnails, an open preview window) reflect the change immediately — the user should not
+    /// have to press Run just to see a colorMode or min/max change take effect.
+    /// </summary>
+    private void RefreshPreview()
+    {
+        if (_graph.Nodes.Count == 0) return;
+        if (Interlocked.Exchange(ref _runInFlight, 1) == 1) return; // a run is already in flight
+        _ = RunTrackedAsync();
+    }
+
+    private async Task RunTrackedAsync()
+    {
+        try
+        {
+            await RunAsync();
+        }
+        catch (Exception ex)
+        {
+            Status = "Auto-run after apply failed: " + ex.GetBaseException().Message;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _runInFlight, 0);
+        }
+    }
     // ── Run ────────────────────────────────────────────────────────────────
     public async Task RunAsync()
     {

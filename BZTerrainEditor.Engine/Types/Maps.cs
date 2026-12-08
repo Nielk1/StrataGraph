@@ -17,14 +17,17 @@ public sealed record ColorMapRgb24
     }
 }
 
-/// <summary>Flattened 32-bit-float-per-channel RGB vertex map (row-major, 3 floats per pixel).</summary>
-public sealed record ColorMapRgbF32
+/// <summary>
+/// A flattened 3-component Float32 vector map (row-major, 3 floats per pixel) — e.g. a per-vertex
+/// RGB color or normal (R=X, G=Y, B=Z). Each pixel's components are stored R, G, B in order.
+/// </summary>
+public sealed record Vector3F32
 {
     public int W { get; }
     public int H { get; }
     public float[] Rgb { get; }
 
-    public ColorMapRgbF32(int w, int h, float[] rgb)
+    public Vector3F32(int w, int h, float[] rgb)
     {
         W = w;
         H = h;
@@ -69,8 +72,9 @@ public sealed record ColorMapRgbaF32
 }
 
 /// <summary>
-/// A rendered 8-bit image (either "gray8" with W*H pixels, or "rgb24" with W*H*3 bytes).
-/// UI-agnostic on purpose: WPF can wrap it in a BitmapSource, the CLI can write it as PBM.
+/// A rendered 8-bit image. Formats: "gray8" (W*H pixels), "rgb24" (W*H*3, R,G,B per pixel) or
+/// "rgba32" (W*H*4, R,G,B,A per pixel). UI-agnostic on purpose: WPF can wrap it in a
+/// BitmapSource, the CLI can write it as PAM/PNG.
 /// </summary>
 public sealed record ImageMap8
 {
@@ -85,7 +89,12 @@ public sealed record ImageMap8
         H = h;
         Pixels = pixels ?? throw new ArgumentNullException(nameof(pixels));
         Format = format ?? throw new ArgumentNullException(nameof(format));
-        var expected = Format == "rgb24" ? (long)W * H * 3 : (long)W * H;
+        var expected = Format switch
+        {
+            "rgb24" => (long)W * H * 3,
+            "rgba32" => (long)W * H * 4,
+            _ => (long)W * H, // "gray8" (or anything the engine treats as 1 byte/pixel)
+        };
         if (Pixels.Length != expected)
             throw new ArgumentException($"Pixels length {Pixels.Length} does not match the '{Format}' layout ({expected}).", nameof(pixels));
     }

@@ -20,7 +20,7 @@ public sealed class RasterizeNode<T> : Node where T : struct, INumber<T>
 {
     internal RasterizeNode(NodeType type) : base(type) { }
 
-    // "Auto" detection compares against the slot defaults — the type's own MinValue/MaxValue
+    // "Auto" detection compares against the slot defaults â€” the type's own MinValue/MaxValue
     // (INumber<T> carries no bounds; see NumberMinMax for how they're obtained).
     private static readonly T TypeMin = NumberMinMax.Min<T>();
     private static readonly T TypeMax = NumberMinMax.Max<T>();
@@ -34,10 +34,10 @@ public sealed class RasterizeNode<T> : Node where T : struct, INumber<T>
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["image"] = null });
 
-        // min/max share the array's element type. Left at their defaults — the type's own
-        // MinValue/MaxValue — they mean "auto": use the data's actual range. Any other pair is
+        // min/max share the array's element type. Left at their defaults â€” the type's own
+        // MinValue/MaxValue â€” they mean "auto": use the data's actual range. Any other pair is
         // taken literally (a degenerate max <= min, e.g. 0/0, is also read as "auto").
-        // They may be null when an upstream Extents node had no data — treat that as "auto" too.
+        // They may be null when an upstream Extents node had no data â€” treat that as "auto" too.
         var hasMin = ctx.TryGetInput<T>("min", out var min);
         var hasMax = ctx.TryGetInput<T>("max", out var max);
         if (!hasMin || !hasMax || max <= min || (min == TypeMin && max == TypeMax))
@@ -154,57 +154,113 @@ public static class RasterizeNodeTypes
     public static NodeType For(Type element)
     {
         if (element is null) throw new ArgumentNullException(nameof(element));
-        if (element == typeof(Int8)) return new RasterizeNodeType<Int8>("rasterize.int8");
-        if (element == typeof(Int16)) return new RasterizeNodeType<Int16>("rasterize.int16");
-        if (element == typeof(Int32)) return new RasterizeNodeType<Int32>("rasterize.int32");
-        if (element == typeof(UInt8)) return new RasterizeNodeType<UInt8>("rasterize.uint8");
-        if (element == typeof(UInt32)) return new RasterizeNodeType<UInt32>("rasterize.uint32");
-        if (element == typeof(UInt4)) return new RasterizeNodeType<UInt4>("rasterize.uint4");
-        if (element == typeof(float)) return new RasterizeNodeType<float>("rasterize.float32");
-        if (element == typeof(double)) return new RasterizeNodeType<double>("rasterize.float64");
+        var id = "rasterize." + (StandardNodes.RasterizeShortName(element)
+            ?? throw new ArgumentException($"No Rasterize node for element type '{element.Name}'.", nameof(element)));
+        if (element == typeof(Int8)) return new RasterizeNodeType<Int8>(id);
+        if (element == typeof(Int16)) return new RasterizeNodeType<Int16>(id);
+        if (element == typeof(Int32)) return new RasterizeNodeType<Int32>(id);
+        if (element == typeof(UInt8)) return new RasterizeNodeType<UInt8>(id);
+        if (element == typeof(UInt32)) return new RasterizeNodeType<UInt32>(id);
+        if (element == typeof(UInt4)) return new RasterizeNodeType<UInt4>(id);
+        if (element == typeof(float)) return new RasterizeNodeType<float>(id);
+        if (element == typeof(double)) return new RasterizeNodeType<double>(id);
         throw new ArgumentException($"No Rasterize node for element type '{element.Name}'.", nameof(element));
     }
 }
 
 /// <summary>
-/// Renders three 2D countable channels as one 8-bit RGB image (an <see cref="ImageMap8"/>,
-/// "rgb24"). Each channel may be a 2D array of any of the engine's scalar element types —
-/// the three channels may even be different types — and is normalized to the full 0-255
-/// range using its own min/max, unless a shared min/max is given.
+/// Shared channel math for the RGB/RGBA rasterizers: resolving the display range and normalizing
+/// a channel to 0-255 bytes.
 /// </summary>
-public sealed class RasterizeRgbNode : Node
+internal static class RasterizeChannelMath
 {
-    internal RasterizeRgbNode(NodeType type) : base(type) { }
+    /// <summary>
+    /// The shared display range over <paramref name="channels"/>: the given (min, max) when that is
+    /// a usable explicit range; otherwise "auto" — the range spanning every channel's data (used
+    /// when min/max are absent, max &lt;= min, or left at the type's own MinValue/MaxValue).
+    /// </summary>
+    public static (double Min, double Range) Resolve<T>(IReadOnlyList<T[,]> channels, T min, T max, bool hasMin, bool hasMax)
+        where T : struct, INumber<T>
+    {
+        if (hasMin && hasMax && max > min && !(min == NumberMinMax.Min<T>() && max == NumberMinMax.Max<T>()))
+        {
+            double lo = Convert.ToDouble(min);
+            return (lo, Convert.ToDouble(max) - lo);
+        }
+
+        double low = double.PositiveInfinity, high = double.NegativeInfinity;
+        foreach (var channel in channels)
+        {
+            var e = channel.GetEnumerator();
+            while (e.MoveNext())
+            {
+                double v = Convert.ToDouble(e.Current!);
+                if (v < low) low = v;
+                if (v > high) high = v;
+            }
+            (e as IDisposable)?.Dispose();
+        }
+        if (low == double.PositiveInfinity) (low, high) = (0, 1);
+        if (high <= low) high = low + 1;
+        return (low, high - low);
+    }
+
+    /// <summary>Normalizes one channel's values to 0-255 bytes, row-major (the enumeration order of a 2D array).</summary>
+    public static byte[] ToBytes<T>(T[,] channel, double min, double range, CancellationToken cancellation)
+        where T : struct, INumber<T>
+    {
+        var pixels = new byte[channel.Length];
+        var e = channel.GetEnumerator();
+        try
+        {
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                if ((i & 0x3FF) == 0)
+                    cancellation.ThrowIfCancellationRequested();
+                e.MoveNext();
+                double t = (Convert.ToDouble(e.Current!) - min) / range;
+                pixels[i] = (byte)Math.Clamp(t * 255, 0, 255);
+            }
+        }
+        finally
+        {
+            (e as IDisposable)?.Dispose();
+        }
+        return pixels;
+    }
+}
+
+/// <summary>
+/// Renders three 2D channels of element type <typeparamref name="T"/> as one 8-bit RGB image (an
+/// <see cref="ImageMap8"/>, "rgb24"): each channel is normalized by the shared display range (its
+/// min/max, or auto across all three channels) and written as R, G, B bytes per pixel.
+/// </summary>
+public sealed class RasterizeRgb24Node<T> : Node where T : struct, INumber<T>
+{
+    internal RasterizeRgb24Node(NodeType type) : base(type) { }
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        var r = ctx.TryGetInput<object>("r", out var rObj) ? rObj : null;
-        var g = ctx.TryGetInput<object>("g", out var gObj) ? gObj : null;
-        var b = ctx.TryGetInput<object>("b", out var bObj) ? bObj : null;
         // A missing channel means "no data": emit a null image rather than aborting the run,
         // so a Coalesce node can pick the branch that has data.
-        if (r is null || g is null || b is null)
+        if (!ctx.TryGetInput<T[,]>("r", out var r) || !ctx.TryGetInput<T[,]>("g", out var g) ||
+            !ctx.TryGetInput<T[,]>("b", out var b))
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["image"] = null });
 
-        var rArr = AsCountable2D(r, "r");
-        var gArr = AsCountable2D(g, "g");
-        var bArr = AsCountable2D(b, "b");
-        if (rArr.GetLength(0) != gArr.GetLength(0) || rArr.GetLength(1) != gArr.GetLength(1) ||
-            rArr.GetLength(0) != bArr.GetLength(0) || rArr.GetLength(1) != bArr.GetLength(1))
+        if (r.GetLength(0) != g.GetLength(0) || r.GetLength(1) != g.GetLength(1) ||
+            r.GetLength(0) != b.GetLength(0) || r.GetLength(1) != b.GetLength(1))
             throw new NodeConfigurationException(this, "'r', 'g' and 'b' must be the same size.");
 
-        // A shared min >= 0 with max > min pins one display range for all channels; otherwise
-        // every channel auto-scales to its own min..max (the usual case for mixed-type inputs).
-        double minIn = ctx.GetInput<double>("min");
-        double maxIn = ctx.GetInput<double>("max");
-        var shared = minIn >= 0 && maxIn > minIn;
+        var hasMin = ctx.TryGetInput<T>("min", out var min);
+        var hasMax = ctx.TryGetInput<T>("max", out var max);
+        var (minD, range) = RasterizeChannelMath.Resolve(new[] { r, g, b }, min, max, hasMin, hasMax);
 
-        int rows = rArr.GetLength(0), cols = rArr.GetLength(1);
-        var rPx = ChannelBytes(rArr, ChannelRange(rArr, shared, minIn, maxIn), cancellation);
-        var gPx = ChannelBytes(gArr, ChannelRange(gArr, shared, minIn, maxIn), cancellation);
-        var bPx = ChannelBytes(bArr, ChannelRange(bArr, shared, minIn, maxIn), cancellation);
+        int rows = r.GetLength(0), cols = r.GetLength(1);
+        var rPx = RasterizeChannelMath.ToBytes(r, minD, range, cancellation);
+        var gPx = RasterizeChannelMath.ToBytes(g, minD, range, cancellation);
+        var bPx = RasterizeChannelMath.ToBytes(b, minD, range, cancellation);
 
         var pixels = new byte[cols * rows * 3];
         int i = 0;
@@ -218,79 +274,31 @@ public sealed class RasterizeRgbNode : Node
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["image"] = new ImageMap8(cols, rows, pixels, "rgb24") });
     }
-
-    /// <summary>Accepts a 2D array of one of the engine's countable scalar element types; anything else is a soft fault (the node goes nulled).</summary>
-    private System.Array AsCountable2D(object value, string port)
-    {
-        if (value is System.Array array && array.Rank == 2 &&
-            StandardNodes.ScalarElementTypes.Contains(array.GetType().GetElementType()))
-            return array;
-        throw new NodeConfigurationException(this,
-            $"'{port}' must be a 2D array of a countable type (Int8..Float64); got {TypeDisplay.Name(value.GetType())}.");
-    }
-
-    /// <summary>The channel's (min, range): the shared display range when given, else the channel's own.</summary>
-    private static (double Min, double Range) ChannelRange(System.Array array, bool shared, double sharedMin, double sharedMax)
-    {
-        if (shared)
-            return (sharedMin, sharedMax - sharedMin);
-        if (array.Length == 0)
-            return (0, 1);
-        var e = array.GetEnumerator();
-        e.MoveNext();
-        double min = Convert.ToDouble(e.Current!), max = min;
-        while (e.MoveNext())
-        {
-            double v = Convert.ToDouble(e.Current!);
-            if (v < min) min = v;
-            if (v > max) max = v;
-        }
-        (e as IDisposable)?.Dispose();
-        if (max <= min) max = min + 1;
-        return (min, max - min);
-    }
-
-    /// <summary>Normalizes one channel's values to 0-255 bytes, row-major (the enumeration order of a 2D array).</summary>
-    private static byte[] ChannelBytes(System.Array array, (double Min, double Range) range, CancellationToken cancellation)
-    {
-        var pixels = new byte[array.Length];
-        var e = array.GetEnumerator();
-        try
-        {
-            for (int i = 0; i < pixels.Length; i++)
-            {
-                if ((i & 0xFFF) == 0)
-                    cancellation.ThrowIfCancellationRequested();
-                e.MoveNext();
-                double t = (Convert.ToDouble(e.Current!) - range.Min) / range.Range;
-                pixels[i] = (byte)Math.Clamp(t * 255, 0, 255);
-            }
-        }
-        finally
-        {
-            (e as IDisposable)?.Dispose();
-        }
-        return pixels;
-    }
 }
-
-/// <summary>The "rasterize.rgb" node type: three countable 2D channels -> one 8-bit RGB image.</summary>
-[NodeExport]
-public sealed class RasterizeRgbNodeType : NodeType
+/// <summary>The "rasterize.rgb24.X" node type: three X channels -> one 8-bit RGB24 image.</summary>
+public sealed class RasterizeRgb24NodeType<T> : NodeType where T : struct, INumber<T>
 {
-    public RasterizeRgbNodeType() : base("rasterize.rgb") { }
+    public RasterizeRgb24NodeType(string id) : base(id) { }
 
-    public override string Name => "Rasterize (RGB)";
+    // min/max defaults: floats default to the 0..1 range (a color/normalized range); integral
+    // types default to their own MinValue/MaxValue, which the node reads as "auto" (data range).
+    private static readonly bool IsFloatingPoint = typeof(T) == typeof(float) || typeof(T) == typeof(double);
+    private static T MinDefault => IsFloatingPoint ? (T)(object)T.Zero : NumberMinMax.Min<T>();
+    private static T MaxDefault => IsFloatingPoint ? (T)(object)T.One : NumberMinMax.Max<T>();
+
+    public override string Name => $"Rasterize RGB24 ({TypeDisplay.Name(typeof(T))})";
     public override string? Description =>
-        "Renders three countable 2D channels (any mix of the engine's scalar element types) as one 8-bit RGB image (ImageMap8).";
+        "Renders three 2D channels of this element type as one 8-bit RGB image (ImageMap8, 'rgb24').";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        PortSpec.Any("r", "Red channel: a 2D array of any countable element type."),
-        PortSpec.Any("g", "Green channel: a 2D array of any countable element type."),
-        PortSpec.Any("b", "Blue channel: a 2D array of any countable element type."),
-        new PortSpec("min", typeof(double), 0.0, new NumberEditor(), "Shared display minimum (negative, or a max <= min, = auto per channel)."),
-        new PortSpec("max", typeof(double), 0.0, new NumberEditor(), "Shared display maximum (negative, or a max <= min, = auto per channel)."),
+        new PortSpec("r", typeof(T[,]), "Red channel."),
+        new PortSpec("g", typeof(T[,]), "Green channel."),
+        new PortSpec("b", typeof(T[,]), "Blue channel."),
+        new PortSpec("min", typeof(T), MinDefault, new NumberEditor(),
+            "Shared display minimum (floats default to 0, a 0..1 range; integral types default to their MinValue/MaxValue pair, or max <= min, which means auto: the range spans the data itself)."),
+        new PortSpec("max", typeof(T), MaxDefault, new NumberEditor(),
+            "Shared display maximum (floats default to 1, a 0..1 range; integral types default to their MinValue/MaxValue pair, or max <= min, which means auto: the range spans the data itself)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
@@ -298,5 +306,129 @@ public sealed class RasterizeRgbNodeType : NodeType
         new PortSpec("image", typeof(ImageMap8), "The rendered 8-bit RGB image."),
     };
 
-    public override Node Create() => new RasterizeRgbNode(this);
+    public override Node Create() => new RasterizeRgb24Node<T>(this);
+}
+
+/// <summary>Creates <see cref="RasterizeRgb24NodeType{T}"/> variants for element types at run time.</summary>
+public static class RasterizeRgb24NodeTypes
+{
+    /// <summary>Creates the RGB24 rasterizer for a rasterizable element type ("rasterize.rgb24." + short name).</summary>
+    public static NodeType For(Type element)
+    {
+        if (element is null) throw new ArgumentNullException(nameof(element));
+        var id = "rasterize.rgb24." + (StandardNodes.RasterizeShortName(element)
+            ?? throw new ArgumentException($"No Rasterize RGB24 node for element type '{element.Name}'.", nameof(element)));
+        if (element == typeof(Int8)) return new RasterizeRgb24NodeType<Int8>(id);
+        if (element == typeof(Int16)) return new RasterizeRgb24NodeType<Int16>(id);
+        if (element == typeof(Int32)) return new RasterizeRgb24NodeType<Int32>(id);
+        if (element == typeof(UInt8)) return new RasterizeRgb24NodeType<UInt8>(id);
+        if (element == typeof(UInt32)) return new RasterizeRgb24NodeType<UInt32>(id);
+        if (element == typeof(UInt4)) return new RasterizeRgb24NodeType<UInt4>(id);
+        if (element == typeof(float)) return new RasterizeRgb24NodeType<float>(id);
+        if (element == typeof(double)) return new RasterizeRgb24NodeType<double>(id);
+        throw new ArgumentException($"No Rasterize RGB24 node for element type '{element.Name}'.", nameof(element));
+    }
+}
+/// <summary>
+/// Renders four 2D channels of element type <typeparamref name="T"/> as one 8-bit RGBA image (an
+/// <see cref="ImageMap8"/>, "rgba32"): each channel is normalized by the shared display range (its
+/// min/max, or auto across all four channels) and written as R, G, B, A bytes per pixel.
+/// </summary>
+public sealed class RasterizeRgba32Node<T> : Node where T : struct, INumber<T>
+{
+    internal RasterizeRgba32Node(NodeType type) : base(type) { }
+
+    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        // A missing channel means "no data": emit a null image rather than aborting the run,
+        // so a Coalesce node can pick the branch that has data.
+        if (!ctx.TryGetInput<T[,]>("r", out var r) || !ctx.TryGetInput<T[,]>("g", out var g) ||
+            !ctx.TryGetInput<T[,]>("b", out var b) || !ctx.TryGetInput<T[,]>("a", out var a))
+            return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["image"] = null });
+
+        if (r.GetLength(0) != g.GetLength(0) || r.GetLength(1) != g.GetLength(1) ||
+            r.GetLength(0) != b.GetLength(0) || r.GetLength(1) != b.GetLength(1) ||
+            r.GetLength(0) != a.GetLength(0) || r.GetLength(1) != a.GetLength(1))
+            throw new NodeConfigurationException(this, "'r', 'g', 'b' and 'a' must be the same size.");
+
+        var hasMin = ctx.TryGetInput<T>("min", out var min);
+        var hasMax = ctx.TryGetInput<T>("max", out var max);
+        var (minD, range) = RasterizeChannelMath.Resolve(new[] { r, g, b, a }, min, max, hasMin, hasMax);
+
+        int rows = r.GetLength(0), cols = r.GetLength(1);
+        var rPx = RasterizeChannelMath.ToBytes(r, minD, range, cancellation);
+        var gPx = RasterizeChannelMath.ToBytes(g, minD, range, cancellation);
+        var bPx = RasterizeChannelMath.ToBytes(b, minD, range, cancellation);
+        var aPx = RasterizeChannelMath.ToBytes(a, minD, range, cancellation);
+
+        var pixels = new byte[cols * rows * 4];
+        int i = 0;
+        for (int p = 0; p < rPx.Length; p++)
+        {
+            pixels[i++] = rPx[p];
+            pixels[i++] = gPx[p];
+            pixels[i++] = bPx[p];
+            pixels[i++] = aPx[p];
+        }
+
+        return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["image"] = new ImageMap8(cols, rows, pixels, "rgba32") });
+    }
+}
+/// <summary>The "rasterize.rgba32.X" node type: four X channels -> one 8-bit RGBA32 image.</summary>
+public sealed class RasterizeRgba32NodeType<T> : NodeType where T : struct, INumber<T>
+{
+    public RasterizeRgba32NodeType(string id) : base(id) { }
+
+    // min/max defaults: floats default to the 0..1 range (a color/normalized range); integral
+    // types default to their own MinValue/MaxValue, which the node reads as "auto" (data range).
+    private static readonly bool IsFloatingPoint = typeof(T) == typeof(float) || typeof(T) == typeof(double);
+    private static T MinDefault => IsFloatingPoint ? (T)(object)T.Zero : NumberMinMax.Min<T>();
+    private static T MaxDefault => IsFloatingPoint ? (T)(object)T.One : NumberMinMax.Max<T>();
+
+    public override string Name => $"Rasterize RGBA32 ({TypeDisplay.Name(typeof(T))})";
+    public override string? Description =>
+        "Renders four 2D channels of this element type as one 8-bit RGBA image (ImageMap8, 'rgba32').";
+
+    public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
+    {
+        new PortSpec("r", typeof(T[,]), "Red channel."),
+        new PortSpec("g", typeof(T[,]), "Green channel."),
+        new PortSpec("b", typeof(T[,]), "Blue channel."),
+        new PortSpec("a", typeof(T[,]), "Alpha channel."),
+        new PortSpec("min", typeof(T), MinDefault, new NumberEditor(),
+            "Shared display minimum (floats default to 0, a 0..1 range; integral types default to their MinValue/MaxValue pair, or max <= min, which means auto: the range spans the data itself)."),
+        new PortSpec("max", typeof(T), MaxDefault, new NumberEditor(),
+            "Shared display maximum (floats default to 1, a 0..1 range; integral types default to their MinValue/MaxValue pair, or max <= min, which means auto: the range spans the data itself)."),
+    };
+
+    public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
+    {
+        new PortSpec("image", typeof(ImageMap8), "The rendered 8-bit RGBA image."),
+    };
+
+    public override Node Create() => new RasterizeRgba32Node<T>(this);
+}
+
+/// <summary>Creates <see cref="RasterizeRgba32NodeType{T}"/> variants for element types at run time.</summary>
+public static class RasterizeRgba32NodeTypes
+{
+    /// <summary>Creates the RGBA32 rasterizer for a rasterizable element type ("rasterize.rgba32." + short name).</summary>
+    public static NodeType For(Type element)
+    {
+        if (element is null) throw new ArgumentNullException(nameof(element));
+        var id = "rasterize.rgba32." + (StandardNodes.RasterizeShortName(element)
+            ?? throw new ArgumentException($"No Rasterize RGBA32 node for element type '{element.Name}'.", nameof(element)));
+        if (element == typeof(Int8)) return new RasterizeRgba32NodeType<Int8>(id);
+        if (element == typeof(Int16)) return new RasterizeRgba32NodeType<Int16>(id);
+        if (element == typeof(Int32)) return new RasterizeRgba32NodeType<Int32>(id);
+        if (element == typeof(UInt8)) return new RasterizeRgba32NodeType<UInt8>(id);
+        if (element == typeof(UInt32)) return new RasterizeRgba32NodeType<UInt32>(id);
+        if (element == typeof(UInt4)) return new RasterizeRgba32NodeType<UInt4>(id);
+        if (element == typeof(float)) return new RasterizeRgba32NodeType<float>(id);
+        if (element == typeof(double)) return new RasterizeRgba32NodeType<double>(id);
+        throw new ArgumentException($"No Rasterize RGBA32 node for element type '{element.Name}'.", nameof(element));
+    }
 }

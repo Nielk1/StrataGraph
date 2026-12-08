@@ -189,6 +189,11 @@ public sealed class GraphEvaluator
                 if (!_cache.TryGetValue(upOwner, out var upstreamEntry))
                     throw new InvalidOperationException($"Internal: upstream node '{upOwner.Id}' is not cached.");
                 hash = Stamp.Mix(hash, upOwner.Id);
+                // Which OUTPUT of the upstream node feeds this input matters: re-wiring two outputs
+                // of the same node into different inputs (e.g. swapping R and G channels) leaves
+                // the upstream's own stamp unchanged, so without this the cache would replay the
+                // old result for the new wiring.
+                hash = Stamp.Mix(hash, upstream.Name);
                 hash = Stamp.Mix(hash, upstreamEntry.Stamp);
             }
             else
