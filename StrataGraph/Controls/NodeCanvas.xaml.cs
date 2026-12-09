@@ -80,6 +80,7 @@ public partial class NodeCanvas : UserControl
     private bool _isConnecting;
     private Ellipse? _connectPin;
     private ObservablePort? _connectSource;
+    private ObservablePort? _connectTarget;
     private Path? _connectPreview;
 
     // Image Preview nodes: their live thumbnail <see cref="Image"/> controls, keyed by node view.
@@ -872,14 +873,25 @@ public partial class NodeCanvas : UserControl
     {
         if (sender is not Ellipse pin || pin.Tag is not ObservablePort port) return;
         e.Handled = true;
+
         if (port.IsInput)
         {
             if (_graph is not null) _graph.SelectedNode = port.Node;
-            return;
+            ObservablePort? source = null;
+            if (_graph is not null)
+                foreach (var c in _graph.Connections)
+                    if (ReferenceEquals(c.Target, port)) { source = c.Source; break; }
+            if (source is null) return;               // an unconnected input has no wire to move
+            _connectTarget = port;                    // the input whose wire is being moved
+            _connectSource = source;                  // its source output — the anchor and re-attach point
         }
+        else
+        {
+            _connectSource = port;                    // dragging an output makes a new connection
+        }
+
         _isConnecting = true;
         _connectPin = pin;
-        _connectSource = port;
         _connectPreview = new Path
         {
             Stroke = ConnectPreviewBrush,
@@ -904,23 +916,45 @@ public partial class NodeCanvas : UserControl
         if (!_isConnecting || sender is not Ellipse pin || !ReferenceEquals(pin, _connectPin)) return;
         try { pin.ReleaseMouseCapture(); } catch { /* ignore */ }
 
-        var target = FindInputPortNear(ToCanvas(e.GetPosition(clip)));
-        if (target is not null && _connectSource is not null && _graph is not null)
+        if (_graph is not null)
         {
-            try
+            if (_connectTarget is not null)
             {
-                _graph.Connect(_connectSource, target);
+                // Input-originated: move this input's existing wire (from its source output) onto another
+                // input, or drop it on empty space to erase the link. The source output stays put.
+                var target = FindInputPortNear(ToCanvas(e.GetPosition(clip)));
+                if (target is null)
+                {
+                    _graph.Disconnect(_connectTarget);                       // empty drop erases the wire
+                }
+                else if (!ReferenceEquals(target, _connectTarget) && _connectSource is not null)
+                {
+                    try
+                    {
+                        _graph.Connect(_connectSource, target);              // attach the output to the new input
+                        _graph.Disconnect(_connectTarget);                   // then release the old one (a move)
+                    }
+                    catch { /* type mismatch or cycle: keep the input's existing connection */ }
+                }
             }
-            catch
+            else if (_connectSource is not null)
             {
-                // Type mismatch or cycle: the engine rejected it; the preview is simply discarded.
+                // Output-originated: drop on an input to create the connection; otherwise discard.
+                var target = FindInputPortNear(ToCanvas(e.GetPosition(clip)));
+                if (target is not null)
+                {
+                    try { _graph.Connect(_connectSource, target); }
+                    catch { /* type mismatch or cycle: the engine rejected it; discard the preview */ }
+                }
             }
         }
+
         _isConnecting = false;
         if (_connectPreview is not null) connectionsLayer.Children.Remove(_connectPreview);
         _connectPreview = null;
         _connectPin = null;
         _connectSource = null;
+        _connectTarget = null;
     }
 
     private void UpdateConnectPreview(Point clipPoint)
