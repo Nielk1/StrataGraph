@@ -170,3 +170,22 @@ public static class CastNodeTypes
     }
 }
 
+/// <summary>
+/// The node-registration factory for Cast nodes: a "To X" cast is emitted for every in-use element type
+/// the engine's converter table can target (see <see cref="NodeRegistrationAttribute"/>).
+/// </summary>
+public static class CastNodeRegistration
+{
+    [NodeRegistration]
+    public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
+    {
+        foreach (var to in inputTypes.Concat(outputTypes).Distinct())
+        {
+            if (!CastConvert.Supports(to)) continue;
+            var nodeType = CastNodeTypes.For(to);
+            if (existingIds.Contains(nodeType.Id)) continue;
+            yield return nodeType;
+        }
+    }
+}
+

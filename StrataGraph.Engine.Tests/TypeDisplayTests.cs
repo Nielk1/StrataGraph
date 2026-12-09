@@ -37,7 +37,7 @@ public class TypeDisplayTests
     {
         var registry = StandardNodes.Create();
         Assert.NotEqual(registry["extents.int16"].Name, registry["extents.float32"].Name);
-        Assert.NotEqual(registry["rasterize.uint4"].Name, registry["rasterize.uint32"].Name);
-        Assert.NotEqual(registry["value.float"].Name, registry["value.double"].Name);
+        Assert.NotEqual(registry["rasterize.uint4"].Name, registry["rasterize.uint8"].Name);
+        Assert.NotEqual(registry["value.float"].Name, registry["value.int"].Name);
     }
 }

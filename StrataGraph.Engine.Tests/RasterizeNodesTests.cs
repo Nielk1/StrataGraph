@@ -63,7 +63,7 @@ public class RasterizeNodesTests
     {
         var registry = StandardNodes.Create();
         Assert.Equal("Rasterize RGB24 (Float32)", registry["rasterize.rgb24.float32"].Name);
-        Assert.Equal("Rasterize RGB24 (Float64)", registry["rasterize.rgb24.float64"].Name);
+        Assert.Equal("Rasterize RGB24 (Int16)", registry["rasterize.rgb24.int16"].Name);
         Assert.Equal("Rasterize RGB24 (UInt8)", registry["rasterize.rgb24.uint8"].Name);
         Assert.Equal("Rasterize RGBA32 (Float32)", registry["rasterize.rgba32.float32"].Name);
         Assert.Equal("Rasterize RGBA32 (UInt8)", registry["rasterize.rgba32.uint8"].Name);
@@ -71,8 +71,6 @@ public class RasterizeNodesTests
         // Decimal types default to the 0..1 display range.
         Assert.Equal(0f, registry["rasterize.rgb24.float32"].Inputs.Single(p => p.Name == "min").DefaultValue);
         Assert.Equal(1f, registry["rasterize.rgb24.float32"].Inputs.Single(p => p.Name == "max").DefaultValue);
-        Assert.Equal(0.0, registry["rasterize.rgb24.float64"].Inputs.Single(p => p.Name == "min").DefaultValue);
-        Assert.Equal(1.0, registry["rasterize.rgb24.float64"].Inputs.Single(p => p.Name == "max").DefaultValue);
         // Integer types default to their minimum/maximum possible values.
         Assert.Equal((byte)0, registry["rasterize.rgb24.uint8"].Inputs.Single(p => p.Name == "min").DefaultValue);
         Assert.Equal((byte)255, registry["rasterize.rgb24.uint8"].Inputs.Single(p => p.Name == "max").DefaultValue);
@@ -88,9 +86,9 @@ public class RasterizeNodesTests
         var registry = StandardNodes.Create();
         var cases = new (string Id, Type Element)[]
         {
-            ("rasterize.int8", typeof(sbyte)), ("rasterize.int16", typeof(short)), ("rasterize.int32", typeof(int)),
-            ("rasterize.uint8", typeof(byte)), ("rasterize.uint32", typeof(uint)), ("rasterize.uint4", typeof(UInt4)),
-            ("rasterize.float32", typeof(float)), ("rasterize.float64", typeof(double)),
+            ("rasterize.int16", typeof(short)), ("rasterize.int32", typeof(int)),
+            ("rasterize.uint8", typeof(byte)), ("rasterize.uint4", typeof(UInt4)),
+            ("rasterize.float32", typeof(float)),
         };
         foreach (var (id, element) in cases)
         {
@@ -104,7 +102,7 @@ public class RasterizeNodesTests
     }
 
     [Fact]
-    public async Task AllEightTypes_RenderMinMaxToBlackWhite()
+    public async Task InUseElementTypes_RenderMinMaxToBlackWhite()
     {
         async Task Check<T>(string id, T[,] data)
         {
@@ -114,14 +112,11 @@ public class RasterizeNodesTests
             Assert.InRange(image.Pixels[1], 127, 128);   // mid -> ~half
             Assert.Equal(255, image.Pixels[2]);           // max -> white
         }
-        await Check("rasterize.int8", new sbyte[,] { { 0, 1, 2 } });
         await Check("rasterize.int16", new short[,] { { 0, 1000, 2000 } });
         await Check("rasterize.int32", new int[,] { { 0, 1_000_000, 2_000_000 } });
         await Check("rasterize.uint8", new byte[,] { { 0, 128, 255 } });
-        await Check("rasterize.uint32", new uint[,] { { 0, 1_000_000, 2_000_000 } });
         await Check("rasterize.uint4", new UInt4[,] { { new UInt4(0), new UInt4(7), new UInt4(14) } });
         await Check("rasterize.float32", new float[,] { { 0f, 1f, 2f } });
-        await Check("rasterize.float64", new double[,] { { 0, 1, 2 } });
     }
 
     [Fact]
@@ -348,14 +343,11 @@ public class RasterizeNodesTests
         var registry = StandardNodes.Create();
         var cases = new (string Id, object Min, object Max)[]
         {
-            ("rasterize.int8", sbyte.MinValue, sbyte.MaxValue),
             ("rasterize.int16", short.MinValue, short.MaxValue),
             ("rasterize.int32", int.MinValue, int.MaxValue),
             ("rasterize.uint8", (byte)0, byte.MaxValue),
-            ("rasterize.uint32", 0u, uint.MaxValue),
             ("rasterize.uint4", new UInt4(0), new UInt4(15)),
             ("rasterize.float32", float.MinValue, float.MaxValue),
-            ("rasterize.float64", double.MinValue, double.MaxValue),
         };
         foreach (var (id, min, max) in cases)
         {

@@ -218,4 +218,34 @@ public class WorkflowTests
         Assert.Equal(96f, node.Height);
         Assert.Equal(0.5f, node.SplitRatio, precision: 4);
     }
+
+    [Fact]
+    public void Loads_TheCommittedExampleWorkflow()
+    {
+        // The committed example (test/workflow.sgwf) must resolve every node id against the
+        // fully-dynamic registry — proof the rebuild kept the ids the existing graph relies on
+        // (e.g. rasterize.float32/int16/uint4, extents.float32/int16, value.previewcolormode).
+        var path = FindFile("test", "workflow.sgwf");
+        var reported = new List<string>();
+        var graph = WorkflowSerializer.Load(path, StandardNodes.Create(), reported.Add);
+
+        Assert.True(graph.Nodes.Count >= 20, $"expected the example's ~24 nodes, got {graph.Nodes.Count}");
+        var ids = graph.Nodes.Select(n => n.Type.Id).ToHashSet();
+        Assert.Contains("battlezone.ter.import", ids);
+        Assert.Contains("rasterize.float32", ids);
+        Assert.Contains("rasterize.int16", ids);
+        Assert.Contains("rasterize.uint4", ids);
+        Assert.Contains("extents.float32", ids);
+        Assert.Contains("value.previewcolormode", ids);
+    }
+
+    private static string FindFile(params string[] parts)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var full = Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray());
+            if (File.Exists(full)) return full;
+        }
+        throw new FileNotFoundException($"file not found: {string.Join('/', parts)}");
+    }
 }

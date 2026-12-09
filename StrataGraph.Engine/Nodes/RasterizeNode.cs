@@ -432,3 +432,33 @@ public static class RasterizeRgba32NodeTypes
         throw new ArgumentException($"No Rasterize RGBA32 node for element type '{element.Name}'.", nameof(element));
     }
 }
+
+/// <summary>
+/// The node-registration factory for Rasterize nodes: a scalar, an RGB24 and an RGBA32 rasterizer are
+/// emitted for every in-use element type the engine can render (see <see cref="NodeRegistrationAttribute"/>).
+/// </summary>
+public static class RasterizeNodeRegistration
+{
+    /// <summary>Whether a rasterizer can be built for this element type.</summary>
+    public static bool Supports(Type element) => element is not null && (
+        element == typeof(Int8) || element == typeof(Int16) || element == typeof(Int32)
+        || element == typeof(UInt8) || element == typeof(UInt32) || element == typeof(UInt4)
+        || element == typeof(float) || element == typeof(double));
+
+    [NodeRegistration]
+    public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
+    {
+        foreach (var element in inputTypes.Concat(outputTypes).Distinct())
+        {
+            if (!Supports(element)) continue;
+            foreach (var nodeType in new NodeType[]
+            {
+                RasterizeNodeTypes.For(element),
+                RasterizeRgb24NodeTypes.For(element),
+                RasterizeRgba32NodeTypes.For(element),
+            })
+                if (!existingIds.Contains(nodeType.Id))
+                    yield return nodeType;
+        }
+    }
+}

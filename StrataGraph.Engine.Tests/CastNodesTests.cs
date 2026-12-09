@@ -45,10 +45,10 @@ public class CastNodesTests
         Assert.Equal((short)7, await Pull("cast.int16", 7.0f));
         Assert.Equal(new UInt4(15), await Pull("cast.uint4", 15));
         Assert.Equal(9.0f, await Pull("cast.float32", new UInt4(9)));
-        Assert.Equal(3.0, await Pull("cast.float64", 3.0f));
+        Assert.Equal(3.0f, await Pull("cast.float32", 3.0));
         Assert.Equal((short)-5, await Pull("cast.int16", (sbyte)-5));
         Assert.Equal(5, await Pull("cast.int32", 5.0));
-        Assert.Equal((uint)7, await Pull("cast.uint32", 7));
+        Assert.Equal((byte)7, await Pull("cast.uint8", 7.0f));
     }
 
     [Fact]
@@ -91,16 +91,16 @@ public class CastNodesTests
     [Fact]
     public async Task Array1D_And_3D_CastPreserveRank()
     {
-        var v1 = (double[])await Pull("cast.float64", new byte[] { 10, 20, 30 });
-        Assert.Equal(new[] { 10.0, 20.0, 30.0 }, v1);
+        var v1 = (float[])await Pull("cast.float32", new byte[] { 10, 20, 30 });
+        Assert.Equal(new[] { 10.0f, 20.0f, 30.0f }, v1);
 
         var v3 = new float[2, 2, 2];
         v3[1, 1, 1] = 42f;
-        var result = (double[,,])await Pull("cast.float64", v3); // 3D in -> 3D out
+        var result = (float[,,])await Pull("cast.float32", v3); // 3D in -> 3D out
         Assert.Equal(2, result.GetLength(0));
         Assert.Equal(2, result.GetLength(1));
         Assert.Equal(2, result.GetLength(2));
-        Assert.Equal(42.0, result[1, 1, 1]);
+        Assert.Equal(42.0f, result[1, 1, 1]);
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public class CastNodesTests
     {
         var registry = StandardNodes.Create();
         var casts = registry.All.Where(t => t.Id.StartsWith("cast.", StringComparison.Ordinal)).ToList();
-        Assert.Equal(8, casts.Count); // one per scalar element type
+        Assert.Equal(5, casts.Count); // one per element type actually in use (byte, short, int, UInt4, float)
         Assert.Contains(casts, t => t.Id == "cast.float32");
         Assert.Contains(casts, t => t.Id == "cast.uint8");
         Assert.Contains(casts, t => t.Id == "cast.int16");

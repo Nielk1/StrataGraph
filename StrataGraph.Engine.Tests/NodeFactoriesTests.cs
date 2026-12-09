@@ -6,9 +6,11 @@ using Xunit;
 namespace StrataGraph.Engine.Tests;
 
 /// <summary>
-/// The type-triggered factory mechanism ("factory call cycles"): a data type used on a node's ports
-/// triggers the creation of companion node types, iterating to a fixed point — across assemblies,
-/// so one plugin's node types can trigger another plugin's factories.
+/// The node-registration factory mechanism: a data type used on a node's ports lets a
+/// <c>[NodeRegistration]</c> factory emit companion node types, iterating to a fixed point — across
+/// assemblies, so one plugin's node types can trigger another plugin's factories. A faulty factory
+/// must not break the palette, and factory-emitted nodes must not leak into a registry that does not
+/// scan the factory's assembly.
 /// </summary>
 public class NodeFactoriesTests
 {
@@ -46,25 +48,31 @@ public class NodeFactoriesTests
         public override Node Create() => throw new NotSupportedException("Test fixture: only registered, never run.");
     }
 
-    [NodeFactory]
-    public static void RegisterSizerForColor(NodeRegistry registry, Type type)
+    /// <summary>Emits a sizer when <see cref="PluginColor"/> shows up on a port; exposes <see cref="PluginSize"/> — the next link in the chain.</summary>
+    [NodeRegistration]
+    public static IEnumerable<NodeType> RegisterSizerForColor(ISet<string> existing, Type[] inputTypes, Type[] outputTypes)
     {
-        if (type != typeof(PluginColor) || registry.Contains("plugin.sizer")) return;
-        registry.Register(new PluginSizerNodeType());
+        if (existing.Contains("plugin.sizer")) yield break;
+        if (inputTypes.Concat(outputTypes).Contains(typeof(PluginColor)))
+            yield return new PluginSizerNodeType();
     }
 
-    [NodeFactory]
-    public static void RegisterSizerUserForSize(NodeRegistry registry, Type type)
+    /// <summary>Emits a sizer-user when <see cref="PluginSize"/> shows up on a port — only reachable on a later pass.</summary>
+    [NodeRegistration]
+    public static IEnumerable<NodeType> RegisterSizerUserForSize(ISet<string> existing, Type[] inputTypes, Type[] outputTypes)
     {
-        if (type != typeof(PluginSize) || registry.Contains("plugin.sizeruser")) return;
-        registry.Register(new PluginSizerUserNodeType());
+        if (existing.Contains("plugin.sizeruser")) yield break;
+        if (inputTypes.Concat(outputTypes).Contains(typeof(PluginSize)))
+            yield return new PluginSizerUserNodeType();
     }
 
-    [NodeFactory]
-    public static void BrokenFactory(NodeRegistry registry, Type type)
+    /// <summary>A factory that throws: it must not break the rest of the palette.</summary>
+    [NodeRegistration]
+    public static IEnumerable<NodeType> BrokenFactory(ISet<string> existing, Type[] inputTypes, Type[] outputTypes)
     {
-        if (type != typeof(PluginColor)) return;
-        throw new InvalidOperationException("A factory that must not break the palette.");
+        if (inputTypes.Concat(outputTypes).Contains(typeof(PluginColor)))
+            throw new InvalidOperationException("A factory that must not break the palette.");
+        yield break;
     }
 
     // ── Tests ──

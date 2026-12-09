@@ -47,19 +47,33 @@ public sealed class ValueNodeType<T> : NodeType
 }
 
 /// <summary>
-/// A type-triggered factory (see <see cref="NodeFactoryAttribute"/>): every enum type that shows up
-/// on a registered node's ports automatically gets a matching value node, so a node that uses a new
-/// enum (built-in or from a plugin) drags its value node along for the ride. An explicit
-/// registration under the same id (e.g. the built-in <c>value.previewcolormode</c>) always wins.
+/// The node-registration factory for Value nodes: a value node is emitted for every value-able data
+/// type (string, bool, the integral/float scalars, and enums) that appears on a registered node's
+/// ports and does not already have one. This replaces the old hard-coded value list and the per-type
+/// <c>[NodeFactory]</c> with a single, fully dynamic rule (see <see cref="NodeRegistrationAttribute"/>).
 /// </summary>
-public static class ValueNodeFactories
+public static class ValueNodeRegistration
 {
-    [NodeFactory]
-    public static void RegisterEnumValueNode(NodeRegistry registry, Type type)
+    /// <summary>The stable id for a value-able type ("value." + qualifier), or null when the type is not offered as a value node.</summary>
+    public static string? IdFor(Type type) => type switch
     {
-        if (!type.IsEnum) return;
-        var id = $"value.{type.Name.ToLowerInvariant()}";
-        if (registry.Contains(id)) return;
-        registry.Register((NodeType)Activator.CreateInstance(typeof(ValueNodeType<>).MakeGenericType(type), id)!);
+        _ when type == typeof(string) => "value.string",
+        _ when type == typeof(bool) => "value.bool",
+        _ when type == typeof(int) => "value.int",
+        _ when type == typeof(float) => "value.float",
+        _ when type == typeof(double) => "value.double",
+        _ when type.IsEnum => "value." + type.Name.ToLowerInvariant(),
+        _ => null,
+    };
+
+    [NodeRegistration]
+    public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
+    {
+        foreach (var type in inputTypes.Concat(outputTypes).Distinct())
+        {
+            var id = IdFor(type);
+            if (id is null || existingIds.Contains(id)) continue;
+            yield return (NodeType)Activator.CreateInstance(typeof(ValueNodeType<>).MakeGenericType(type), id)!;
+        }
     }
 }

@@ -36,10 +36,11 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 20 discovered + 6 values + 8 extents + 8 scalar rasterize + 8 RGB24 + 8 RGBA32 + 8 casts
-        // + 5 value nodes auto-created by the [NodeFactory] enum factory (ImageFormat, UVMode,
-        // TileSymmetry, TileScale and UpsampleMode appear on built-in node ports).
-        Assert.Equal(20 + 6 + 8 + 8 + 8 + 8 + 8 + 5, registry.Count);
+        // 20 discovered singletons + 10 value nodes (string/int/float/bool + the six enums in use)
+        // + 5 extents + 5 scalar + 5 RGB24 + 5 RGBA32 rasterizers + 5 casts — one per element type
+        // actually in use (byte, short, int, UInt4, float). The int8/uint32/float64 variants are not
+        // in use, so the fully-dynamic registry does not emit them.
+        Assert.Equal(20 + 10 + 5 + 5 + 5 + 5 + 5, registry.Count);
     }
 
     [Fact]

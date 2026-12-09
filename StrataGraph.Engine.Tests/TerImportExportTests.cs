@@ -515,13 +515,10 @@ public class TerImportExportTests : IDisposable
         var registry = StandardNodes.Create();
         var cases = new (string Id, Type Element)[]
         {
-            ("rasterize.int8", typeof(sbyte)),
             ("rasterize.int16", typeof(short)),
             ("rasterize.int32", typeof(int)),
             ("rasterize.float32", typeof(float)),
-            ("rasterize.float64", typeof(double)),
             ("rasterize.uint4", typeof(UInt4)),
-            ("rasterize.uint32", typeof(uint)),
             ("rasterize.uint8", typeof(byte)),
         };
         foreach (var (id, element) in cases)

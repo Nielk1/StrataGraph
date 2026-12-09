@@ -88,3 +88,28 @@ public static class ExtentsNodeTypes
         throw new ArgumentException($"No Extents node for element type '{element.Name}'.", nameof(element));
     }
 }
+
+/// <summary>
+/// The node-registration factory for Extents nodes: one is emitted for every in-use element type the
+/// engine can take min/max of (see <see cref="NodeRegistrationAttribute"/>).
+/// </summary>
+public static class ExtentsNodeRegistration
+{
+    /// <summary>Whether an Extents node can be built for this element type.</summary>
+    public static bool Supports(Type element) => element is not null && (
+        element == typeof(Int8) || element == typeof(Int16) || element == typeof(Int32)
+        || element == typeof(UInt8) || element == typeof(UInt32) || element == typeof(UInt4)
+        || element == typeof(float) || element == typeof(double));
+
+    [NodeRegistration]
+    public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
+    {
+        foreach (var element in inputTypes.Concat(outputTypes).Distinct())
+        {
+            if (!Supports(element)) continue;
+            var nodeType = ExtentsNodeTypes.For(element);
+            if (existingIds.Contains(nodeType.Id)) continue;
+            yield return nodeType;
+        }
+    }
+}

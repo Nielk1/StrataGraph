@@ -153,7 +153,9 @@ public sealed class Graph
     /// Whether a value produced by <paramref name="source"/> can feed <paramref name="target"/>:
     /// identical types, or one side is Any (the concrete type is then checked when the value is
     /// consumed, at evaluation time). A scalar element type also matches an array of that element
-    /// (and vice versa): a "To X" cast declares X but yields an X array when it is given one.
+    /// (and vice versa): a "To X" cast declares X but yields an X array when it is given one. An
+    /// interface-typed input accepts any output whose concrete type implements that interface
+    /// (polymorphic input — the value is checked against the interface when it is consumed).
     /// </summary>
     internal static bool PortTypesCompatible(Port source, Port target)
     {
@@ -161,8 +163,10 @@ public sealed class Graph
             return true;
         if (source.DataType == target.DataType)
             return true;
-        return source.DataType == target.DataType.GetElementType()
-            || target.DataType == source.DataType.GetElementType();
+        if (source.DataType == target.DataType.GetElementType()
+            || target.DataType == source.DataType.GetElementType())
+            return true;
+        return target.DataType.IsInterface && target.DataType.IsAssignableFrom(source.DataType);
     }
 
     /// <summary>Validates the whole graph (connection types and acyclicity), throwing on the first problem.</summary>
