@@ -48,6 +48,7 @@ public partial class NodeCanvas : UserControl
     private static readonly Brush InputPinBrush = new SolidColorBrush(Color.FromRgb(0x3E, 0xB0, 0x6E));
     private static readonly Brush OutputPinBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x9A, 0x30));
     private static readonly Brush ConnectionBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x92));
+    private static readonly Brush ConnectionDraggingBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x3D));
     private static readonly Brush ConnectPreviewBrush = new SolidColorBrush(Color.FromRgb(0x40, 0xC0, 0x40));
     private static readonly Brush DottedDividerBrush = new SolidColorBrush(Color.FromRgb(0x86, 0x86, 0x96));
 
@@ -81,6 +82,7 @@ public partial class NodeCanvas : UserControl
     private Ellipse? _connectPin;
     private ObservablePort? _connectSource;
     private ObservablePort? _connectTarget;
+    private ObservableConnection? _dragConnection;
     private Path? _connectPreview;
 
     // Image Preview nodes: their live thumbnail <see cref="Image"/> controls, keyed by node view.
@@ -877,13 +879,16 @@ public partial class NodeCanvas : UserControl
         if (port.IsInput)
         {
             if (_graph is not null) _graph.SelectedNode = port.Node;
-            ObservablePort? source = null;
+            ObservableConnection? conn = null;
             if (_graph is not null)
                 foreach (var c in _graph.Connections)
-                    if (ReferenceEquals(c.Target, port)) { source = c.Source; break; }
-            if (source is null) return;               // an unconnected input has no wire to move
-            _connectTarget = port;                    // the input whose wire is being moved
-            _connectSource = source;                  // its source output — the anchor and re-attach point
+                    if (ReferenceEquals(c.Target, port)) { conn = c; break; }
+            if (conn is null) return;                   // an unconnected input has no wire to move
+            _connectTarget = port;                      // the input whose wire is being moved
+            _connectSource = conn.Source;               // its source output — the anchor and re-attach point
+            _dragConnection = conn;
+            if (_connectionVisuals.TryGetValue(conn, out var dragVisual))
+                dragVisual.Stroke = ConnectionDraggingBrush;   // flag the existing wire we're moving
         }
         else
         {
@@ -949,6 +954,13 @@ public partial class NodeCanvas : UserControl
             }
         }
 
+        if (_dragConnection is not null)
+        {
+            // If the wire still exists it was not moved/erased (kept or dropped back) — restore its colour.
+            if (_connectionVisuals.TryGetValue(_dragConnection, out var v))
+                v.Stroke = ConnectionBrush;
+            _dragConnection = null;
+        }
         _isConnecting = false;
         if (_connectPreview is not null) connectionsLayer.Children.Remove(_connectPreview);
         _connectPreview = null;
