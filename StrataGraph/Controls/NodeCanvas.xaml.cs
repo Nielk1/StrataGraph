@@ -230,6 +230,17 @@ public partial class NodeCanvas : UserControl
     private Point ToCanvas(Point p) =>
         new Point((p.X - translate.X) / scale.ScaleX, (p.Y - translate.Y) / scale.ScaleY);
 
+    /// <summary>World-space centre of the currently visible viewport (accounts for pan + zoom).</summary>
+    public Point ViewportCenter
+    {
+        get
+        {
+            if (clip is null || clip.ActualWidth <= 0 || clip.ActualHeight <= 0)
+                return new Point(640, 360);   // sensible default before the first layout pass
+            return ToCanvas(new Point(clip.ActualWidth / 2.0, clip.ActualHeight / 2.0));
+        }
+    }
+
     /// <summary>Resets pan/zoom to the default (scale 1, offset 0).</summary>
     public void ResetView()
     {

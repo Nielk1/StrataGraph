@@ -31,6 +31,8 @@ namespace StrataGraph
             canvas.PreviewImageResolver = PreviewImage;
             canvas.PreviewRequested += OnPreviewRequested;
             ViewModel.RunCompleted += OnRunCompleted;
+            // Palette "add node" spawns in the middle of the current view (pan + zoom aware).
+            ViewModel.ViewportCenterProvider = () => canvas.ViewportCenter;
         }
 
         /// <summary>The image on a preview-capable node's image output (null when the node isn't preview-capable).</summary>

@@ -21,7 +21,7 @@ public abstract class NodeType
 
     /// <summary>
     /// The palette group this node type appears under (e.g. "Values"). Defaults to the
-    /// capitalized family segment of the id ("color.split.rgb24" -> "Color"); node types whose
+    /// capitalized family segment of the id ("rasterize.rgb24.float32" -> "Rasterize"); node types whose
     /// display family differs from their id override it (e.g. "null.isnull" -> "Null Handling").
     /// </summary>
     public virtual string Group

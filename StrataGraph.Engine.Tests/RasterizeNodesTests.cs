@@ -261,13 +261,13 @@ public class RasterizeNodesTests
             new[] { new PortSpec("color", typeof(Vector4D<byte>)) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["color"] = map })).Create());
-        var split = graph.AddNode(registry["color.split.rgba32"].Create());
+        var split = graph.AddNode(registry["split.vector4d[,.].uint8[,]"].Create());
         var rasterize = graph.AddNode(registry["rasterize.rgba32.uint8"].Create());
-        graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("color"));
-        graph.Connect(split.Output<byte[,]>("r"), rasterize.Input<byte[,]>("r"));
-        graph.Connect(split.Output<byte[,]>("g"), rasterize.Input<byte[,]>("g"));
-        graph.Connect(split.Output<byte[,]>("b"), rasterize.Input<byte[,]>("b"));
-        graph.Connect(split.Output<byte[,]>("a"), rasterize.Input<byte[,]>("a"));
+        graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("vector"));
+        graph.Connect(split.Output<byte[,]>("x"), rasterize.Input<byte[,]>("r"));
+        graph.Connect(split.Output<byte[,]>("y"), rasterize.Input<byte[,]>("g"));
+        graph.Connect(split.Output<byte[,]>("z"), rasterize.Input<byte[,]>("b"));
+        graph.Connect(split.Output<byte[,]>("w"), rasterize.Input<byte[,]>("a"));
         var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
         Assert.Equal("rgba32", image.Format);
         Assert.Equal(rgba, image.Pixels);

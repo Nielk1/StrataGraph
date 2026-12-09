@@ -17,8 +17,6 @@ public class NodeDiscoveryTests
         {
             "CoalesceNodeType", "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "Rgb24ComposeNodeType", "Rgb24SplitNodeType", "RgbF32ComposeNodeType", "RgbF32SplitNodeType",
-            "Rgba32ComposeNodeType", "Rgba32SplitNodeType", "RgbaF32ComposeNodeType", "RgbaF32SplitNodeType",
             "SaveImageNodeType", "TerExportNodeType", "TerImportNodeType", "TextNodeType", "UpsampleNodeType",
         }, names);
     }
@@ -36,11 +34,12 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 20 discovered singletons + 10 value nodes (string/int/float/bool + the six enums in use)
+        // 12 discovered singletons + 10 value nodes (string/int/float/bool + the six enums in use)
         // + 5 extents + 5 scalar + 5 RGB24 + 5 RGBA32 rasterizers + 5 casts — one per element type
-        // actually in use (byte, short, int, UInt4, float). The int8/uint32/float64 variants are not
-        // in use, so the fully-dynamic registry does not emit them.
-        Assert.Equal(20 + 10 + 5 + 5 + 5 + 5 + 5, registry.Count);
+        // actually in use (byte, short, int, UInt4, float) — plus the split/compose vector family:
+        // 5 element types x 3 dimensions (2D/3D/4D) x split/compose = 30. The int8/uint32/float64
+        // variants are not in use, so the fully-dynamic registry does not emit them.
+        Assert.Equal(12 + 10 + 5 + 5 + 5 + 5 + 5 + 30, registry.Count);
     }
 
     [Fact]
@@ -57,7 +56,7 @@ public class NodeDiscoveryTests
         Assert.Equal("Extents", registry["extents.int16"].Group);
         Assert.Equal("Rasterize", registry["rasterize.int16"].Group);
         Assert.Equal("Image", registry["image.preview"].Group);
-        Assert.Equal("Color", registry["color.split.rgb24"].Group);
+        Assert.Equal("Split", registry["split.vector3d[,.].uint8[,]"].Group);
         Assert.Equal("Cast", registry["cast.float32"].Group);
     }
 

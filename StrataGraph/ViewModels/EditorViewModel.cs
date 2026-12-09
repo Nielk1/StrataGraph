@@ -9,6 +9,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
@@ -85,6 +86,12 @@ public class EditorViewModel : INotifyPropertyChanged
     public ICommand SaveAsCommand { get; }
     public ICommand RunCommand { get; }
     public ICommand AddNodeCommand { get; }
+
+    /// <summary>
+    /// Returns the world-space centre of the currently visible canvas (pan + zoom aware), so palette
+    /// nodes appear where you are looking. The hosting window wires this to the <see cref="StrataGraph.Controls.NodeCanvas"/>.
+    /// </summary>
+    public Func<Point>? ViewportCenterProvider { get; set; }
     public ICommand DeleteSelectedCommand { get; }
     public ICommand ApplyParametersCommand { get; }
     public ICommand AddGlobalCommand { get; }
@@ -206,10 +213,10 @@ public class EditorViewModel : INotifyPropertyChanged
     public void AddNode(NodeType? type)
     {
         if (type is null) return;
-        double x = 60 + (_addCounter * 44) % 300;
-        double y = 60 + (_addCounter * 44) % 300;
-        _addCounter++;
-        _observable.AddNode(type, x, y);
+        // Place the node in the middle of the current view (pan + zoom aware) so it is always visible.
+        Point c = ViewportCenterProvider is not null ? ViewportCenterProvider() : new Point(640, 360);
+        int step = (_addCounter++ % 6) * 34;                 // cascade successive nodes a little
+        _observable.AddNode(type, c.X - 120 + step, c.Y - 80 + step);
         Status = $"Added '{type.Name}'.";
         CommandManager.InvalidateRequerySuggested();
     }
