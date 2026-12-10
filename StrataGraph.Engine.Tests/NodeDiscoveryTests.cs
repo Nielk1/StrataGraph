@@ -56,7 +56,7 @@ public class NodeDiscoveryTests
         Assert.Equal("Extents", registry["extents.int16"].Group);
         Assert.Equal("Rasterize", registry["rasterize.int16"].Group);
         Assert.Equal("Image", registry["image.preview"].Group);
-        Assert.Equal("Split", registry["split.vector3d[,.].uint8[,]"].Group);
+        Assert.Equal("Split", registry["split.vector3d[,].uint8[,]"].Group);
         Assert.Equal("Cast", registry["cast.float32"].Group);
     }
 

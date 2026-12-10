@@ -36,8 +36,8 @@ public class ColorMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgb24", null,
             new[] { new PortSpec("color", typeof(Vector3D<byte>)) }, (ctx, ct) => Value("color", map)).Create());
-        var split = graph.AddNode(registry["split.vector3d[,.].uint8[,]"].Create());
-        var compose = graph.AddNode(registry["compose.vector3d[,.].uint8[,]"].Create());
+        var split = graph.AddNode(registry["split.vector3d[,].uint8[,]"].Create());
+        var compose = graph.AddNode(registry["compose.vector3d[,].uint8[,]"].Create());
         graph.Connect(source.Output<Vector3D<byte>>("color"), split.Input<Vector3D<byte>>("vector"));
         graph.Connect(split.Output<byte[,]>("x"), compose.Input<byte[,]>("x"));
         graph.Connect(split.Output<byte[,]>("y"), compose.Input<byte[,]>("y"));
@@ -60,8 +60,8 @@ public class ColorMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgba32", null,
             new[] { new PortSpec("color", typeof(Vector4D<byte>)) }, (ctx, ct) => Value("color", map)).Create());
-        var split = graph.AddNode(registry["split.vector4d[,.].uint8[,]"].Create());
-        var compose = graph.AddNode(registry["compose.vector4d[,.].uint8[,]"].Create());
+        var split = graph.AddNode(registry["split.vector4d[,].uint8[,]"].Create());
+        var compose = graph.AddNode(registry["compose.vector4d[,].uint8[,]"].Create());
         graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("vector"));
         graph.Connect(split.Output<byte[,]>("x"), compose.Input<byte[,]>("x"));
         graph.Connect(split.Output<byte[,]>("y"), compose.Input<byte[,]>("y"));
@@ -85,8 +85,8 @@ public class ColorMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgbf32", null,
             new[] { new PortSpec("color", typeof(Vector3D<float>)) }, (ctx, ct) => Value("color", map)).Create());
-        var split = graph.AddNode(registry["split.vector3d[,.].float32[,]"].Create());
-        var compose = graph.AddNode(registry["compose.vector3d[,.].float32[,]"].Create());
+        var split = graph.AddNode(registry["split.vector3d[,].float32[,]"].Create());
+        var compose = graph.AddNode(registry["compose.vector3d[,].float32[,]"].Create());
         graph.Connect(source.Output<Vector3D<float>>("color"), split.Input<Vector3D<float>>("vector"));
         graph.Connect(split.Output<float[,]>("x"), compose.Input<float[,]>("x"));
         graph.Connect(split.Output<float[,]>("y"), compose.Input<float[,]>("y"));
@@ -109,8 +109,8 @@ public class ColorMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgbaF32", null,
             new[] { new PortSpec("color", typeof(Vector4D<float>)) }, (ctx, ct) => Value("color", map)).Create());
-        var split = graph.AddNode(registry["split.vector4d[,.].float32[,]"].Create());
-        var compose = graph.AddNode(registry["compose.vector4d[,.].float32[,]"].Create());
+        var split = graph.AddNode(registry["split.vector4d[,].float32[,]"].Create());
+        var compose = graph.AddNode(registry["compose.vector4d[,].float32[,]"].Create());
         graph.Connect(source.Output<Vector4D<float>>("color"), split.Input<Vector4D<float>>("vector"));
         graph.Connect(split.Output<float[,]>("x"), compose.Input<float[,]>("x"));
         graph.Connect(split.Output<float[,]>("y"), compose.Input<float[,]>("y"));
@@ -132,7 +132,7 @@ public class ColorMapTests
             new[] { new PortSpec("g", typeof(byte[,])) }, (ctx, ct) => Value("g", new byte[2, 3])).Create());
         var blue = graph.AddNode(new TestFunctionNodeType("test.blue", null,
             new[] { new PortSpec("b", typeof(byte[,])) }, (ctx, ct) => Value("b", new byte[2, 3])).Create());
-        var compose = graph.AddNode(registry["compose.vector3d[,.].uint8[,]"].Create());
+        var compose = graph.AddNode(registry["compose.vector3d[,].uint8[,]"].Create());
         graph.Connect(red.Output<byte[,]>("r"), compose.Input<byte[,]>("x"));
         graph.Connect(green.Output<byte[,]>("g"), compose.Input<byte[,]>("y"));
         graph.Connect(blue.Output<byte[,]>("b"), compose.Input<byte[,]>("z"));
@@ -148,7 +148,7 @@ public class ColorMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.nullcolor", null,
             new[] { new PortSpec("color", typeof(Vector3D<float>)) }, (ctx, ct) => Value("color", null)).Create());
-        var split = graph.AddNode(registry["split.vector3d[,.].float32[,]"].Create());
+        var split = graph.AddNode(registry["split.vector3d[,].float32[,]"].Create());
         graph.Connect(source.Output<Vector3D<float>>("color"), split.Input<Vector3D<float>>("vector"));
 
         var evaluator = new GraphEvaluator(graph);
@@ -162,13 +162,13 @@ public class ColorMapTests
     public void Color_Names()
     {
         var registry = StandardNodes.Create();
-        Assert.Equal("Split Vector3D<UInt8>", registry["split.vector3d[,.].uint8[,]"].Name);
-        Assert.Equal("Compose Vector3D<UInt8>", registry["compose.vector3d[,.].uint8[,]"].Name);
-        Assert.Equal("Split Vector4D<UInt8>", registry["split.vector4d[,.].uint8[,]"].Name);
-        Assert.Equal("Compose Vector4D<UInt8>", registry["compose.vector4d[,.].uint8[,]"].Name);
-        Assert.Equal("Split Vector3D<Float32>", registry["split.vector3d[,.].float32[,]"].Name);
-        Assert.Equal("Compose Vector3D<Float32>", registry["compose.vector3d[,.].float32[,]"].Name);
-        Assert.Equal("Split Vector4D<Float32>", registry["split.vector4d[,.].float32[,]"].Name);
-        Assert.Equal("Compose Vector4D<Float32>", registry["compose.vector4d[,.].float32[,]"].Name);
+        Assert.Equal("Split Vector3D<UInt8>", registry["split.vector3d[,].uint8[,]"].Name);
+        Assert.Equal("Compose Vector3D<UInt8>", registry["compose.vector3d[,].uint8[,]"].Name);
+        Assert.Equal("Split Vector4D<UInt8>", registry["split.vector4d[,].uint8[,]"].Name);
+        Assert.Equal("Compose Vector4D<UInt8>", registry["compose.vector4d[,].uint8[,]"].Name);
+        Assert.Equal("Split Vector3D<Float32>", registry["split.vector3d[,].float32[,]"].Name);
+        Assert.Equal("Compose Vector3D<Float32>", registry["compose.vector3d[,].float32[,]"].Name);
+        Assert.Equal("Split Vector4D<Float32>", registry["split.vector4d[,].float32[,]"].Name);
+        Assert.Equal("Compose Vector4D<Float32>", registry["compose.vector4d[,].float32[,]"].Name);
     }
 }

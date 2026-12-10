@@ -261,7 +261,7 @@ public class RasterizeNodesTests
             new[] { new PortSpec("color", typeof(Vector4D<byte>)) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["color"] = map })).Create());
-        var split = graph.AddNode(registry["split.vector4d[,.].uint8[,]"].Create());
+        var split = graph.AddNode(registry["split.vector4d[,].uint8[,]"].Create());
         var rasterize = graph.AddNode(registry["rasterize.rgba32.uint8"].Create());
         graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("vector"));
         graph.Connect(split.Output<byte[,]>("x"), rasterize.Input<byte[,]>("r"));

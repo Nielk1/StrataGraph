@@ -179,9 +179,9 @@ public sealed class VectorComposeNodeType<T, V> : NodeType
 /// </summary>
 public static class VectorNodeTypes
 {
-    /// <summary>The id for a map-vector node: e.g. <c>split.vector3d[,.].float32[,]</c>.</summary>
+    /// <summary>The id for a map-vector node: e.g. <c>split.vector3d[,].float32[,]</c>.</summary>
     public static string Id(string operation, int components, Type element)
-        => $"{operation}.vector{components}d[,.].{StandardNodes.RasterizeShortName(element)!}[,]";
+        => $"{operation}.vector{components}d[,].{StandardNodes.RasterizeShortName(element)!}[,]";
 
     /// <summary>The split node type for <paramref name="element"/> and dimension <paramref name="components"/> (2, 3 or 4); null if unsupported.</summary>
     public static NodeType? SplitFor(Type element, int components)
@@ -277,6 +277,7 @@ public static class VectorNodeRegistration
         }
 
         foreach (var element in elements.OrderBy(t => t.FullName, StringComparer.Ordinal))
+        {
             for (int components = 2; components <= 4; components++)
             {
                 var split = VectorNodeTypes.SplitFor(element, components);
@@ -284,5 +285,6 @@ public static class VectorNodeRegistration
                 if (split is not null && !existingIds.Contains(split.Id)) yield return split;
                 if (compose is not null && !existingIds.Contains(compose.Id)) yield return compose;
             }
+        }
     }
 }
