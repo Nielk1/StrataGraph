@@ -21,6 +21,24 @@ public static class ValueConvert
                 ? Activator.CreateInstance(to)
                 : null;
         if (to.IsInstanceOfType(value)) return value;
+
+        // A plug field and its native array are interchangeable: read the source element-by-element,
+        // convert to the target element when needed, and present in the target's form (a native array,
+        // or the matching ordinary adapter). This is what lets a float[,] / IPlugField2D&lt;float&gt; /
+        // a lazy field all flow through the same plug.
+        if (Types.PlugField.TryShape(to, out int targetDim, out Type? targetElement)
+            && Types.PlugField.TryShape(value, out int sourceDim, out Type? sourceElement)
+            && sourceDim == targetDim && targetElement is not null)
+        {
+            var converter = sourceElement == targetElement
+                ? null
+                : (Func<object?, object?>)(v => Nodes.CastConvert.Element(v!, targetElement!));
+            object native = Types.PlugField.Materialize(value, targetElement!, converter);
+            if (Types.PlugField.FieldDim(to) >= 0)
+                return Types.PlugField.Wrap(native);
+            return native;
+        }
+
         if (value is System.Array array && to.IsArray)
             return Nodes.CastConvert.CastArray(array, to.GetElementType()!);
         if (value is IConvertible convertible && Nodes.CastConvert.TryElement(convertible, to, out var result))

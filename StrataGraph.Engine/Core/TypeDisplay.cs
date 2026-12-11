@@ -17,6 +17,13 @@ public static class TypeDisplay
         }
         if (type.IsGenericType)
         {
+            // A plug field is displayed as the native array it represents (IPlugField2D&lt;float&gt; → "Float32[,]").
+            var fieldDim = Types.PlugField.FieldDim(type);
+            if (fieldDim >= 0)
+            {
+                var fieldElement = Name(type.GetGenericArguments()[0]);
+                return fieldDim == 0 ? fieldElement : $"{fieldElement}[{new string(',', fieldDim - 1)}]";
+            }
             var rawName = type.Name.Split('`')[0];
             var arguments = string.Join(",", type.GetGenericArguments().Select(Name));
             return $"{rawName}<{arguments}>";
@@ -32,4 +39,13 @@ public static class TypeDisplay
             _ => type.Name,
         };
     }
+
+    /// <summary>
+    /// The friendly label for a <see cref="Types.IPlugField3D{T}"/> vector field: a 2D grid of
+    /// <paramref name="components"/>-component vectors of <paramref name="element"/> (e.g. <c>Vector3D&lt;UInt8&gt;[&quot;,&quot;]</c>).
+    /// The component count is not part of the plug-field type (a 3-component and a 4-component field are both
+    /// <c>IPlugField3D&lt;T&gt;</c>), so the owning node supplies it and the UI shows this instead of the raw array name.
+    /// </summary>
+    public static string VectorName(int components, Type element)
+        => $"Vector{components}D<{Name(element)}>[,]";
 }

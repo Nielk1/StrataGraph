@@ -49,6 +49,19 @@ public sealed class PortSpec
 
     public string Name { get; }
     public Type DataType { get; }
+
+    /// <summary>
+    /// An optional, human-friendly label for the port's data type, shown instead of
+    /// <see cref="TypeDisplay.Name(Type)"/> when set. Used for ports whose type is a generic plug field that does not
+    /// carry its semantic shape on its own — a 3-component colour field and a 4-component one are both
+    /// <c>IPlugField3D&lt;T&gt;</c>, so the owning node names each one ("Vector3D&lt;UInt8&gt;[,]" vs "Vector4D&lt;UInt8&gt;[,]").
+    /// Null means: derive the label from <see cref="DataType"/>.
+    /// </summary>
+    public string? DisplayType { get; set; }
+
+    /// <summary>The label the UI shows for this slot's type: <see cref="DisplayType"/> when set, otherwise the friendly name of <see cref="DataType"/>.</summary>
+    public string TypeName => DisplayType ?? TypeDisplay.Name(DataType);
+
     public string? Description { get; }
 
     /// <summary>The slot's inline value when nothing is connected or pinned. Null for wire-only slots.</summary>

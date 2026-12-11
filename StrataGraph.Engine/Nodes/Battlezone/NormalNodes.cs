@@ -5,12 +5,12 @@ using Bz2TerFile;
 
 namespace StrataGraph.Engine.Nodes.Battlezone;
 
-/// <summary>Shared output plumbing for the normal nodes: one Float32 RGB map (R=X, G=Y, B=Z) or null.</summary>
+/// <summary>Shared output plumbing for the normal nodes: one Float32 RGB field (R=X, G=Y, B=Z) or null.</summary>
 internal static class NormalOutputs
 {
-    public static ValueTask<IReadOnlyDictionary<string, object?>> Of(int w, int h, float[] rgb)
+    public static ValueTask<IReadOnlyDictionary<string, object?>> Of(int w, int h, float[,,] normals)
         => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
-            new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = new Vector3D<float>(w, h, rgb) });
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = new PlugAdapter3D<float>(normals) });
 
     public static ValueTask<IReadOnlyDictionary<string, object?>> Null()
         => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
@@ -33,17 +33,16 @@ public sealed class NormalDecodeNode : Node
             return NormalOutputs.Null(); // no data -> null output, never abort the run
 
         int h = stored.GetLength(0), w = stored.GetLength(1);
-        var rgb = new float[w * h * 3];
-        int i = 0;
+        var rgb = new float[h, w, 3];
         for (int y = 0; y < h; y++)
         {
             cancellation.ThrowIfCancellationRequested();
             for (int x = 0; x < w; x++)
             {
                 var n = TerrainMath.DecodeStoredNormal(stored[y, x]);
-                rgb[i++] = n.X;
-                rgb[i++] = n.Y;
-                rgb[i++] = n.Z;
+                rgb[y, x, 0] = n.X;
+                rgb[y, x, 1] = n.Y;
+                rgb[y, x, 2] = n.Z;
             }
         }
         return NormalOutputs.Of(w, h, rgb);
@@ -67,7 +66,10 @@ public sealed class NormalDecodeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        new PortSpec("normal", typeof(IPlugField3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z).")
+        {
+            DisplayType = TypeDisplay.VectorName(3, typeof(float)),
+        },
     };
 
     public override Node Create() => new NormalDecodeNode(this);
@@ -84,18 +86,17 @@ public sealed class NormalEncodeNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (!ctx.TryGetInput<Vector3D<float>>("normal", out var normal))
+        if (!ctx.TryGetInput<IPlugField3D<float>>("normal", out var normal))
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["stored"] = null }); // no data -> null
 
-        int h = normal.H, w = normal.W;
+        int h = normal.D0, w = normal.D1;
         var stored = new byte[h, w];
-        int i = 0;
         for (int y = 0; y < h; y++)
         {
             cancellation.ThrowIfCancellationRequested();
             for (int x = 0; x < w; x++)
-                stored[y, x] = TerrainMath.EncodeStoredNormal(normal.Data[i++], normal.Data[i++], normal.Data[i++]);
+                stored[y, x] = TerrainMath.EncodeStoredNormal(normal[y, x, 0], normal[y, x, 1], normal[y, x, 2]);
         }
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["stored"] = stored });
@@ -114,7 +115,10 @@ public sealed class NormalEncodeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        new PortSpec("normal", typeof(IPlugField3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z).")
+        {
+            DisplayType = TypeDisplay.VectorName(3, typeof(float)),
+        },
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
@@ -146,17 +150,16 @@ public sealed class NormalGenerateNode : Node
         int h = height.GetLength(0), w = height.GetLength(1);
         float HeightAt(int x, int z) => height[z, x];
 
-        var rgb = new float[w * h * 3];
-        int i = 0;
+        var rgb = new float[h, w, 3];
         for (int z = 0; z < h; z++)
             for (int x = 0; x < w; x++)
             {
                 if ((x & 15) == 0)
                     cancellation.ThrowIfCancellationRequested();
                 var n = TerrainMath.GenerateNormal(HeightAt, w, h, x, z, gridsPerMeter);
-                rgb[i++] = n.X;
-                rgb[i++] = n.Y;
-                rgb[i++] = n.Z;
+                rgb[z, x, 0] = n.X;
+                rgb[z, x, 1] = n.Y;
+                rgb[z, x, 2] = n.Z;
             }
         return NormalOutputs.Of(w, h, rgb);
     }
@@ -180,7 +183,10 @@ public sealed class NormalGenerateNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        new PortSpec("normal", typeof(IPlugField3D<float>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z).")
+        {
+            DisplayType = TypeDisplay.VectorName(3, typeof(float)),
+        },
     };
 
     public override Node Create() => new NormalGenerateNode(this);

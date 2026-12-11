@@ -53,8 +53,8 @@ public class TerImportExportTests : IDisposable
         var height32 = await evaluator.PullAsync<float[,]>(import.Output<float[,]>("height32"));
         Assert.Null(height32); // BZ2 file has no float heights
 
-        var color = await evaluator.PullAsync<Vector3D<byte>>(import.Output<Vector3D<byte>>("color"));
-        Assert.Equal(reference.Width * reference.Height * 3, color!.Data.Length);
+        var color = await evaluator.PullAsync<IPlugField3D<byte>>(import.Output<IPlugField3D<byte>>("color"));
+        Assert.Equal(reference.Width * reference.Height * 3, color!.D0 * color.D1 * color.D2);
 
         var layer0 = await evaluator.PullAsync<UInt4[,]>(import.Output<UInt4[,]>("layer0"));
         Assert.Equal(reference.Height / reference.CLUSTER_SIZE, layer0!.GetLength(0));
@@ -147,7 +147,7 @@ public class TerImportExportTests : IDisposable
         graph.Connect(import.Output<UInt4[,]>("layer1"), export.Input<UInt4[,]>("layer1"));
         graph.Connect(import.Output<UInt4[,]>("layer2"), export.Input<UInt4[,]>("layer2"));
         graph.Connect(import.Output<UInt4[,]>("layer3"), export.Input<UInt4[,]>("layer3"));
-        graph.Connect(import.Output<Vector3D<byte>>("color"), export.Input<Vector3D<byte>>("color"));
+        graph.Connect(import.Output<IPlugField3D<byte>>("color"), export.Input<IPlugField3D<byte>>("color"));
         graph.Connect(import.Output<byte[,]>("alpha1"), export.Input<byte[,]>("alpha1"));
         graph.Connect(import.Output<byte[,]>("alpha2"), export.Input<byte[,]>("alpha2"));
         graph.Connect(import.Output<byte[,]>("alpha3"), export.Input<byte[,]>("alpha3"));

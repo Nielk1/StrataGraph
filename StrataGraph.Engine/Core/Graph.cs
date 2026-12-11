@@ -166,6 +166,13 @@ public sealed class Graph
         if (source.DataType == target.DataType.GetElementType()
             || target.DataType == source.DataType.GetElementType())
             return true;
+        // A plug field is interchangeable with its native array: same dimensionality and an element
+        // that matches (or an interface element the concrete element implements — polymorphic input).
+        if (Types.PlugField.TryShape(source.DataType, out int sourceDim, out Type? sourceElement)
+            && Types.PlugField.TryShape(target.DataType, out int targetDim, out Type? targetElement)
+            && sourceDim == targetDim && sourceElement is not null && targetElement is not null
+            && (sourceElement == targetElement || (targetElement.IsInterface && targetElement.IsAssignableFrom(sourceElement))))
+            return true;
         return target.DataType.IsInterface && target.DataType.IsAssignableFrom(source.DataType);
     }
 

@@ -39,6 +39,7 @@ public abstract class Node
                 args: new object[] { spec.Name, this },
                 culture: null)!;
         port.IsAny = spec.IsAny;
+        port.DisplayType = spec.TypeName;
         var lookup = isInput ? _inputLookup : _outputLookup;
         if (!lookup.TryAdd(spec.Name, port))
             throw new ArgumentException($"Duplicate {(isInput ? "input" : "output")} port name '{spec.Name}' on node type '{Type.Id}'.");

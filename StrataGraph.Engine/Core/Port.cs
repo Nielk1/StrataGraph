@@ -14,6 +14,9 @@ public abstract class Port
     public Type DataType { get; }
     public Node Owner { get; }
 
+    /// <summary>The label the UI shows for this port's data type (its slot's friendly type name).</summary>
+    public string DisplayType { get; internal set; } = "";
+
     /// <summary>True when this port carries Any type: it accepts/produces any type, determined at run time by the connection.</summary>
     public bool IsAny { get; internal set; }
 

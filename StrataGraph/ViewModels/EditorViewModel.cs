@@ -478,7 +478,7 @@ public class EditorViewModel : INotifyPropertyChanged
         {
             Name = spec.Name,
             ParamName = spec.Name,
-            TypeName = TypeDisplay.Name(spec.DataType),
+            TypeName = spec.TypeName,
             Description = spec.Description ?? string.Empty,
             Editor = spec.Editor,
             Node = node,

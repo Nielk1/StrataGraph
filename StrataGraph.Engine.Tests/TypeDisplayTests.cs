@@ -1,3 +1,4 @@
+using System.Linq;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Types;
@@ -39,5 +40,39 @@ public class TypeDisplayTests
         Assert.NotEqual(registry["extents.int16"].Name, registry["extents.float32"].Name);
         Assert.NotEqual(registry["rasterize.uint4"].Name, registry["rasterize.uint8"].Name);
         Assert.NotEqual(registry["value.float"].Name, registry["value.int"].Name);
+    }
+
+    [Fact]
+    public void VectorName_FormatsAsAGridOfVectors()
+    {
+        Assert.Equal("Vector2D<UInt8>[,]", TypeDisplay.VectorName(2, typeof(byte)));
+        Assert.Equal("Vector3D<UInt8>[,]", TypeDisplay.VectorName(3, typeof(byte)));
+        Assert.Equal("Vector4D<Float32>[,]", TypeDisplay.VectorName(4, typeof(float)));
+    }
+
+    [Fact]
+    public void VectorPortLabels_ComeFromTheNodeNotTheSharedArrayType()
+    {
+        var registry = StandardNodes.Create();
+
+        // A 3-component and a 4-component field are BOTH IPlugField3D<byte>; the node names each by its count.
+        var split3 = registry["split.vector3d[,].uint8[,]"].Create();
+        Assert.Equal("Vector3D<UInt8>[,]", split3.Inputs.Single(p => p.Name == "vector").DisplayType);
+
+        var split4 = registry["split.vector4d[,].uint8[,]"].Create();
+        Assert.Equal("Vector4D<UInt8>[,]", split4.Inputs.Single(p => p.Name == "vector").DisplayType);
+
+        var compose3 = registry["compose.vector3d[,].float32[,]"].Create();
+        Assert.Equal("Vector3D<Float32>[,]", compose3.Outputs.Single(p => p.Name == "vector").DisplayType);
+
+        // A colour map (TER import) and a normal map are 3-component fields: same array type, named by their node.
+        var import = registry["battlezone.ter.import"].Create();
+        Assert.Equal("Vector3D<UInt8>[,]", import.Outputs.Single(p => p.Name == "color").DisplayType);
+
+        var decode = registry["battlezone.ter.normal.decode"].Create();
+        Assert.Equal("Vector3D<Float32>[,]", decode.Outputs.Single(p => p.Name == "normal").DisplayType);
+
+        // A non-vector 2D channel port still derives its label from the array type.
+        Assert.Equal("UInt8[,]", split3.Outputs.Single(p => p.Name == "x").DisplayType);
     }
 }

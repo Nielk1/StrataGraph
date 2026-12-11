@@ -29,6 +29,10 @@ public sealed class ObservablePort : INotifyPropertyChanged
 
     public string Name => Port.Name;
     public Type DataType => Port.DataType;
+
+    /// <summary>The label to show for this port's data type (its slot's friendly type name).</summary>
+    public string DisplayType => Port.DisplayType;
+
     public string FullName => Port.FullName;
     public bool IsInput => Port is InputPort;
 

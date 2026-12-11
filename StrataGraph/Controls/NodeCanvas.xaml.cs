@@ -628,7 +628,7 @@ public partial class NodeCanvas : UserControl
     private static FrameworkElement BuildPortLabel(ObservablePort port, HorizontalAlignment alignment, Thickness margin)
     {
         var muted = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x92));
-        var tip = $"{port.Name} : {TypeDisplay.Name(port.DataType)}";
+        var tip = $"{port.Name} : {port.DisplayType}";
         var name = new TextBlock
         {
             Text = port.Name,
@@ -639,7 +639,7 @@ public partial class NodeCanvas : UserControl
         };
         var type = new TextBlock
         {
-            Text = TypeDisplay.Name(port.DataType),
+            Text = port.DisplayType,
             Foreground = muted,
             FontSize = 10,
             VerticalAlignment = VerticalAlignment.Center,

@@ -10,16 +10,18 @@ namespace StrataGraph.Engine.Tests;
 public class ColorMapTests
 {
     [Fact]
-    public void MapRecords_ValidatePayloadLength()
+    public void FieldAdapters_ExposeShapeAndIndexer()
     {
-        Assert.Throws<ArgumentException>(() => new Vector3D<float>(2, 2, new float[5]));
-        Assert.Throws<ArgumentException>(() => new Vector4D<byte>(2, 2, new byte[7]));
-        Assert.Throws<ArgumentException>(() => new Vector4D<float>(2, 2, new float[9]));
-        Assert.Throws<ArgumentException>(() => new Vector3D<byte>(2, 2, new byte[5]));
-
-        Assert.Equal(12, new Vector3D<float>(2, 2, new float[12]).Data.Length);
-        Assert.Equal(16, new Vector4D<byte>(2, 2, new byte[16]).Data.Length);
-        Assert.Equal(16, new Vector4D<float>(2, 2, new float[16]).Data.Length);
+        var rgb = new float[2, 2, 3];
+        for (int y = 0; y < 2; y++)
+            for (int x = 0; x < 2; x++)
+                for (int c = 0; c < 3; c++)
+                    rgb[y, x, c] = y * 6 + x * 3 + c;
+        IPlugField3D<float> field = new PlugAdapter3D<float>(rgb);
+        Assert.Equal(2, field.D0);
+        Assert.Equal(2, field.D1);
+        Assert.Equal(3, field.D2);
+        Assert.Equal(11f, field[1, 1, 2]);
     }
 
     private static ValueTask<IReadOnlyDictionary<string, object?>> Value(string name, object? value)
@@ -30,95 +32,119 @@ public class ColorMapTests
     public async Task Rgb24_SplitThenCompose_RoundTrips()
     {
         byte[] rgb = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120 }; // 2x2
-        var map = new Vector3D<byte>(2, 2, rgb);
+        var data = new byte[2, 2, 3];
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 3; c++)
+                data[i / 2, i % 2, c] = rgb[i * 3 + c];
+        var map = new PlugAdapter3D<byte>(data);
 
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgb24", null,
-            new[] { new PortSpec("color", typeof(Vector3D<byte>)) }, (ctx, ct) => Value("color", map)).Create());
+            new[] { new PortSpec("color", typeof(IPlugField3D<byte>)) }, (ctx, ct) => Value("color", map)).Create());
         var split = graph.AddNode(registry["split.vector3d[,].uint8[,]"].Create());
         var compose = graph.AddNode(registry["compose.vector3d[,].uint8[,]"].Create());
-        graph.Connect(source.Output<Vector3D<byte>>("color"), split.Input<Vector3D<byte>>("vector"));
-        graph.Connect(split.Output<byte[,]>("x"), compose.Input<byte[,]>("x"));
-        graph.Connect(split.Output<byte[,]>("y"), compose.Input<byte[,]>("y"));
-        graph.Connect(split.Output<byte[,]>("z"), compose.Input<byte[,]>("z"));
+        graph.Connect(source.Output<IPlugField3D<byte>>("color"), split.Input<IPlugField3D<byte>>("vector"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("x"), compose.Input<IPlugField2D<byte>>("x"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("y"), compose.Input<IPlugField2D<byte>>("y"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("z"), compose.Input<IPlugField2D<byte>>("z"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(split);
-        Assert.Equal(10, ((byte[,])evaluator.TryGetOutput(split, "x")!)[0, 0]); // first pixel's red
-        var roundTripped = (Vector3D<byte>)await evaluator.PullAsync<Vector3D<byte>>(compose.Output<Vector3D<byte>>("vector"));
-        Assert.Equal(rgb, roundTripped.Data);
+        Assert.Equal(10, ((IPlugField2D<byte>)evaluator.TryGetOutput(split, "x")!)[0, 0]); // first pixel's red
+        var roundTripped = (IPlugField3D<byte>)await evaluator.PullAsync<IPlugField3D<byte>>(compose.Output<IPlugField3D<byte>>("vector"));
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 3; c++)
+                Assert.Equal(rgb[i * 3 + c], roundTripped[i / 2, i % 2, c]);
     }
 
     [Fact]
     public async Task Rgba32_SplitThenCompose_RoundTrips()
     {
         byte[] rgba = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }; // 2x2
-        var map = new Vector4D<byte>(2, 2, rgba);
+        var data = new byte[2, 2, 4];
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 4; c++)
+                data[i / 2, i % 2, c] = rgba[i * 4 + c];
+        var map = new PlugAdapter3D<byte>(data);
 
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgba32", null,
-            new[] { new PortSpec("color", typeof(Vector4D<byte>)) }, (ctx, ct) => Value("color", map)).Create());
+            new[] { new PortSpec("color", typeof(IPlugField3D<byte>)) }, (ctx, ct) => Value("color", map)).Create());
         var split = graph.AddNode(registry["split.vector4d[,].uint8[,]"].Create());
         var compose = graph.AddNode(registry["compose.vector4d[,].uint8[,]"].Create());
-        graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("vector"));
-        graph.Connect(split.Output<byte[,]>("x"), compose.Input<byte[,]>("x"));
-        graph.Connect(split.Output<byte[,]>("y"), compose.Input<byte[,]>("y"));
-        graph.Connect(split.Output<byte[,]>("z"), compose.Input<byte[,]>("z"));
-        graph.Connect(split.Output<byte[,]>("w"), compose.Input<byte[,]>("w"));
+        graph.Connect(source.Output<IPlugField3D<byte>>("color"), split.Input<IPlugField3D<byte>>("vector"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("x"), compose.Input<IPlugField2D<byte>>("x"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("y"), compose.Input<IPlugField2D<byte>>("y"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("z"), compose.Input<IPlugField2D<byte>>("z"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("w"), compose.Input<IPlugField2D<byte>>("w"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(split);
-        Assert.Equal(16, ((byte[,])evaluator.TryGetOutput(split, "w")!)[1, 1]); // last pixel's alpha
-        var roundTripped = (Vector4D<byte>)await evaluator.PullAsync<Vector4D<byte>>(compose.Output<Vector4D<byte>>("vector"));
-        Assert.Equal(rgba, roundTripped.Data);
+        Assert.Equal(16, ((IPlugField2D<byte>)evaluator.TryGetOutput(split, "w")!)[1, 1]); // last pixel's alpha
+        var roundTripped = (IPlugField3D<byte>)await evaluator.PullAsync<IPlugField3D<byte>>(compose.Output<IPlugField3D<byte>>("vector"));
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 4; c++)
+                Assert.Equal(rgba[i * 4 + c], roundTripped[i / 2, i % 2, c]);
     }
 
     [Fact]
     public async Task RgbF32_SplitThenCompose_RoundTrips()
     {
         float[] rgb = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 1.0f, 0.5f, 0.25f }; // 2x2
-        var map = new Vector3D<float>(2, 2, rgb);
+        var data = new float[2, 2, 3];
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 3; c++)
+                data[i / 2, i % 2, c] = rgb[i * 3 + c];
+        var map = new PlugAdapter3D<float>(data);
 
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgbf32", null,
-            new[] { new PortSpec("color", typeof(Vector3D<float>)) }, (ctx, ct) => Value("color", map)).Create());
+            new[] { new PortSpec("color", typeof(IPlugField3D<float>)) }, (ctx, ct) => Value("color", map)).Create());
         var split = graph.AddNode(registry["split.vector3d[,].float32[,]"].Create());
         var compose = graph.AddNode(registry["compose.vector3d[,].float32[,]"].Create());
-        graph.Connect(source.Output<Vector3D<float>>("color"), split.Input<Vector3D<float>>("vector"));
-        graph.Connect(split.Output<float[,]>("x"), compose.Input<float[,]>("x"));
-        graph.Connect(split.Output<float[,]>("y"), compose.Input<float[,]>("y"));
-        graph.Connect(split.Output<float[,]>("z"), compose.Input<float[,]>("z"));
+        graph.Connect(source.Output<IPlugField3D<float>>("color"), split.Input<IPlugField3D<float>>("vector"));
+        graph.Connect(split.Output<IPlugField2D<float>>("x"), compose.Input<IPlugField2D<float>>("x"));
+        graph.Connect(split.Output<IPlugField2D<float>>("y"), compose.Input<IPlugField2D<float>>("y"));
+        graph.Connect(split.Output<IPlugField2D<float>>("z"), compose.Input<IPlugField2D<float>>("z"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(split);
-        Assert.Equal(0.6f, ((float[,])evaluator.TryGetOutput(split, "z")!)[0, 1]); // first row, second pixel
-        var roundTripped = (Vector3D<float>)await evaluator.PullAsync<Vector3D<float>>(compose.Output<Vector3D<float>>("vector"));
-        Assert.Equal(rgb, roundTripped.Data);
+        Assert.Equal(0.6f, ((IPlugField2D<float>)evaluator.TryGetOutput(split, "z")!)[0, 1]); // first row, second pixel
+        var roundTripped = (IPlugField3D<float>)await evaluator.PullAsync<IPlugField3D<float>>(compose.Output<IPlugField3D<float>>("vector"));
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 3; c++)
+                Assert.Equal(rgb[i * 3 + c], roundTripped[i / 2, i % 2, c]);
     }
 
     [Fact]
     public async Task RgbaF32_SplitThenCompose_RoundTrips()
     {
         float[] rgba = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 0.3f, 0.2f }; // 2x2
-        var map = new Vector4D<float>(2, 2, rgba);
+        var data = new float[2, 2, 4];
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 4; c++)
+                data[i / 2, i % 2, c] = rgba[i * 4 + c];
+        var map = new PlugAdapter3D<float>(data);
 
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgbaF32", null,
-            new[] { new PortSpec("color", typeof(Vector4D<float>)) }, (ctx, ct) => Value("color", map)).Create());
+            new[] { new PortSpec("color", typeof(IPlugField3D<float>)) }, (ctx, ct) => Value("color", map)).Create());
         var split = graph.AddNode(registry["split.vector4d[,].float32[,]"].Create());
         var compose = graph.AddNode(registry["compose.vector4d[,].float32[,]"].Create());
-        graph.Connect(source.Output<Vector4D<float>>("color"), split.Input<Vector4D<float>>("vector"));
-        graph.Connect(split.Output<float[,]>("x"), compose.Input<float[,]>("x"));
-        graph.Connect(split.Output<float[,]>("y"), compose.Input<float[,]>("y"));
-        graph.Connect(split.Output<float[,]>("z"), compose.Input<float[,]>("z"));
-        graph.Connect(split.Output<float[,]>("w"), compose.Input<float[,]>("w"));
+        graph.Connect(source.Output<IPlugField3D<float>>("color"), split.Input<IPlugField3D<float>>("vector"));
+        graph.Connect(split.Output<IPlugField2D<float>>("x"), compose.Input<IPlugField2D<float>>("x"));
+        graph.Connect(split.Output<IPlugField2D<float>>("y"), compose.Input<IPlugField2D<float>>("y"));
+        graph.Connect(split.Output<IPlugField2D<float>>("z"), compose.Input<IPlugField2D<float>>("z"));
+        graph.Connect(split.Output<IPlugField2D<float>>("w"), compose.Input<IPlugField2D<float>>("w"));
 
-        var roundTripped = (Vector4D<float>)await new GraphEvaluator(graph).PullAsync<Vector4D<float>>(compose.Output<Vector4D<float>>("vector"));
-        Assert.Equal(rgba, roundTripped.Data);
+        var roundTripped = (IPlugField3D<float>)await new GraphEvaluator(graph).PullAsync<IPlugField3D<float>>(compose.Output<IPlugField3D<float>>("vector"));
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 4; c++)
+                Assert.Equal(rgba[i * 4 + c], roundTripped[i / 2, i % 2, c]);
     }
 
     [Fact]
@@ -133,9 +159,9 @@ public class ColorMapTests
         var blue = graph.AddNode(new TestFunctionNodeType("test.blue", null,
             new[] { new PortSpec("b", typeof(byte[,])) }, (ctx, ct) => Value("b", new byte[2, 3])).Create());
         var compose = graph.AddNode(registry["compose.vector3d[,].uint8[,]"].Create());
-        graph.Connect(red.Output<byte[,]>("r"), compose.Input<byte[,]>("x"));
-        graph.Connect(green.Output<byte[,]>("g"), compose.Input<byte[,]>("y"));
-        graph.Connect(blue.Output<byte[,]>("b"), compose.Input<byte[,]>("z"));
+        graph.Connect(red.Output<byte[,]>("r"), compose.Input<IPlugField2D<byte>>("x"));
+        graph.Connect(green.Output<byte[,]>("g"), compose.Input<IPlugField2D<byte>>("y"));
+        graph.Connect(blue.Output<byte[,]>("b"), compose.Input<IPlugField2D<byte>>("z"));
 
         var evaluator = new GraphEvaluator(graph);
         await Assert.ThrowsAsync<NodeConfigurationException>(async () => await evaluator.PullNodeAsync(compose));
@@ -147,9 +173,9 @@ public class ColorMapTests
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var source = graph.AddNode(new TestFunctionNodeType("test.nullcolor", null,
-            new[] { new PortSpec("color", typeof(Vector3D<float>)) }, (ctx, ct) => Value("color", null)).Create());
+            new[] { new PortSpec("color", typeof(IPlugField3D<float>)) }, (ctx, ct) => Value("color", null)).Create());
         var split = graph.AddNode(registry["split.vector3d[,].float32[,]"].Create());
-        graph.Connect(source.Output<Vector3D<float>>("color"), split.Input<Vector3D<float>>("vector"));
+        graph.Connect(source.Output<IPlugField3D<float>>("color"), split.Input<IPlugField3D<float>>("vector"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(split);

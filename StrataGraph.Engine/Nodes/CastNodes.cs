@@ -113,9 +113,11 @@ public sealed class CastNode : Node
         object converted;
         try
         {
-            converted = value is System.Array array
-                ? CastConvert.CastArray(array, _to)
-                : CastConvert.Element(value, _to);
+            converted = Types.PlugField.TryFieldInfo(value, out _, out _)
+                ? Types.PlugField.Materialize(value, _to, v => CastConvert.Element(v!, _to))
+                : value is System.Array array
+                    ? CastConvert.CastArray(array, _to)
+                    : CastConvert.Element(value, _to);
         }
         catch (Exception ex) when (ex is OverflowException or ArgumentOutOfRangeException or InvalidCastException or FormatException)
         {

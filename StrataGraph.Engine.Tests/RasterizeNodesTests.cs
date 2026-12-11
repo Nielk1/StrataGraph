@@ -251,23 +251,27 @@ public class RasterizeNodesTests
     [Fact]
     public async Task Rgba32_SplitThenRasterize_RoundTrips()
     {
-        // Vector4D<byte> -> Split UInt8 RGBA -> Rasterize RGBA32 (UInt8) returns the original bytes
+        // IPlugField3D<byte> (RGBA) -> Split UInt8 RGBA -> Rasterize RGBA32 (UInt8) returns the original bytes
         // (the data spans 0..255, so the auto range is the full byte range: values pass through).
         byte[] rgba = { 0, 255, 128, 64, 200, 33, 77, 12, 42, 91, 150, 255, 10, 20, 30, 0 }; // 2x2
-        var map = new Vector4D<byte>(2, 2, rgba);
+        var data = new byte[2, 2, 4];
+        for (int i = 0; i < 4; i++)
+            for (int c = 0; c < 4; c++)
+                data[i / 2, i % 2, c] = rgba[i * 4 + c];
+        var map = new PlugAdapter3D<byte>(data);
         var registry = StandardNodes.Create();
         var graph = new Graph();
         var source = graph.AddNode(new TestFunctionNodeType("test.rgba-src", null,
-            new[] { new PortSpec("color", typeof(Vector4D<byte>)) },
+            new[] { new PortSpec("color", typeof(IPlugField3D<byte>)) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["color"] = map })).Create());
         var split = graph.AddNode(registry["split.vector4d[,].uint8[,]"].Create());
         var rasterize = graph.AddNode(registry["rasterize.rgba32.uint8"].Create());
-        graph.Connect(source.Output<Vector4D<byte>>("color"), split.Input<Vector4D<byte>>("vector"));
-        graph.Connect(split.Output<byte[,]>("x"), rasterize.Input<byte[,]>("r"));
-        graph.Connect(split.Output<byte[,]>("y"), rasterize.Input<byte[,]>("g"));
-        graph.Connect(split.Output<byte[,]>("z"), rasterize.Input<byte[,]>("b"));
-        graph.Connect(split.Output<byte[,]>("w"), rasterize.Input<byte[,]>("a"));
+        graph.Connect(source.Output<IPlugField3D<byte>>("color"), split.Input<IPlugField3D<byte>>("vector"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("x"), rasterize.Input<byte[,]>("r"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("y"), rasterize.Input<byte[,]>("g"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("z"), rasterize.Input<byte[,]>("b"));
+        graph.Connect(split.Output<IPlugField2D<byte>>("w"), rasterize.Input<byte[,]>("a"));
         var image = await new GraphEvaluator(graph).PullAsync<ImageMap8>(rasterize.Output<ImageMap8>("image"));
         Assert.Equal("rgba32", image.Format);
         Assert.Equal(rgba, image.Pixels);
