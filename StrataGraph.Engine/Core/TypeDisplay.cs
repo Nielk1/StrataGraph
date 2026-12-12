@@ -41,10 +41,11 @@ public static class TypeDisplay
     }
 
     /// <summary>
-    /// The friendly label for a <see cref="Types.IPlugField3D{T}"/> vector field: a 2D grid of
+    /// The friendly label for a <see cref="Types.IPlugField2D{T}"/> vector field: a 2D grid of
     /// <paramref name="components"/>-component vectors of <paramref name="element"/> (e.g. <c>Vector3D&lt;UInt8&gt;[&quot;,&quot;]</c>).
-    /// The component count is not part of the plug-field type (a 3-component and a 4-component field are both
-    /// <c>IPlugField3D&lt;T&gt;</c>), so the owning node supplies it and the UI shows this instead of the raw array name.
+    /// A vector field's type already carries this (<c>IPlugField2D&lt;Vector3D&lt;byte&gt;&gt;</c> formats to the same
+    /// label via <see cref="Name"/>), so this is a convenience for when the component count and element are
+    /// known separately (e.g. the UI).
     /// </summary>
     public static string VectorName(int components, Type element)
         => $"Vector{components}D<{Name(element)}>[,]";

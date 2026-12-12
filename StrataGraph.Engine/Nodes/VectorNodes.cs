@@ -1,5 +1,4 @@
 using System.Linq;
-using System.Numerics;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Types;
@@ -7,12 +6,15 @@ using StrataGraph.Engine.Types;
 namespace StrataGraph.Engine.Nodes;
 
 /// <summary>
-/// Generic split/compose nodes for <see cref="IPlugField3D{T}"/> vector fields, created reflectively for every
-/// numeric element type the engine already uses (see <see cref="VectorNodeRegistration"/>). A split
-/// node takes one vector field and emits its component channels — <c>x</c>, <c>y</c>, <c>z</c>, <c>w</c> —
-/// and a compose node takes those channels back and weaves them into a vector field. These replace
-/// the old hand-written colour split/compose nodes: we split vectors, not colours. A vector field's
-/// channels are <see cref="IPlugField2D{T}"/> maps (e.g. a 3-component field splits into three 2D channels).
+/// Generic split/compose nodes for vector fields, created reflectively for every numeric element type
+/// the engine already uses (see <see cref="VectorNodeRegistration"/>). A vector field is a <b>2D</b> grid
+/// of fixed-count vectors — an <see cref="IPlugField2D{T}"/> whose element is a
+/// <see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/> — so a colour map is
+/// <c>IPlugField2D&lt;Vector3D&lt;byte&gt;&gt;</c> (a 2D grid of three-byte vectors), not a 3D array of bytes.
+/// A split node takes one such field and emits its component channels (<c>x</c>, <c>y</c>, <c>z</c>, <c>w</c>),
+/// each a scalar <see cref="IPlugField2D{T}"/> map; a compose node takes those channels back and weaves them
+/// into a vector field. These replace the old hand-written colour split/compose nodes: we split vectors, not
+/// colours.
 /// </summary>
 
 /// <summary>Component channel names, index 0..3 (x, y, z, w).</summary>
@@ -33,79 +35,73 @@ internal static class VectorOutputs
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["vector"] = map });
 }
 
-/// <summary>Splits a vector field (<see cref="IPlugField3D{T}"/>, last dimension = components) into its 2D channels (x, y, z, w).</summary>
-public sealed class VectorSplitNode<T> : Node where T : struct
+/// <summary>Splits a vector field (<see cref="IPlugField2D{T}"/> of an <see cref="IVector{T}"/>) into its scalar channels (x, y, z, w), one <see cref="IPlugField2D{T}"/> per component.</summary>
+public sealed class VectorSplitNode<T, V> : Node where T : struct where V : struct, IVector<T>
 {
-    private readonly int _components;
-
-    internal VectorSplitNode(NodeType type, int components) : base(type) => _components = components;
+    internal VectorSplitNode(NodeType type) : base(type) { }
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         var outputs = new Dictionary<string, object?>(StringComparer.Ordinal);
-        if (ctx.TryGetInput<IPlugField3D<T>>("vector", out var vector) && vector is not null)
+        int components = default(V).Count;
+        if (ctx.TryGetInput<IPlugField2D<V>>("vector", out var vector) && vector is not null)
         {
-            int rows = vector.D0, cols = vector.D1;
-            for (int i = 0; i < _components; i++)
+            int rows = vector.Rows, cols = vector.Cols;
+            for (int i = 0; i < components; i++)
             {
                 var channel = new T[rows, cols];
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < cols; x++)
-                        channel[y, x] = vector[y, x, i];
+                        channel[y, x] = vector[y, x][i];
                 outputs[VectorChannels.Name(i)] = new PlugAdapter2D<T>(channel);
             }
         }
         else
-            for (int i = 0; i < _components; i++)
+            for (int i = 0; i < components; i++)
                 outputs[VectorChannels.Name(i)] = null;
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(outputs);
     }
 }
 
-/// <summary>The node type for <see cref="VectorSplitNode{T}"/>: a vector field in, one channel field per component out.</summary>
-public sealed class VectorSplitNodeType<T> : NodeType where T : struct
+/// <summary>The node type for <see cref="VectorSplitNode{T, V}"/>: a vector field in, one channel field per component out.</summary>
+public sealed class VectorSplitNodeType<T, V> : NodeType where T : struct where V : struct, IVector<T>
 {
-    private readonly int _components;
     private readonly IReadOnlyList<PortSpec> _outputs;
 
-    public VectorSplitNodeType(string id, int components) : base(id)
+    public VectorSplitNodeType(string id) : base(id)
     {
-        _components = components;
-        _outputs = VectorChannels.UpTo(components)
+        _outputs = VectorChannels.UpTo(default(V).Count)
             .Select(n => new PortSpec(n, typeof(IPlugField2D<T>), $"{n} channel."))
             .ToArray();
-        // The "vector" input is a 3D field whose component count is data (not type), so label it from the node.
-        Inputs[0].DisplayType = TypeDisplay.VectorName(components, typeof(T));
     }
 
-    public override string Name => $"Split Vector{_components}D<{TypeDisplay.Name(typeof(T))}>";
+    public override string Name => $"Split {TypeDisplay.Name(typeof(V))}";
 
     public override string? Description =>
-        $"Splits a {_components}-component vector field into its {string.Join(", ", VectorChannels.UpTo(_components))} channels.";
+        $"Splits a {default(V).Count}-component vector field into its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("vector", typeof(IPlugField3D<T>), "The vector field to split."),
+        new PortSpec("vector", typeof(IPlugField2D<V>), "The vector field to split."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs => _outputs;
 
-    public override Node Create() => new VectorSplitNode<T>(this, _components);
+    public override Node Create() => new VectorSplitNode<T, V>(this);
 }
 
-/// <summary>Composes 2D channel fields (<see cref="IPlugField2D{T}"/>) into a vector field, keeping the channels contiguous in one 3D buffer.</summary>
-public sealed class VectorComposeNode<T> : Node where T : struct
+/// <summary>Composes scalar channel fields (<see cref="IPlugField2D{T}"/>) into a vector field, weaving the channels into one 2D grid of <see cref="IVector{T}"/> elements.</summary>
+public sealed class VectorComposeNode<T, V> : Node where T : struct where V : struct, IVector<T>
 {
-    private readonly int _components;
-
-    internal VectorComposeNode(NodeType type, int components) : base(type) => _components = components;
+    internal VectorComposeNode(NodeType type) : base(type) { }
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        var channels = new IPlugField2D<T>[_components];
-        for (int i = 0; i < _components; i++)
+        int components = default(V).Count;
+        var channels = new IPlugField2D<T>[components];
+        for (int i = 0; i < components; i++)
         {
             if (!ctx.TryGetInput<IPlugField2D<T>>(VectorChannels.Name(i), out var channel) || channel is null)
                 return VectorOutputs.Vector(null); // no data -> null vector
@@ -113,126 +109,125 @@ public sealed class VectorComposeNode<T> : Node where T : struct
         }
 
         int rows = channels[0].Rows, cols = channels[0].Cols;
-        for (int i = 1; i < _components; i++)
+        for (int i = 1; i < components; i++)
             if (channels[i].Rows != rows || channels[i].Cols != cols)
                 throw new NodeConfigurationException(this, "All channels must be the same size.");
 
-        var vector = new T[rows, cols, _components];
+        var field = new V[rows, cols];
         for (int y = 0; y < rows; y++)
             for (int x = 0; x < cols; x++)
-                for (int c = 0; c < _components; c++)
-                    vector[y, x, c] = channels[c][y, x];
-        return VectorOutputs.Vector(new PlugAdapter3D<T>(vector));
+            {
+                V vector = default;
+                for (int c = 0; c < components; c++)
+                    vector[c] = channels[c][y, x];
+                field[y, x] = vector;
+            }
+        return VectorOutputs.Vector(new PlugAdapter2D<V>(field));
     }
 }
 
-/// <summary>The node type for <see cref="VectorComposeNode{T}"/>: one channel field per component in, a vector field out.</summary>
-public sealed class VectorComposeNodeType<T> : NodeType where T : struct
+/// <summary>The node type for <see cref="VectorComposeNode{T, V}"/>: one channel field per component in, a vector field out.</summary>
+public sealed class VectorComposeNodeType<T, V> : NodeType where T : struct where V : struct, IVector<T>
 {
-    private readonly int _components;
     private readonly IReadOnlyList<PortSpec> _inputs;
 
-    public VectorComposeNodeType(string id, int components) : base(id)
+    public VectorComposeNodeType(string id) : base(id)
     {
-        _components = components;
-        _inputs = VectorChannels.UpTo(components)
+        _inputs = VectorChannels.UpTo(default(V).Count)
             .Select(n => new PortSpec(n, typeof(IPlugField2D<T>), $"{n} channel."))
             .ToArray();
-        // The "vector" output is a 3D field whose component count is data (not type), so label it from the node.
-        Outputs[0].DisplayType = TypeDisplay.VectorName(components, typeof(T));
     }
 
-    public override string Name => $"Compose Vector{_components}D<{TypeDisplay.Name(typeof(T))}>";
+    public override string Name => $"Compose {TypeDisplay.Name(typeof(V))}";
 
     public override string? Description =>
-        $"Composes its {string.Join(", ", VectorChannels.UpTo(_components))} channels (same size) into a {_components}-component vector field.";
+        $"Composes its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels (same size) into a {default(V).Count}-component vector field.";
 
     public override IReadOnlyList<PortSpec> Inputs => _inputs;
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("vector", typeof(IPlugField3D<T>), "The composed vector field."),
+        new PortSpec("vector", typeof(IPlugField2D<V>), "The composed vector field."),
     };
 
-    public override Node Create() => new VectorComposeNode<T>(this, _components);
+    public override Node Create() => new VectorComposeNode<T, V>(this);
 }
 
 /// <summary>
-/// Run-time construction of the generic split/compose node types for a concrete numeric element type.
-/// C# generics cannot be formed from a <see cref="Type"/> at run time, so each supported element type is
-/// selected explicitly — the same approach as <c>RasterizeNodeTypes</c>. The dimension (2, 3 or 4) is the
-/// component count of the <see cref="IPlugField3D{T}"/> vector field the nodes split and compose.
+/// Run-time construction of the generic split/compose node types for a concrete component type and
+/// vector shape. C# generics cannot be formed from a <see cref="Type"/> at run time, so the vector type
+/// (<see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/>) and its component type are
+/// selected explicitly (see <c>RasterizeNodeTypes</c>). The dimension (2, 3 or 4) is the component count of
+/// the vector element.
 /// </summary>
 public static class VectorNodeTypes
 {
-    /// <summary>The id for a map-vector node: e.g. <c>split.vector3d[,].float32[,]</c>.</summary>
+    /// <summary>The id for a vector split/compose node: e.g. <c>split.vector3d[,].uint8[,]</c>.</summary>
     public static string Id(string operation, int components, Type element)
         => $"{operation}.vector{components}d[,].{StandardNodes.RasterizeShortName(element)!}[,]";
 
-    /// <summary>The split node type for <paramref name="element"/> and dimension <paramref name="components"/> (2, 3 or 4); null if unsupported.</summary>
-    public static NodeType? SplitFor(Type element, int components)
+    /// <summary>The <see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/> closed generic type for <paramref name="components"/> of <paramref name="component"/>.</summary>
+    public static Type VectorType(int components, Type component) => components switch
     {
-        if (StandardNodes.RasterizeShortName(element) is null || components is < 2 or > 4) return null;
-        var id = Id("split", components, element);
-        if (element == typeof(Int8)) return SplitForCore<Int8>(components, id);
-        if (element == typeof(Int16)) return SplitForCore<Int16>(components, id);
-        if (element == typeof(Int32)) return SplitForCore<Int32>(components, id);
-        if (element == typeof(UInt8)) return SplitForCore<UInt8>(components, id);
-        if (element == typeof(UInt32)) return SplitForCore<UInt32>(components, id);
-        if (element == typeof(UInt4)) return SplitForCore<UInt4>(components, id);
-        if (element == typeof(float)) return SplitForCore<float>(components, id);
-        if (element == typeof(double)) return SplitForCore<double>(components, id);
-        return null;
+        2 => typeof(Vector2D<>).MakeGenericType(component),
+        3 => typeof(Vector3D<>).MakeGenericType(component),
+        4 => typeof(Vector4D<>).MakeGenericType(component),
+        _ => throw new ArgumentOutOfRangeException(nameof(components), components, "Vector fields have 2, 3 or 4 components."),
+    };
+
+    private static int ComponentCount(Type vector)
+    {
+        var definition = vector.GetGenericTypeDefinition();
+        if (definition == typeof(Vector2D<>)) return 2;
+        if (definition == typeof(Vector3D<>)) return 3;
+        if (definition == typeof(Vector4D<>)) return 4;
+        throw new ArgumentException("Not a Vector2D/Vector3D/Vector4D type.", nameof(vector));
     }
 
-    /// <summary>The compose node type for <paramref name="element"/> and dimension <paramref name="components"/> (2, 3 or 4); null if unsupported.</summary>
-    public static NodeType? ComposeFor(Type element, int components)
+    private static NodeType Create(Type openNodeType, Type component, Type vector, string id)
+        => (NodeType)openNodeType
+            .MakeGenericType(component, vector)
+            .GetConstructor(new[] { typeof(string) })!
+            .Invoke(new object[] { id })!;
+
+    /// <summary>The split node type for <paramref name="component"/> and <paramref name="vector"/>; null if unsupported.</summary>
+    public static NodeType? SplitFor(Type component, Type vector)
     {
-        if (StandardNodes.RasterizeShortName(element) is null || components is < 2 or > 4) return null;
-        var id = Id("compose", components, element);
-        if (element == typeof(Int8)) return ComposeForCore<Int8>(components, id);
-        if (element == typeof(Int16)) return ComposeForCore<Int16>(components, id);
-        if (element == typeof(Int32)) return ComposeForCore<Int32>(components, id);
-        if (element == typeof(UInt8)) return ComposeForCore<UInt8>(components, id);
-        if (element == typeof(UInt32)) return ComposeForCore<UInt32>(components, id);
-        if (element == typeof(UInt4)) return ComposeForCore<UInt4>(components, id);
-        if (element == typeof(float)) return ComposeForCore<float>(components, id);
-        if (element == typeof(double)) return ComposeForCore<double>(components, id);
-        return null;
+        if (StandardNodes.RasterizeShortName(component) is null) return null;
+        if (ComponentCount(vector) is not (2 or 3 or 4)) return null;
+        return Create(typeof(VectorSplitNodeType<,>), component, vector, Id("split", ComponentCount(vector), component));
     }
 
-    private static NodeType SplitForCore<T>(int components, string id) where T : struct
-        => components switch
-        {
-            2 => new VectorSplitNodeType<T>(id, 2),
-            3 => new VectorSplitNodeType<T>(id, 3),
-            4 => new VectorSplitNodeType<T>(id, 4),
-            _ => throw new ArgumentOutOfRangeException(nameof(components), components, "Vector fields have 2, 3 or 4 components."),
-        };
-
-    private static NodeType ComposeForCore<T>(int components, string id) where T : struct
-        => components switch
-        {
-            2 => new VectorComposeNodeType<T>(id, 2),
-            3 => new VectorComposeNodeType<T>(id, 3),
-            4 => new VectorComposeNodeType<T>(id, 4),
-            _ => throw new ArgumentOutOfRangeException(nameof(components), components, "Vector fields have 2, 3 or 4 components."),
-        };
+    /// <summary>The compose node type for <paramref name="component"/> and <paramref name="vector"/>; null if unsupported.</summary>
+    public static NodeType? ComposeFor(Type component, Type vector)
+    {
+        if (StandardNodes.RasterizeShortName(component) is null) return null;
+        if (ComponentCount(vector) is not (2 or 3 or 4)) return null;
+        return Create(typeof(VectorComposeNodeType<,>), component, vector, Id("compose", ComponentCount(vector), component));
+    }
 }
 
 /// <summary>
-/// The node-registration factory for the vector split/compose families: for every numeric element type
-/// in use (a <see cref="IPlugField2D{T}"/> channel or a <see cref="IPlugField3D{T}"/> field on some port),
-/// a split and a compose node are emitted in each dimension 2, 3 and 4 (see <see cref="NodeRegistrationAttribute"/>).
+/// The node-registration factory for the vector split/compose families: for every numeric element type in
+/// use (the channel/component type of some 2D port), a split and a compose node are emitted in each
+/// dimension 2, 3 and 4 (see <see cref="NodeRegistrationAttribute"/>).
 /// </summary>
 public static class VectorNodeRegistration
 {
-    /// <summary>The numeric element type a plug-field port type refers to (its element for a 2D channel or a 3D vector field), or null.</summary>
+    /// <summary>
+    /// The scalar element a type participates with as a vector/channel field, or null: for a 2D field, its
+    /// element — which, if it is a <see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/>,
+    /// is unwrapped to that vector's component type.
+    /// </summary>
     private static Type? ElementOf(Type? type)
     {
         if (type is null || type.IsGenericParameter) return null;
         if (!PlugField.TryShape(type, out int dim, out Type? element) || element is null) return null;
-        if (dim is not (2 or 3)) return null; // only 2D channel arrays and 3D vector fields participate.
+        if (dim != 2) return null; // vector fields are 2D grids of vectors; channels are 2D scalar maps.
+        var definition = element.IsGenericType ? element.GetGenericTypeDefinition() : null;
+        if (definition is { } def
+            && (def == typeof(Vector2D<>) || def == typeof(Vector3D<>) || def == typeof(Vector4D<>)))
+            element = element.GetGenericArguments()[0];
         return StandardNodes.RasterizeShortName(element) is not null ? element : null;
     }
 
@@ -250,8 +245,9 @@ public static class VectorNodeRegistration
         {
             for (int components = 2; components <= 4; components++)
             {
-                var split = VectorNodeTypes.SplitFor(element, components);
-                var compose = VectorNodeTypes.ComposeFor(element, components);
+                var vector = VectorNodeTypes.VectorType(components, element);
+                var split = VectorNodeTypes.SplitFor(element, vector);
+                var compose = VectorNodeTypes.ComposeFor(element, vector);
                 if (split is not null && !existingIds.Contains(split.Id)) yield return split;
                 if (compose is not null && !existingIds.Contains(compose.Id)) yield return compose;
             }

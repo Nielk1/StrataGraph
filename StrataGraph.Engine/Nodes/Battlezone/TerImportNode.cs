@@ -87,20 +87,18 @@ public sealed class TerImportNode : Node
         return result;
     }
 
-    public static IPlugField3D<byte>? ToColorMap(Color24[,]? source)
+    public static IPlugField2D<Vector3D<byte>>? ToColorMap(Color24[,]? source)
     {
         if (source is null) return null;
         int h = source.GetLength(0), w = source.GetLength(1);
-        var rgb = new byte[h, w, 3];
+        var rgb = new Vector3D<byte>[h, w];
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 var c = source[y, x];
-                rgb[y, x, 0] = c.R;
-                rgb[y, x, 1] = c.G;
-                rgb[y, x, 2] = c.B;
+                rgb[y, x] = new Vector3D<byte>(c.R, c.G, c.B);
             }
-        return new PlugAdapter3D<byte>(rgb);
+        return new PlugAdapter2D<Vector3D<byte>>(rgb);
     }
 
     /// <summary>Unpacks one bit of the per-vertex <see cref="CellType"/> into a per-vertex boolean map.</summary>
@@ -149,10 +147,7 @@ public sealed class TerImportNodeType : NodeType
         new PortSpec("layer1", typeof(UInt4[,]), "Texture index map, layer 1 (cluster space)."),
         new PortSpec("layer2", typeof(UInt4[,]), "Texture index map, layer 2 (cluster space)."),
         new PortSpec("layer3", typeof(UInt4[,]), "Texture index map, layer 3 (cluster space)."),
-        new PortSpec("color", typeof(IPlugField3D<byte>), "Vertex colors.")
-        {
-            DisplayType = TypeDisplay.VectorName(3, typeof(byte)),
-        },
+        new PortSpec("color", typeof(IPlugField2D<Vector3D<byte>>), "Vertex colors."),
         new PortSpec("alpha1", typeof(byte[,]), "Alpha of tile layer 1 (UInt8[,])."),
         new PortSpec("alpha2", typeof(byte[,]), "Alpha of tile layer 2 (UInt8[,])."),
         new PortSpec("alpha3", typeof(byte[,]), "Alpha of tile layer 3 (UInt8[,])."),

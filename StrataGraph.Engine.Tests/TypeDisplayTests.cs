@@ -55,7 +55,7 @@ public class TypeDisplayTests
     {
         var registry = StandardNodes.Create();
 
-        // A 3-component and a 4-component field are BOTH IPlugField3D<byte>; the node names each by its count.
+        // A 3-component and a 4-component field are distinguishable by type (IPlugField2D<Vector3D<byte>> vs <Vector4D<byte>>).
         var split3 = registry["split.vector3d[,].uint8[,]"].Create();
         Assert.Equal("Vector3D<UInt8>[,]", split3.Inputs.Single(p => p.Name == "vector").DisplayType);
 

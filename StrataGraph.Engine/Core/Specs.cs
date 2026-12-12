@@ -52,10 +52,9 @@ public sealed class PortSpec
 
     /// <summary>
     /// An optional, human-friendly label for the port's data type, shown instead of
-    /// <see cref="TypeDisplay.Name(Type)"/> when set. Used for ports whose type is a generic plug field that does not
-    /// carry its semantic shape on its own — a 3-component colour field and a 4-component one are both
-    /// <c>IPlugField3D&lt;T&gt;</c>, so the owning node names each one ("Vector3D&lt;UInt8&gt;[,]" vs "Vector4D&lt;UInt8&gt;[,]").
-    /// Null means: derive the label from <see cref="DataType"/>.
+    /// <see cref="TypeDisplay.Name(Type)"/> when set. Null means: derive the label from <see cref="DataType"/>.
+    /// (A vector field needs no override: its type already carries the shape — a colour map is
+    /// <c>IPlugField2D&lt;Vector3D&lt;byte&gt;&gt;</c>, which formats to "Vector3D&lt;UInt8&gt;[,]".)
     /// </summary>
     public string? DisplayType { get; set; }
 
