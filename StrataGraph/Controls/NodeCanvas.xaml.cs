@@ -35,6 +35,7 @@ public partial class NodeCanvas : UserControl
     private const double SplitGripWidth = 10; // width of the input/output divider handle
     private const double MinSplit = 0.15;     // a half's minimum share of the label space
     private const double ImageThumbRow = 96;   // the image thumbnail strip in an Image Preview node
+    private const double StringThumbRow = 72;  // the read-only text strip in a String Preview node
 
     // A Text Note's height is explicit and user-resizable via a bottom grip; these bound the drag.
     private const double MinNodeHeight = 96;   // header + a ~3-line comment strip (a note's default is its minimum)
@@ -88,6 +89,9 @@ public partial class NodeCanvas : UserControl
     // Image Preview nodes: their live thumbnail <see cref="Image"/> controls, keyed by node view.
     private readonly Dictionary<ObservableNode, Image> _previewThumbs = new();
 
+    // String Preview nodes: their read-only text strip <see cref="TextBox"/> controls, keyed by node view.
+    private readonly Dictionary<ObservableNode, TextBox> _stringPreviews = new();
+
     // Each node's status chrome (the tintable body + its header status dot), updated on run-status changes.
     private readonly Dictionary<ObservableNode, (Border Body, Ellipse Dot)> _statusChrome = new();
 
@@ -99,6 +103,12 @@ public partial class NodeCanvas : UserControl
 
     /// <summary>Raised when the user clicks an Image Preview node's thumbnail, asking to open the full-size view.</summary>
     public event EventHandler<ImagePreviewEventArgs>? PreviewRequested;
+
+    /// <summary>Maps a node to the text to show in its strip (null when the node isn't string-preview-capable).</summary>
+    public Func<ObservableNode, object?>? StringPreviewResolver { get; set; }
+
+    /// <summary>Raised when the user clicks a String Preview node's text strip, asking to open the full-size view.</summary>
+    public event EventHandler<StringPreviewEventArgs>? StringPreviewRequested;
 
     public NodeCanvas()
     {
@@ -272,10 +282,11 @@ public partial class NodeCanvas : UserControl
         int maxRows = Math.Max(node.Inputs.Count, node.Outputs.Count);
         bool hasSplit = node.Inputs.Count > 0 && node.Outputs.Count > 0;
         bool showImage = IsImagePreview(node); // Image Preview nodes get a thumbnail strip under the header
+        bool showString = IsStringPreview(node); // String Preview nodes get a read-only text strip under the header
         bool showText = IsTextNote(node);      // Text Notes get an editable comment strip under the header
         // A strip-only node (no ports, e.g. a Text note) needs no port rows at all.
-        int portRows = maxRows > 0 || !showImage && !showText ? Math.Max(1, maxRows) : 0;
-        int firstPortRow = 1 + (showImage ? 1 : 0) + (showText ? 1 : 0);
+        int portRows = maxRows > 0 || (!showImage && !showString && !showText) ? Math.Max(1, maxRows) : 0;
+        int firstPortRow = 1 + (showImage ? 1 : 0) + (showString ? 1 : 0) + (showText ? 1 : 0);
 
         // Content: fixed pin columns hug the left/right edges while the star columns hold the labels
         // and absorb width changes. When a node has both inputs and outputs we insert a draggable
@@ -309,6 +320,8 @@ public partial class NodeCanvas : UserControl
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeaderHeight) });
         if (showImage)
             content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ImageThumbRow) });
+        if (showString)
+            content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(StringThumbRow) });
         // The comment strip is a star row: it fills whatever height the note is set to (bottom grip).
         if (showText)
             content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -354,10 +367,19 @@ public partial class NodeCanvas : UserControl
             content.Children.Add(thumb);
         }
 
+        if (showString)
+        {
+            var strip = BuildStringStrip(node);
+            Grid.SetRow(strip, 1 + (showImage ? 1 : 0));
+            Grid.SetColumn(strip, 0);
+            Grid.SetColumnSpan(strip, content.ColumnDefinitions.Count);
+            content.Children.Add(strip);
+        }
+
         if (showText)
         {
             var box = BuildTextStrip(node);
-            Grid.SetRow(box, 1 + (showImage ? 1 : 0));
+            Grid.SetRow(box, 1 + (showImage ? 1 : 0) + (showString ? 1 : 0));
             Grid.SetColumn(box, 0);
             Grid.SetColumnSpan(box, content.ColumnDefinitions.Count);
             content.Children.Add(box);
@@ -491,6 +513,9 @@ public partial class NodeCanvas : UserControl
     /// <summary>True when this node is a Text note: a passive comment box with no ports, never coloured by a run.</summary>
     private static bool IsTextNote(ObservableNode node) => node.Node is TextNode;
 
+    /// <summary>True when this node type opts into an on-canvas string preview (it carries the text strip).</summary>
+    private static bool IsStringPreview(ObservableNode node) => node.Node.Type is IStringPreviewNodeType;
+
     /// <summary>The thumbnail strip of an Image Preview node: click it to open the full-size preview.</summary>
     private Border BuildImageThumb(ObservableNode node)
     {
@@ -520,6 +545,46 @@ public partial class NodeCanvas : UserControl
             RequestImagePreview(node);
         };
         _previewThumbs[node] = image;
+        return box;
+    }
+
+    /// <summary>The read-only text strip of a String Preview node: the current text; click it to open the full-size view.</summary>
+    private Border BuildStringStrip(ObservableNode node)
+    {
+        var text = new TextBox
+        {
+            IsReadOnly = true,
+            IsReadOnlyCaretVisible = false,
+            TextWrapping = TextWrapping.Wrap,
+            AcceptsReturn = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x28)),
+            Foreground = Brushes.White,
+            BorderThickness = new Thickness(0),
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 12,
+            Padding = new Thickness(6, 4, 6, 4),
+        };
+
+        var box = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x28)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x5E)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(3),
+            Margin = new Thickness(8, 4, 8, 4),
+            Height = StringThumbRow - 10,
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand,
+            ToolTip = "Click to open the full-size preview",
+            Child = text,
+        };
+        box.PreviewMouseLeftButtonDown += (s, e) =>
+        {
+            e.Handled = true; // a click on the strip is a button press, not a node drag/select
+            RequestStringPreview(node);
+        };
+        _stringPreviews[node] = text;
         return box;
     }
 
@@ -569,11 +634,13 @@ public partial class NodeCanvas : UserControl
         };
     }
 
-    /// <summary>Re-reads each Image Preview node's current image into its thumbnail (call after a run).</summary>
-    public void RefreshImagePreviews()
+    /// <summary>Re-reads each preview node's current value into its on-canvas strip (call after a run).</summary>
+    public void RefreshPreviews()
     {
         foreach (var pair in _previewThumbs)
             UpdateThumb(pair.Key, pair.Value);
+        foreach (var pair in _stringPreviews)
+            UpdateString(pair.Key, pair.Value);
     }
 
     private void UpdateThumb(ObservableNode node, Image image)
@@ -582,10 +649,21 @@ public partial class NodeCanvas : UserControl
         image.Source = map is null ? null : Imaging.ToBitmapSource(map);
     }
 
+    private void UpdateString(ObservableNode node, TextBox box)
+    {
+        box.Text = StringPreviewResolver?.Invoke(node) as string ?? string.Empty;
+    }
+
     private void RequestImagePreview(ObservableNode node)
     {
         var map = PreviewImageResolver?.Invoke(node) as ImageMap8;
         PreviewRequested?.Invoke(this, new ImagePreviewEventArgs(node, map));
+    }
+
+    private void RequestStringPreview(ObservableNode node)
+    {
+        var text = StringPreviewResolver?.Invoke(node) as string;
+        StringPreviewRequested?.Invoke(this, new StringPreviewEventArgs(node, text));
     }
 
     private Canvas BuildPinPanel(ObservablePort port, Brush brush)
@@ -1047,6 +1125,22 @@ public sealed class ImagePreviewEventArgs : EventArgs
 
     /// <summary>The node's current image, if it has one.</summary>
     public ImageMap8? Image { get; }
+}
+
+/// <summary>Carries a <see cref="ObservableNode"/> and the string its preview is showing when the user asks for a full-size view.</summary>
+public sealed class StringPreviewEventArgs : EventArgs
+{
+    public StringPreviewEventArgs(ObservableNode node, string? text)
+    {
+        Node = node ?? throw new ArgumentNullException(nameof(node));
+        Text = text;
+    }
+
+    /// <summary>The String Preview node that was clicked.</summary>
+    public ObservableNode Node { get; }
+
+    /// <summary>The node's current text, if it has any.</summary>
+    public string? Text { get; }
 }
 
 

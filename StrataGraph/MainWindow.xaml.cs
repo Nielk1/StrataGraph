@@ -21,6 +21,9 @@ namespace StrataGraph
         // The single full-size preview window (created on demand, then reused — the old system's behavior).
         private ImagePreviewWindow? _imagePreviewWindow;
 
+        // The single full-size string preview window (created on demand, then reused — the old system's behavior).
+        private StringPreviewWindow? _stringPreviewWindow;
+
         public MainWindow()
         {
             ViewModel = new EditorViewModel();
@@ -30,6 +33,9 @@ namespace StrataGraph
             // Image Preview nodes: live thumbnails + click-to-open full-size window.
             canvas.PreviewImageResolver = PreviewImage;
             canvas.PreviewRequested += OnPreviewRequested;
+            // String Preview nodes: live text strip + click-to-open full-size window.
+            canvas.StringPreviewResolver = PreviewString;
+            canvas.StringPreviewRequested += OnStringPreviewRequested;
             ViewModel.RunCompleted += OnRunCompleted;
             // Palette "add node" spawns in the middle of the current view (pan + zoom aware).
             ViewModel.ViewportCenterProvider = () => canvas.ViewportCenter;
@@ -41,11 +47,18 @@ namespace StrataGraph
                 ? ViewModel.GetNodeOutput(node, preview.ImageOutput)
                 : null;
 
-        /// <summary>After a run: refresh every on-canvas thumbnail and the open preview window (if any).</summary>
+        /// <summary>The text on a string-preview node's text port (null when the node isn't preview-capable).</summary>
+        private object? PreviewString(StrataGraph.Engine.Presentation.ObservableNode node)
+            => node.Node.Type is StrataGraph.Engine.Core.IStringPreviewNodeType preview
+                ? ViewModel.GetNodeOutput(node, preview.TextOutput)
+                : null;
+
+        /// <summary>After a run: refresh every on-canvas preview strip and any open preview window.</summary>
         private void OnRunCompleted(object? sender, EventArgs e)
         {
-            canvas.RefreshImagePreviews();
+            canvas.RefreshPreviews();
             RefreshOpenPreview();
+            RefreshOpenStringPreview();
         }
 
         /// <summary>Re-reads the image the open preview window is showing for its node.</summary>
@@ -74,6 +87,34 @@ namespace StrataGraph
                 _imagePreviewWindow.Activate();
             }
             _imagePreviewWindow.SetImage(e.Image);
+        }
+
+        /// <summary>Re-reads the text the open string preview window is showing for its node.</summary>
+        private void RefreshOpenStringPreview()
+        {
+            if (_stringPreviewWindow is { IsVisible: true, Node: { } node })
+                _stringPreviewWindow.SetText(PreviewString(node) as string);
+        }
+
+        /// <summary>Opens (or reuses) the full-size string preview window for a String Preview node.</summary>
+        private void OnStringPreviewRequested(object? sender, StringPreviewEventArgs e)
+        {
+            if (_stringPreviewWindow is null || !_stringPreviewWindow.IsVisible)
+            {
+                _stringPreviewWindow = new StringPreviewWindow
+                {
+                    Owner = this,
+                    Node = e.Node,
+                };
+                _stringPreviewWindow.RefreshRequested += (s, ev) => RefreshOpenStringPreview();
+                _stringPreviewWindow.Closed += (s, ev) => _stringPreviewWindow = null;
+                _stringPreviewWindow.Show(); // non-modal, like the old system
+            }
+            else
+            {
+                _stringPreviewWindow.Activate();
+            }
+            _stringPreviewWindow.SetText(e.Text);
         }
 
         /// <summary>
