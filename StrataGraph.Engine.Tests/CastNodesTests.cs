@@ -134,11 +134,12 @@ public class CastNodesTests
     {
         var registry = StandardNodes.Create();
         var casts = registry.All.Where(t => t.Id.StartsWith("cast.", StringComparison.Ordinal)).ToList();
-        Assert.Equal(5, casts.Count); // one per element type actually in use (byte, short, int, UInt4, float)
+        Assert.Equal(6, casts.Count); // one per element type actually in use (byte, short, int, uint, UInt4, float)
         Assert.Contains(casts, t => t.Id == "cast.float32");
         Assert.Contains(casts, t => t.Id == "cast.uint8");
         Assert.Contains(casts, t => t.Id == "cast.int16");
         Assert.Contains(casts, t => t.Id == "cast.uint4");
+        Assert.Contains(casts, t => t.Id == "cast.uint32");
 
         var sample = registry["cast.float32"];
         Assert.Equal("To Float32", sample.Name);
