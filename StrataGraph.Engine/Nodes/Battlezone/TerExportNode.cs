@@ -102,12 +102,12 @@ public sealed class TerExportNode : Node
             cancellation.ThrowIfCancellationRequested();
             if (ter is BZ2TerFile bz2)
             {
-                Copy(h16!, bz2.HeightMap);
-                if (hasNormal) Copy(normal!, bz2.NormalMap);
+                CopyUnflip(h16!, bz2.HeightMap);
+                if (hasNormal) CopyUnflip(normal!, bz2.NormalMap);
             }
             else if (ter is BZCCTerFile bzcc)
             {
-                Copy(h32!, bzcc.HeightMap);
+                CopyUnflip(h32!, bzcc.HeightMap);
             }
             // Tile indices -> per-cluster info words (v0-2 stores them as nibbles in the legacy
             // tile block; v3+ writes the word). Visibility/owner/build bits are left zero.
@@ -119,13 +119,13 @@ public sealed class TerExportNode : Node
                     if (tileLayers[1] is { } t1) word |= (uint)t1[y, x] << 4;
                     if (tileLayers[2] is { } t2) word |= (uint)t2[y, x] << 8;
                     if (tileLayers[3] is { } t3) word |= (uint)t3[y, x] << 12;
-                    ter.Info[y, x] = word;
+                    ter.Info[tileRows - 1 - y, x] = word;
                 }
             if (hasColor)
             {
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < cols; x++)
-                        ter.ColorMap[y, x] = new Color24(color![y, x].X, color[y, x].Y, color[y, x].Z);
+                        ter.ColorMap[rows - 1 - y, x] = new Color24(color![y, x].X, color[y, x].Y, color[y, x].Z);
             }
             else
             {
@@ -133,11 +133,11 @@ public sealed class TerExportNode : Node
                 var black = new Color24(0, 0, 0);
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < cols; x++)
-                        ter.ColorMap[y, x] = black;
+                        ter.ColorMap[rows - 1 - y, x] = black;
             }
-            if (hasAlpha1) Copy(alpha1!, ter.Alpha[0]);
-            if (hasAlpha2) Copy(alpha2!, ter.Alpha[1]);
-            if (hasAlpha3) Copy(alpha3!, ter.Alpha[2]);
+            if (hasAlpha1) CopyUnflip(alpha1!, ter.Alpha[0]);
+            if (hasAlpha2) CopyUnflip(alpha2!, ter.Alpha[1]);
+            if (hasAlpha3) CopyUnflip(alpha3!, ter.Alpha[2]);
             // Cell flags -> per-vertex CellType byte (OR of the provided flag maps).
             if (hasCliff || hasWater || hasBuilding || hasLava || hasSloped)
             {
@@ -150,7 +150,7 @@ public sealed class TerExportNode : Node
                         if (hasBuilding && building![y, x]) cellValue |= (byte)CellType.Building;
                         if (hasLava && lava![y, x]) cellValue |= (byte)CellType.Lava;
                         if (hasSloped && sloped![y, x]) cellValue |= (byte)CellType.Sloped;
-                        ter.Cell[y, x] = (CellType)cellValue;
+                        ter.Cell[rows - 1 - y, x] = (CellType)cellValue;
                     }
             }
 
@@ -166,7 +166,7 @@ public sealed class TerExportNode : Node
                         if (uvModes[layer] is { } uv) config |= (byte)((byte)uv[y, x] << 6);
                         if (symmetries[layer] is { } sym) config |= (byte)((byte)sym[y, x] << 3);
                         if (scales[layer] is { } sc) config |= (byte)sc[y, x];
-                        ter.LayerConfig[layer][y, x] = config;
+                        ter.LayerConfig[layer][tileRows - 1 - y, x] = config;
                     }
             }
             var dir = Path.GetDirectoryName(Path.GetFullPath(path!));
@@ -190,6 +190,19 @@ public sealed class TerExportNode : Node
         for (int y = 0; y < rows; y++)
             for (int x = 0; x < cols; x++)
                 destination[y, x] = source[y, x];
+    }
+
+    /// <summary>
+    /// Copies <paramref name="source"/> (top-first, StrataGraph orientation) into
+    /// <paramref name="destination"/> with the Y axis un-flipped, so a TER file receives rows in
+    /// its native order.  The inverse of <see cref="Transformed2D{T}.FlipY"/>.
+    /// </summary>
+    private static void CopyUnflip<T>(T[,] source, T[,] destination)
+    {
+        int rows = source.GetLength(0), cols = source.GetLength(1);
+        for (int y = 0; y < rows; y++)
+            for (int x = 0; x < cols; x++)
+                destination[rows - 1 - y, x] = source[y, x];
     }
 
 }

@@ -100,18 +100,18 @@ public class NullFlowTests
         // Int16 branch.
         var ext16 = graph.AddNode(registry["extents.int16"].Create());
         var ras16 = graph.AddNode(registry["rasterize.int16"].Create());
-        graph.Connect(import.Output<Int16[,]>("height16"), ext16.Input<Int16[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), ext16.Input<Int16[,]>("value"));
         graph.Connect(ext16.Output<Int16>("min"), ras16.Input<Int16>("min"));
         graph.Connect(ext16.Output<Int16>("max"), ras16.Input<Int16>("max"));
-        graph.Connect(import.Output<Int16[,]>("height16"), ras16.Input<Int16[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), ras16.Input<Int16[,]>("value"));
 
         // Float branch.
         var ext32 = graph.AddNode(registry["extents.float32"].Create());
         var ras32 = graph.AddNode(registry["rasterize.float32"].Create());
-        graph.Connect(import.Output<float[,]>("height32"), ext32.Input<float[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<float>>("height32"), ext32.Input<float[,]>("value"));
         graph.Connect(ext32.Output<float>("min"), ras32.Input<float>("min"));
         graph.Connect(ext32.Output<float>("max"), ras32.Input<float>("max"));
-        graph.Connect(import.Output<float[,]>("height32"), ras32.Input<float[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<float>>("height32"), ras32.Input<float[,]>("value"));
 
         var coalesce = graph.AddNode(registry["null.coalesce"].Create());
         graph.Connect(ras16.Output<ImageMap8>("image"), coalesce.Input<object>("value"));

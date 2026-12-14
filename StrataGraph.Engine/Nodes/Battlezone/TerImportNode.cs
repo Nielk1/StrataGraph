@@ -44,22 +44,22 @@ public sealed class TerImportNode : Node
     {
         var outputs = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["height16"] = ter is BZ2TerFile bz2 ? bz2.HeightMap : null,
-            ["height32"] = ter is BZCCTerFile bzcc ? bzcc.HeightMap : null,
-            ["normal"] = ter is BZ2TerFile { } bz2n ? bz2n.NormalMap : null,
-            ["layer0"] = ToUInt4Map(ter.GetTextureLayerMap(0)),
-            ["layer1"] = ToUInt4Map(ter.GetTextureLayerMap(1)),
-            ["layer2"] = ToUInt4Map(ter.GetTextureLayerMap(2)),
-            ["layer3"] = ToUInt4Map(ter.GetTextureLayerMap(3)),
-            ["color"] = ToColorMap(ter.ColorMap),
-            ["alpha1"] = ter.Alpha[0],
-            ["alpha2"] = ter.Alpha[1],
-            ["alpha3"] = ter.Alpha[2],
-            ["cliff"] = ToFlagMap(ter.Cell, CellType.Cliff),
-            ["water"] = ToFlagMap(ter.Cell, CellType.Water),
-            ["building"] = ToFlagMap(ter.Cell, CellType.Building),
-            ["lava"] = ToFlagMap(ter.Cell, CellType.Lava),
-            ["sloped"] = ToFlagMap(ter.Cell, CellType.Sloped),
+            ["height16"] = Flip<Int16>(ter is BZ2TerFile bz2 ? bz2.HeightMap : null),
+            ["height32"] = Flip<float>(ter is BZCCTerFile bzcc ? bzcc.HeightMap : null),
+            ["normal"] = Flip<byte>(ter is BZ2TerFile { } bz2n ? bz2n.NormalMap : null),
+            ["layer0"] = Flip<UInt4>(ToUInt4Map(ter.GetTextureLayerMap(0))),
+            ["layer1"] = Flip<UInt4>(ToUInt4Map(ter.GetTextureLayerMap(1))),
+            ["layer2"] = Flip<UInt4>(ToUInt4Map(ter.GetTextureLayerMap(2))),
+            ["layer3"] = Flip<UInt4>(ToUInt4Map(ter.GetTextureLayerMap(3))),
+            ["color"] = ToColorMap(ter.ColorMap) is { } color ? Transformed2D<Vector3D<byte>>.FlipY(color) : null,
+            ["alpha1"] = Flip<byte>(ter.Alpha[0]),
+            ["alpha2"] = Flip<byte>(ter.Alpha[1]),
+            ["alpha3"] = Flip<byte>(ter.Alpha[2]),
+            ["cliff"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Cliff)),
+            ["water"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Water)),
+            ["building"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Building)),
+            ["lava"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Lava)),
+            ["sloped"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Sloped)),
         };
         // Per-layer tile transforms (UV mode, orientation, scale) exist only in TER v6; null
         // otherwise, so Coalesce/IsNull workflows keep working on v0-5 files.
@@ -67,9 +67,9 @@ public sealed class TerImportNode : Node
         for (int layer = 0; layer < TerFileBase.TILE_LAYERS; layer++)
         {
             var config = haveLayerConfig ? ter.LayerConfig[layer] : null;
-            outputs[$"uvMode{layer}"] = config is null ? null : ToEnumArray(config, b => (UVMode)((b >> 6) & 0x3));
-            outputs[$"symmetry{layer}"] = config is null ? null : ToEnumArray(config, b => (TileSymmetry)((b >> 3) & 0x7));
-            outputs[$"scale{layer}"] = config is null ? null : ToEnumArray(config, b => (TileScale)(b & 0x7));
+            outputs[$"uvMode{layer}"] = config is { } uv ? Flip<UVMode>(ToEnumArray(uv, b => (UVMode)((b >> 6) & 0x3))) : null;
+            outputs[$"symmetry{layer}"] = config is { } sym ? Flip<TileSymmetry>(ToEnumArray(sym, b => (TileSymmetry)((b >> 3) & 0x7))) : null;
+            outputs[$"scale{layer}"] = config is { } sc ? Flip<TileScale>(ToEnumArray(sc, b => (TileScale)(b & 0x7))) : null;
         }
         return outputs;
     }
@@ -122,6 +122,14 @@ public sealed class TerImportNode : Node
                 map[y, x] = decode(source[y, x]);
         return map;
     }
+
+    /// <summary>
+    /// Presents a native 2D map as a Y-flipped <see cref="IPlugField2D{T}"/> view: StrataGraph's top-first
+    /// orientation, which is the TER file's rows in reverse (row 0 here is the TER file's last row).
+    /// Zero-copy and lazy — the underlying array is shared. Null stays null.
+    /// </summary>
+    private static IPlugField2D<T>? Flip<T>(T[,]? map)
+        => map is { } m ? Transformed2D<T>.FlipY(new PlugAdapter2D<T>(m)) : null;
 }
 
 /// <summary>The "battlezone.ter.import" node type.</summary>
@@ -140,34 +148,34 @@ public sealed class TerImportNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("height16", typeof(Int16[,]), "BZ2 vertex heights (Int16[,], null for BZCC files)."),
-        new PortSpec("height32", typeof(float[,]), "BZCC vertex heights (float[,], null for BZ2 files)."),
-        new PortSpec("normal", typeof(byte[,]), "BZ2 vertex normals (byte[,], null for BZCC files)."),
-        new PortSpec("layer0", typeof(UInt4[,]), "Texture index map, layer 0 (cluster space)."),
-        new PortSpec("layer1", typeof(UInt4[,]), "Texture index map, layer 1 (cluster space)."),
-        new PortSpec("layer2", typeof(UInt4[,]), "Texture index map, layer 2 (cluster space)."),
-        new PortSpec("layer3", typeof(UInt4[,]), "Texture index map, layer 3 (cluster space)."),
+        new PortSpec("height16", typeof(IPlugField2D<Int16>), "BZ2 vertex heights (Int16, null for BZCC files)."),
+        new PortSpec("height32", typeof(IPlugField2D<float>), "BZCC vertex heights (Float32, null for BZ2 files)."),
+        new PortSpec("normal", typeof(IPlugField2D<byte>), "BZ2 vertex normals (UInt8, null for BZCC files)."),
+        new PortSpec("layer0", typeof(IPlugField2D<UInt4>), "Texture index map, layer 0 (cluster space)."),
+        new PortSpec("layer1", typeof(IPlugField2D<UInt4>), "Texture index map, layer 1 (cluster space)."),
+        new PortSpec("layer2", typeof(IPlugField2D<UInt4>), "Texture index map, layer 2 (cluster space)."),
+        new PortSpec("layer3", typeof(IPlugField2D<UInt4>), "Texture index map, layer 3 (cluster space)."),
         new PortSpec("color", typeof(IPlugField2D<Vector3D<byte>>), "Vertex colors."),
-        new PortSpec("alpha1", typeof(byte[,]), "Alpha of tile layer 1 (UInt8[,])."),
-        new PortSpec("alpha2", typeof(byte[,]), "Alpha of tile layer 2 (UInt8[,])."),
-        new PortSpec("alpha3", typeof(byte[,]), "Alpha of tile layer 3 (UInt8[,])."),
-        new PortSpec("cliff", typeof(bool[,]), "Cells flagged as cliff (vertex space)."),
-        new PortSpec("water", typeof(bool[,]), "Cells flagged as water (vertex space)."),
-        new PortSpec("building", typeof(bool[,]), "Cells flagged as building (vertex space)."),
-        new PortSpec("lava", typeof(bool[,]), "Cells flagged as lava (vertex space)."),
-        new PortSpec("sloped", typeof(bool[,]), "Cells flagged as sloped (vertex space)."),
-        new PortSpec("uvMode0", typeof(UVMode[,]), "UV mode of layer 0 per cluster (v6 only; null otherwise)."),
-        new PortSpec("uvMode1", typeof(UVMode[,]), "UV mode of layer 1 per cluster (v6 only; null otherwise)."),
-        new PortSpec("uvMode2", typeof(UVMode[,]), "UV mode of layer 2 per cluster (v6 only; null otherwise)."),
-        new PortSpec("uvMode3", typeof(UVMode[,]), "UV mode of layer 3 per cluster (v6 only; null otherwise)."),
-        new PortSpec("symmetry0", typeof(TileSymmetry[,]), "Orientation of layer 0 per cluster (v6 only; null otherwise)."),
-        new PortSpec("symmetry1", typeof(TileSymmetry[,]), "Orientation of layer 1 per cluster (v6 only; null otherwise)."),
-        new PortSpec("symmetry2", typeof(TileSymmetry[,]), "Orientation of layer 2 per cluster (v6 only; null otherwise)."),
-        new PortSpec("symmetry3", typeof(TileSymmetry[,]), "Orientation of layer 3 per cluster (v6 only; null otherwise)."),
-        new PortSpec("scale0", typeof(TileScale[,]), "Tiling scale of layer 0 per cluster (v6 only; null otherwise)."),
-        new PortSpec("scale1", typeof(TileScale[,]), "Tiling scale of layer 1 per cluster (v6 only; null otherwise)."),
-        new PortSpec("scale2", typeof(TileScale[,]), "Tiling scale of layer 2 per cluster (v6 only; null otherwise)."),
-        new PortSpec("scale3", typeof(TileScale[,]), "Tiling scale of layer 3 per cluster (v6 only; null otherwise)."),
+        new PortSpec("alpha1", typeof(IPlugField2D<byte>), "Alpha of tile layer 1 (UInt8)."),
+        new PortSpec("alpha2", typeof(IPlugField2D<byte>), "Alpha of tile layer 2 (UInt8)."),
+        new PortSpec("alpha3", typeof(IPlugField2D<byte>), "Alpha of tile layer 3 (UInt8)."),
+        new PortSpec("cliff", typeof(IPlugField2D<bool>), "Cells flagged as cliff (vertex space)."),
+        new PortSpec("water", typeof(IPlugField2D<bool>), "Cells flagged as water (vertex space)."),
+        new PortSpec("building", typeof(IPlugField2D<bool>), "Cells flagged as building (vertex space)."),
+        new PortSpec("lava", typeof(IPlugField2D<bool>), "Cells flagged as lava (vertex space)."),
+        new PortSpec("sloped", typeof(IPlugField2D<bool>), "Cells flagged as sloped (vertex space)."),
+        new PortSpec("uvMode0", typeof(IPlugField2D<UVMode>), "UV mode of layer 0 per cluster (v6 only; null otherwise)."),
+        new PortSpec("uvMode1", typeof(IPlugField2D<UVMode>), "UV mode of layer 1 per cluster (v6 only; null otherwise)."),
+        new PortSpec("uvMode2", typeof(IPlugField2D<UVMode>), "UV mode of layer 2 per cluster (v6 only; null otherwise)."),
+        new PortSpec("uvMode3", typeof(IPlugField2D<UVMode>), "UV mode of layer 3 per cluster (v6 only; null otherwise)."),
+        new PortSpec("symmetry0", typeof(IPlugField2D<TileSymmetry>), "Orientation of layer 0 per cluster (v6 only; null otherwise)."),
+        new PortSpec("symmetry1", typeof(IPlugField2D<TileSymmetry>), "Orientation of layer 1 per cluster (v6 only; null otherwise)."),
+        new PortSpec("symmetry2", typeof(IPlugField2D<TileSymmetry>), "Orientation of layer 2 per cluster (v6 only; null otherwise)."),
+        new PortSpec("symmetry3", typeof(IPlugField2D<TileSymmetry>), "Orientation of layer 3 per cluster (v6 only; null otherwise)."),
+        new PortSpec("scale0", typeof(IPlugField2D<TileScale>), "Tiling scale of layer 0 per cluster (v6 only; null otherwise)."),
+        new PortSpec("scale1", typeof(IPlugField2D<TileScale>), "Tiling scale of layer 1 per cluster (v6 only; null otherwise)."),
+        new PortSpec("scale2", typeof(IPlugField2D<TileScale>), "Tiling scale of layer 2 per cluster (v6 only; null otherwise)."),
+        new PortSpec("scale3", typeof(IPlugField2D<TileScale>), "Tiling scale of layer 3 per cluster (v6 only; null otherwise)."),
     };
 
     public override Node Create() => new TerImportNode(this);

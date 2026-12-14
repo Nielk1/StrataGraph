@@ -1,6 +1,8 @@
 using System.Drawing;
 using StrataGraph.Engine.Core;
+using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Nodes;
+using StrataGraph.Engine.Types;
 using StrataGraph.Engine.Workflow;
 using Xunit;
 
@@ -23,7 +25,7 @@ public class WorkflowTests
         var extents = graph.AddNode(registry["extents.int16"].Create());
         extents.Position = new PointF(200, 40);
 
-        graph.Connect(import.Output<Int16[,]>("height16"), extents.Input<Int16[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), extents.Input<Int16[,]>("value"));
 
         var json = WorkflowSerializer.Serialize(graph);
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());

@@ -11,14 +11,33 @@ public class TypeDisplayTests
     [Fact]
     public void Name_MapsClrAliasesToFriendlyNames()
     {
-        Assert.Equal("Float32", TypeDisplay.Name(typeof(float)));
-        Assert.Equal("Float64", TypeDisplay.Name(typeof(double)));
-        Assert.Equal("Int16", TypeDisplay.Name(typeof(short)));
-        Assert.Equal("UInt8", TypeDisplay.Name(typeof(byte)));
-        Assert.Equal("Bool", TypeDisplay.Name(typeof(bool)));
-        Assert.Equal("String", TypeDisplay.Name(typeof(string)));
-        Assert.Equal("Int16[,]", TypeDisplay.Name(typeof(short[,])));
+        Assert.Equal("Float32", TypeDisplay.Name(typeof(Single)));
+        Assert.Equal("Float64", TypeDisplay.Name(typeof(Double)));
         Assert.Equal("UInt4", TypeDisplay.Name(typeof(UInt4)));
+        Assert.Equal("UInt8", TypeDisplay.Name(typeof(Byte)));
+        Assert.Equal("UInt16", TypeDisplay.Name(typeof(UInt16)));
+        Assert.Equal("UInt32", TypeDisplay.Name(typeof(UInt32)));
+        Assert.Equal("UInt64", TypeDisplay.Name(typeof(UInt64)));
+        Assert.Equal("Int8", TypeDisplay.Name(typeof(SByte)));
+        Assert.Equal("Int16", TypeDisplay.Name(typeof(Int16)));
+        Assert.Equal("Int32", TypeDisplay.Name(typeof(Int32)));
+        Assert.Equal("Int64", TypeDisplay.Name(typeof(Int64)));
+        Assert.Equal("Bool", TypeDisplay.Name(typeof(Boolean)));
+        
+        Assert.Equal("String", TypeDisplay.Name(typeof(String)));
+
+        Assert.Equal("Float32[,]", TypeDisplay.Name(typeof(Single[,])));
+        Assert.Equal("Float64[,]", TypeDisplay.Name(typeof(Double[,])));
+        Assert.Equal("UInt4[,]", TypeDisplay.Name(typeof(UInt4[,])));
+        Assert.Equal("UInt8[,]", TypeDisplay.Name(typeof(Byte[,])));
+        Assert.Equal("UInt16[,]", TypeDisplay.Name(typeof(UInt16[,])));
+        Assert.Equal("UInt32[,]", TypeDisplay.Name(typeof(UInt32[,])));
+        Assert.Equal("UInt64[,]", TypeDisplay.Name(typeof(UInt64[,])));
+        Assert.Equal("Int8[,]", TypeDisplay.Name(typeof(SByte[,])));
+        Assert.Equal("Int16[,]", TypeDisplay.Name(typeof(Int16[,])));
+        Assert.Equal("Int32[,]", TypeDisplay.Name(typeof(Int32[,])));
+        Assert.Equal("Int64[,]", TypeDisplay.Name(typeof(Int64[,])));
+        Assert.Equal("Bool[,]", TypeDisplay.Name(typeof(Boolean[,])));
     }
 
     [Fact]
