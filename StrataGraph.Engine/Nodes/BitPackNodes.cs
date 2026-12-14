@@ -242,14 +242,11 @@ public sealed class BitPackNodeType : NodeType
     public override string? Description =>
         $"Packs {_bits} booleans into one {TypeDisplay.Name(_target)}: the last dimension of a Bool array must be {_bits} (bit 0 is the first element). bool[{_bits}] → {_target}; bool[a,{_bits}] → {_target}[a]; bool[a,b,{_bits}] → {_target}[a,b].";
 
-    public override IReadOnlyList<PortSpec> Inputs => new[]
-    {
-        PortSpec.Any("bits", $"A Bool array whose last dimension is {_bits} (one {_bits}-bit value per element of the remaining dimensions)."),
-    };
+    public override IReadOnlyList<PortSpec> Inputs => Enumerable.Range(0, _bits).Select(n => new PortSpec($"bit{n}", typeof(bool), false)).ToArray();
 
     public override IReadOnlyList<PortSpec> Outputs => new[]
     {
-        new PortSpec("value", _target, $"The packed value(s) as {TypeDisplay.Name(_target)} — one fewer dimension than the input array."),
+        new PortSpec("value", _target, $"The packed value(s) as {TypeDisplay.Name(_target)}."),
     };
 
     public override Node Create() => new BitPackNode(this, _target, _bits);
