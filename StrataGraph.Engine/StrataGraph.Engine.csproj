@@ -12,4 +12,8 @@
     <ProjectReference Include="..\Deps\BZMapTools\BZMapTools\BZMapTools.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="StrataGraph.Engine.Tests" />
+  </ItemGroup>
+
 </Project>

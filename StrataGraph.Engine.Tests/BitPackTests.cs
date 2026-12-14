@@ -44,6 +44,24 @@ public class BitPackTests
         Assert.True(registry["pack.uint8"].Inputs[0].IsAny);
     }
 
+    [Theory]
+    [InlineData(typeof(UInt4), 4)]
+    [InlineData(typeof(byte), 8)]
+    [InlineData(typeof(ushort), 16)]
+    [InlineData(typeof(uint), 32)]
+    [InlineData(typeof(ulong), 64)]
+    [InlineData(typeof(sbyte), 0)]
+    [InlineData(typeof(short), 0)]
+    [InlineData(typeof(int), 0)]
+    [InlineData(typeof(long), 0)]
+    [InlineData(typeof(float), 0)]
+    [InlineData(typeof(double), 0)]
+    [InlineData(typeof(decimal), 0)]
+    [InlineData(typeof(bool), 0)]
+    [InlineData(typeof(string), 0)]
+    public void BitCount_IsDerivedFromTheTypesValueSpace(Type type, int bits)
+        => Assert.Equal(bits, BitPack.BitCount(type));
+
     [Fact]
     public async Task Pack8_BoolsToByte()
     {

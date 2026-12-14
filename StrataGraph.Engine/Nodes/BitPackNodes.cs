@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Reflection;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Types;
@@ -38,16 +40,62 @@ internal static class BitPack
         yield return typeof(ulong);
     }
 
-    /// <summary>The bit width of an unsigned integer type (its value space); 0 when it is not one.</summary>
-    private static int BitCount(Type type) => type switch
+    /// <summary>
+    /// The number of contiguous bits, counted from the least-significant bit, that span the type's whole
+    /// value space — i.e. its <c>MaxValue</c> is exactly that many low-order 1-bits (byte → 8, UInt4 → 4).
+    /// Returns 0 when the type is not an <i>unsigned</i> integer with a gapless value space: a signed type
+    /// reaches below zero, a floating-point type is not integral, and a max value that is not one less than
+    /// a power of two leaves holes. The width is <i>derived</i> from the type's own static
+    /// <c>MinValue</c>/<c>MaxValue</c> (read the same way <see cref="NumberMinMax"/> does) rather than
+    /// hard-coded per type, so it works for any number type — including <see cref="UInt4"/>, which only
+    /// implements <c>INumber&lt;T&gt;</c> and so cannot be recognised by the integer/unsigned interfaces.
+    /// </summary>
+    public static int BitCount(Type type)
     {
-        _ when type == typeof(UInt4) => 4,
-        _ when Type.GetTypeCode(type) is TypeCode.Byte => 8,
-        _ when Type.GetTypeCode(type) is TypeCode.UInt16 => 16,
-        _ when Type.GetTypeCode(type) is TypeCode.UInt32 => 32,
-        _ when Type.GetTypeCode(type) is TypeCode.UInt64 => 64,
-        _ => 0,
-    };
+        if (type is null) throw new ArgumentNullException(nameof(type));
+        if (!type.IsValueType) return 0;
+        if (!ImplementsGenericInterface(type, typeof(INumber<>))) return 0;      // a number type at all
+
+        object? min = GetStatic(type, "MinValue");
+        object? max = GetStatic(type, "MaxValue");
+        if (min is null || max is null) return 0;
+
+        // Unsigned: the value space starts at zero. A signed type reaches below zero (a ToUInt64 conversion of
+        // a negative value throws), so a MinValue that is not a non-negative ulong means "not unsigned".
+        if (!IsNonNegative(min, out ulong low) || low != 0) return 0;
+        if (!IsNonNegative(max, out ulong high)) return 0;
+
+        // A solid block of low-order bits means MaxValue == 2^bits - 1, i.e. the value-space size (MaxValue + 1)
+        // is a power of two. The widest 64-bit type's MaxValue + 1 wraps to 0, so it is handled separately.
+        if (high == ulong.MaxValue) return 64;
+        ulong count = high + 1;
+        return count > 0 && (count & (count - 1)) == 0 ? 63 - BitOperations.LeadingZeroCount(count) : 0;
+    }
+
+    /// <summary>
+    /// True when <paramref name="type"/> implements the open generic <paramref name="interfaceDefinition"/>
+    /// closed over itself (e.g. <c>INumber&lt;byte&gt;</c>). Reflects over the type's own interfaces rather than
+    /// building the closed generic, which would throw for types that do not satisfy its constraint.
+    /// </summary>
+    private static bool ImplementsGenericInterface(Type type, Type interfaceDefinition)
+        => type.GetInterfaces().Any(iface =>
+            iface.IsGenericType
+            && iface.GetGenericTypeDefinition() == interfaceDefinition
+            && iface.GetGenericArguments()[0] == type);
+
+    /// <summary>A public static field's value — how <see cref="NumberMinMax"/> reads <c>MinValue</c>/<c>MaxValue</c>.</summary>
+    private static object? GetStatic(Type type, string name)
+        => type.GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+
+    /// <summary>
+    /// True when <paramref name="value"/> is a non-negative number that fits in a <see cref="ulong"/>, returning
+    /// it as <paramref name="result"/>; a signed or out-of-range value fails and yields 0.
+    /// </summary>
+    private static bool IsNonNegative(object value, out ulong result)
+    {
+        try { result = ((IConvertible)value).ToUInt64(System.Globalization.CultureInfo.InvariantCulture); return true; }
+        catch { result = 0; return false; }
+    }
 
     /// <summary>
     /// Packs a Bool array (whose last dimension is <paramref name="bits"/>) into values of
