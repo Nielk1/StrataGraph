@@ -56,7 +56,7 @@ public class StandardNodesTests
     {
         var registry = StandardNodes.Create();
         var extents = registry["extents.uint4"];
-        Assert.Equal(typeof(UInt4[,]), extents.Inputs[0].DataType);
+        Assert.Equal(typeof(AnyRank<UInt4>), extents.Inputs[0].DataType);
         Assert.Equal(typeof(UInt4), extents.Outputs[0].DataType);
         Assert.Equal(typeof(UInt4), extents.Outputs[1].DataType);
     }

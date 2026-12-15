@@ -17,7 +17,7 @@ public class TileScaleValueTests
 
     private static Node Source(string id, object? value)
         => new TestFunctionNodeType(id, null,
-            new[] { new PortSpec("value", typeof(object)) },
+            new[] { PortSpec.Any("value") }, // an Any source: connects to the TileScale[*] input, and the node validates the value at compute time
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = value })).Create();
 
@@ -27,7 +27,7 @@ public class TileScaleValueTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(Source("test.scaleinput", value));
         var node = graph.AddNode(registry[NodeId].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("scale"));
+        graph.Connect(source.Output<object>("value"), node.Input<AnyRank<TileScale>>("scale"));
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
         return evaluator.TryGetOutput(node, "value");
@@ -39,8 +39,8 @@ public class TileScaleValueTests
         var registry = StandardNodes.Create();
         var node = registry[NodeId];
         Assert.Equal("Battlezone", node.Group);
-        Assert.True(node.Inputs[0].IsAny); // takes a TileScale or a TileScale array of any rank
-        Assert.Equal(typeof(float), node.Outputs[0].DataType);
+        Assert.Equal(typeof(AnyRank<TileScale>), node.Inputs[0].DataType); // takes a TileScale at any rank (scalar, array, or field)
+        Assert.Equal(typeof(AnyRank<float>), node.Outputs[0].DataType);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class TileScaleValueTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(Source("test.scaleinput", null));
         var node = graph.AddNode(registry[NodeId].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("scale"));
+        graph.Connect(source.Output<object>("value"), node.Input<AnyRank<TileScale>>("scale"));
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
         Assert.Null(evaluator.TryGetOutput(node, "value"));
@@ -91,7 +91,7 @@ public class TileScaleValueTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(Source("test.scaleinput", 5)); // an int is not a TileScale
         var node = graph.AddNode(registry[NodeId].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("scale"));
+        graph.Connect(source.Output<object>("value"), node.Input<AnyRank<TileScale>>("scale"));
         var evaluator = new GraphEvaluator(graph);
         var ex = await Record.ExceptionAsync(async () => await evaluator.PullNodeAsync(node));
         Assert.IsType<NodeEvaluationException>(ex);

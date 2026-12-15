@@ -45,16 +45,14 @@ public sealed class VectorSplitNode<T, V> : Node where T : struct where V : stru
         cancellation.ThrowIfCancellationRequested();
         var outputs = new Dictionary<string, object?>(StringComparer.Ordinal);
         int components = default(V).Count;
-        if (ctx.TryGetInput<IPlugField2D<V>>("vector", out var vector) && vector is not null)
+        if (ctx.TryGetInput<object>("vector", out var vector) && vector is not null)
         {
-            int rows = vector.Rows, cols = vector.Cols;
+            // A rank-agnostic per-entry split: each vector element yields its i-th component, preserving the input's
+            // rank and kind (a Vector → a scalar T, a V[,] → a T[,], a vector field → a T field, …).
             for (int i = 0; i < components; i++)
             {
-                var channel = new T[rows, cols];
-                for (int y = 0; y < rows; y++)
-                    for (int x = 0; x < cols; x++)
-                        channel[y, x] = vector[y, x][i];
-                outputs[VectorChannels.Name(i)] = new PlugAdapter2D<T>(channel);
+                var channel = Types.PlugField.MaterializeLike(vector, typeof(T), v => ((V)v!)[i]);
+                outputs[VectorChannels.Name(i)] = channel;
             }
         }
         else
@@ -72,18 +70,18 @@ public sealed class VectorSplitNodeType<T, V> : NodeType where T : struct where 
     public VectorSplitNodeType(string id) : base(id)
     {
         _outputs = VectorChannels.UpTo(default(V).Count)
-            .Select(n => new PortSpec(n, typeof(IPlugField2D<T>), $"{n} channel."))
+            .Select(n => PortSpec.AnyRank(n, typeof(T), $"{n} channel."))
             .ToArray();
     }
 
     public override string Name => $"Split {TypeDisplay.Name(typeof(V))}";
 
     public override string? Description =>
-        $"Splits a {default(V).Count}-component vector field into its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels.";
+        $"Splits a {default(V).Count}-component vector into its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels, at any rank.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("vector", typeof(IPlugField2D<V>), "The vector field to split."),
+        PortSpec.AnyRank("vector", typeof(V), "The vector to split (a vector, an array of vectors, or a vector field — any rank)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs => _outputs;
@@ -100,29 +98,47 @@ public sealed class VectorComposeNode<T, V> : Node where T : struct where V : st
     {
         cancellation.ThrowIfCancellationRequested();
         int components = default(V).Count;
-        var channels = new IPlugField2D<T>[components];
+        var channels = new object?[components];
         for (int i = 0; i < components; i++)
         {
-            if (!ctx.TryGetInput<IPlugField2D<T>>(VectorChannels.Name(i), out var channel) || channel is null)
-                return VectorOutputs.Vector(null); // no data -> null vector
+            if (!ctx.TryGetInput<object>(VectorChannels.Name(i), out var channel) || channel is null)
+                return VectorOutputs.Vector(null); // any channel missing -> null vector
             channels[i] = channel;
         }
 
-        int rows = channels[0].Rows, cols = channels[0].Cols;
+        // A rank-agnostic per-entry compose: at each cell, weave the channels' elements into one vector,
+        // preserving the channels' rank (a scalar → a Vector, a T[,] → a V[,], a T field → a V field, …).
+        // All channels must share a shape (as before, generalized from 2D to any rank).
+        var shape = Types.PlugField.ShapeOf(channels[0]!);
         for (int i = 1; i < components; i++)
-            if (channels[i].Rows != rows || channels[i].Cols != cols)
+            if (!Types.PlugField.ShapeOf(channels[i]!).SequenceEqual(shape))
                 throw new NodeConfigurationException(this, "All channels must be the same size.");
 
-        var field = new V[rows, cols];
-        for (int y = 0; y < rows; y++)
-            for (int x = 0; x < cols; x++)
-            {
-                V vector = default;
-                for (int c = 0; c < components; c++)
-                    vector[c] = channels[c][y, x];
-                field[y, x] = vector;
-            }
-        return VectorOutputs.Vector(new PlugAdapter2D<V>(field));
+        if (shape.Length == 0)
+        {
+            V vector = default;
+            for (int c = 0; c < components; c++)
+                vector[c] = (T)Types.PlugField.ScalarOf(channels[c]!)!;
+            return VectorOutputs.Vector(vector);
+        }
+
+        var field = global::System.Array.CreateInstance(typeof(V), shape);
+        var index = new int[shape.Length];
+        long total = 1;
+        foreach (var len in shape) total *= len;
+        for (long n = 0; n < total; n++)
+        {
+            V vector = default;
+            for (int c = 0; c < components; c++)
+                vector[c] = (T)Types.PlugField.IndexAt(channels[c]!, index)!;
+            field.SetValue(vector, index);
+            for (int d = shape.Length - 1; d >= 0; d--) { if (++index[d] < shape[d]) break; index[d] = 0; }
+        }
+        // Preserve the channels' kind: field channels → a vector field, array channels → a vector array.
+        object result = channels.Any(c => c is not null && Types.PlugField.TryFieldInfo(c, out _, out _))
+            ? Types.PlugField.Wrap(field)
+            : field;
+        return VectorOutputs.Vector(result);
     }
 }
 
@@ -134,20 +150,20 @@ public sealed class VectorComposeNodeType<T, V> : NodeType where T : struct wher
     public VectorComposeNodeType(string id) : base(id)
     {
         _inputs = VectorChannels.UpTo(default(V).Count)
-            .Select(n => new PortSpec(n, typeof(IPlugField2D<T>), $"{n} channel."))
+            .Select(n => PortSpec.AnyRank(n, typeof(T), $"{n} channel."))
             .ToArray();
     }
 
     public override string Name => $"Compose {TypeDisplay.Name(typeof(V))}";
 
     public override string? Description =>
-        $"Composes its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels (same size) into a {default(V).Count}-component vector field.";
+        $"Composes its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels (same size) into a {default(V).Count}-component vector, at any rank.";
 
     public override IReadOnlyList<PortSpec> Inputs => _inputs;
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("vector", typeof(IPlugField2D<V>), "The composed vector field."),
+        PortSpec.AnyRank("vector", typeof(V), "The composed vector, at the same rank as the channels."),
     };
 
     public override Node Create() => new VectorComposeNode<T, V>(this);
@@ -222,8 +238,21 @@ public static class VectorNodeRegistration
     private static Type? ElementOf(Type? type)
     {
         if (type is null || type.IsGenericParameter) return null;
-        if (!PlugField.TryShape(type, out int dim, out Type? element) || element is null) return null;
-        if (dim != 2) return null; // vector fields are 2D grids of vectors; channels are 2D scalar maps.
+        Type element = type;
+        bool isCandidate = false;
+        // Peel a rank-agnostic plug (T[*]) or a 2D field down to its element (a vector or a scalar channel).
+        if (AnyRank.IsAnyRankType(element))
+        {
+            element = AnyRank.ElementOf(element)!;
+            isCandidate = true;
+        }
+        else if (PlugField.TryShape(element, out int dim, out Type? f) && dim == 2)
+        {
+            element = f!;
+            isCandidate = true;
+        }
+        if (!isCandidate) return null;
+        // A vector element (Vector2D/3D/4D<T>) contributes its component type.
         var definition = element.IsGenericType ? element.GetGenericTypeDefinition() : null;
         if (definition is { } def
             && (def == typeof(Vector2D<>) || def == typeof(Vector3D<>) || def == typeof(Vector4D<>)))

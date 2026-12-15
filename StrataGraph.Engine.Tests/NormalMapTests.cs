@@ -79,10 +79,11 @@ public class NormalMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(SingleMapSource("test.storednormals", "stored", new byte[2, 2] { { 0, 1 }, { 32, 33 } }));
         var decode = graph.AddNode(registry["battlezone.ter.normal.decode"].Create());
-        graph.Connect(source.Output<byte[,]>("stored"), decode.Input<byte[,]>("stored"));
+        graph.Connect(source.Output<byte[,]>("stored"), decode.Input<AnyRank<byte>>("stored"));
 
         var evaluator = new GraphEvaluator(graph);
-        var normal = await evaluator.PullAsync<IPlugField2D<Vector3D<float>>>(decode.Output<IPlugField2D<Vector3D<float>>>("normal"));
+        await evaluator.PullNodeAsync(decode);
+        var normal = (Vector3D<float>[,])evaluator.TryGetOutput(decode, "normal");
 
         int[] indices = { 0, 1, 32, 33 };
         for (int i = 0; i < 4; i++)
@@ -123,11 +124,34 @@ public class NormalMapTests
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = map })).Create());
         var encode = graph.AddNode(registry["battlezone.ter.normal.encode"].Create());
-        graph.Connect(source.Output<IPlugField2D<Vector3D<float>>>("normal"), encode.Input<IPlugField2D<Vector3D<float>>>("normal"));
+        graph.Connect(source.Output<IPlugField2D<Vector3D<float>>>("normal"), encode.Input<AnyRank<Vector3D<float>>>("normal"));
 
-        var stored = await new GraphEvaluator(graph).PullAsync<byte[,]>(encode.Output<byte[,]>("stored"));
+        var evaluator = new GraphEvaluator(graph);
+        await evaluator.PullNodeAsync(encode);
+        var stored = (IPlugField2D<byte>)evaluator.TryGetOutput(encode, "stored");
         for (int i = 0; i < 4; i++)
             Assert.Equal(indices[i], stored![i / 2, i % 2]);
+    }
+
+    [Fact]
+    public async Task DecodeThenEncode_Chain_RoundTrips_EachStoredByte()
+    {
+        // byte -> normal (decode) -> byte (encode): the decode's T[*] output feeds the encode's T[*] input
+        // directly. This is the AnyRank-to-AnyRank chain — the encode reads its input raw (object), so the
+        // decode's array value must flow through un-coerced (the coercion fix). Every stored byte round-trips.
+        var stored = new byte[,] { { 5, 6 }, { 97, 98 } };
+        var graph = new Graph();
+        var registry = StandardNodes.Create();
+        var source = graph.AddNode(SingleMapSource("test.chainstored", "stored", stored));
+        var decode = graph.AddNode(registry["battlezone.ter.normal.decode"].Create());
+        var encode = graph.AddNode(registry["battlezone.ter.normal.encode"].Create());
+        graph.Connect(source.Output<byte[,]>("stored"), decode.Input<AnyRank<byte>>("stored"));
+        graph.Connect(decode.Output<AnyRank<Vector3D<float>>>("normal"), encode.Input<AnyRank<Vector3D<float>>>("normal"));
+
+        var evaluator = new GraphEvaluator(graph);
+        await evaluator.PullNodeAsync(encode);
+        var result = (byte[,])evaluator.TryGetOutput(encode, "stored");
+        Assert.Equal(stored, result);
     }
 
     [Fact]
@@ -189,7 +213,7 @@ public class NormalMapTests
         var registry = StandardNodes.Create();
         var source = graph.AddNode(nullSource.Create());
         var decode = graph.AddNode(registry["battlezone.ter.normal.decode"].Create());
-        graph.Connect(source.Output<byte[,]>("stored"), decode.Input<byte[,]>("stored"));
+        graph.Connect(source.Output<byte[,]>("stored"), decode.Input<AnyRank<byte>>("stored"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(decode);

@@ -93,7 +93,7 @@ public sealed class TileScaleValueNode : Node
         try
         {
             converted = Types.PlugField.TryFieldInfo(value, out _, out _)
-                ? Types.PlugField.Materialize(value, typeof(float), v => TileScaleValue.Value(v!))
+                ? Types.PlugField.MaterializeLike(value, typeof(float), v => TileScaleValue.Value(v!))
                 : value is global::System.Array array
                     ? TileScaleValue.ToFloat(array)
                     : TileScaleValue.Value(value);
@@ -129,12 +129,16 @@ public sealed class TileScaleValueNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        PortSpec.Any("scale", "A TileScale, or a TileScale array of any rank (e.g. a TER Import 'scale' output)."),
+        // T[*]: the input rank is whatever the value carries — a TileScale, a TileScale[]/[,] or a TileScale field —
+        // so one node serves every dimension, and the label reads "TileScale[*]" instead of the generic "Any".
+        PortSpec.AnyRank("scale", typeof(TileScale), "A TileScale, or a TileScale array of any rank (e.g. a TER Import 'scale' output)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("value", typeof(float), "The tiling scale factor as a Float32 (an array of the same shape if the input was an array)."),
+        // T[*]: the output rank tracks the input (a TileScale in → a Float32 out, a TileScale[,] in → a Float32[,] out),
+        // so one node serves every dimension. Display: "Float32[*]".
+        PortSpec.AnyRank("value", typeof(float), "The tiling scale factor as a Float32, at the same rank as the input."),
     };
 
     public override Node Create() => new TileScaleValueNode(this);

@@ -76,22 +76,22 @@ public class TypeDisplayTests
 
         // A 3-component and a 4-component field are distinguishable by type (IPlugField2D<Vector3D<byte>> vs <Vector4D<byte>>).
         var split3 = registry["split.vector3d[,].uint8[,]"].Create();
-        Assert.Equal("Vector3D<UInt8>[,]", split3.Inputs.Single(p => p.Name == "vector").DisplayType);
+        Assert.Equal("Vector3D<UInt8>[*]", split3.Inputs.Single(p => p.Name == "vector").DisplayType);
 
         var split4 = registry["split.vector4d[,].uint8[,]"].Create();
-        Assert.Equal("Vector4D<UInt8>[,]", split4.Inputs.Single(p => p.Name == "vector").DisplayType);
+        Assert.Equal("Vector4D<UInt8>[*]", split4.Inputs.Single(p => p.Name == "vector").DisplayType);
 
         var compose3 = registry["compose.vector3d[,].float32[,]"].Create();
-        Assert.Equal("Vector3D<Float32>[,]", compose3.Outputs.Single(p => p.Name == "vector").DisplayType);
+        Assert.Equal("Vector3D<Float32>[*]", compose3.Outputs.Single(p => p.Name == "vector").DisplayType);
 
         // A colour map (TER import) and a normal map are 3-component fields: same array type, named by their node.
         var import = registry["battlezone.ter.import"].Create();
         Assert.Equal("Vector3D<UInt8>[,]", import.Outputs.Single(p => p.Name == "color").DisplayType);
 
         var decode = registry["battlezone.ter.normal.decode"].Create();
-        Assert.Equal("Vector3D<Float32>[,]", decode.Outputs.Single(p => p.Name == "normal").DisplayType);
+        Assert.Equal("Vector3D<Float32>[*]", decode.Outputs.Single(p => p.Name == "normal").DisplayType);
 
         // A non-vector 2D channel port still derives its label from the array type.
-        Assert.Equal("UInt8[,]", split3.Outputs.Single(p => p.Name == "x").DisplayType);
+        Assert.Equal("UInt8[*]", split3.Outputs.Single(p => p.Name == "x").DisplayType);
     }
 }

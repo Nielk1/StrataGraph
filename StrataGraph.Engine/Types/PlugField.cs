@@ -293,6 +293,20 @@ public static class PlugField
     }
 
     /// <summary>
+    /// Like <see cref="Materialize"/>, but preserves the value's <b>kind</b>: a rank 1-3 input that is a plug
+    /// field (an <see cref="IPlugField1D{T}"/>/2D/3D, e.g. a TER Import output) yields the matching field of the new
+    /// element, while an array input yields an array and a scalar a scalar. This keeps the existing field-based
+    /// pipelines flowing fields (a colour/normal field maps to a field of the new element) instead of silently
+    /// switching to a native array. A rank 0 (scalar) value always yields a scalar.
+    /// </summary>
+    public static object MaterializeLike(object value, Type targetElement, Func<object?, object?>? convert = null)
+    {
+        bool wasField = TryFieldInfo(value, out int dim, out _);
+        object result = Materialize(value, targetElement, convert);
+        return wasField && dim is 1 or 2 or 3 && result is global::System.Array ? Wrap(result) : result;
+    }
+
+    /// <summary>
     /// Wraps a native scalar/array into the matching ordinary adapter (<see cref="PlugAdapter0D{T}"/>…
     /// <see cref="PlugAdapter3D{T}"/>). A value that is already a field is returned unchanged.
     /// </summary>

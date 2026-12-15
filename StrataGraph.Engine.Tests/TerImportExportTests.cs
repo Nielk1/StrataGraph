@@ -128,7 +128,7 @@ public class TerImportExportTests : IDisposable
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", file);
         var extents = graph.AddNode(registry["extents.int16"].Create());
-        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), extents.Input<Int16[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), extents.Input<AnyRank<Int16>>("value"));
 
         var evaluator = new GraphEvaluator(graph);
         var min = await evaluator.PullAsync<Int16>(extents.Output<Int16>("min"));

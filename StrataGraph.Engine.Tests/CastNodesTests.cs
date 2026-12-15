@@ -116,6 +116,17 @@ public class CastNodesTests
     }
 
     [Fact]
+    public async Task FieldInput_PreservesFieldKindAndValues()
+    {
+        // A plug field in (a TER Import-style output) yields a field out, not a bare array.
+        var field = new PlugAdapter2D<byte>(new byte[2, 2] { { 1, 2 }, { 3, 4 } });
+        var result = await Pull("cast.float32", field);
+        var outField = Assert.IsAssignableFrom<IPlugField2D<float>>(result);
+        Assert.Equal(1.0f, outField[0, 0]);
+        Assert.Equal(4.0f, outField[1, 1]);
+    }
+
+    [Fact]
     public async Task Null_PassesThroughAsNulled()
     {
         var graph = new Graph();
@@ -144,7 +155,7 @@ public class CastNodesTests
         var sample = registry["cast.float32"];
         Assert.Equal("To Float32", sample.Name);
         Assert.True(sample.Inputs[0].IsAny); // takes any convertible scalar or any-rank array
-        Assert.Equal(typeof(float), sample.Outputs[0].DataType); // the output type is what the node says
+        Assert.Equal(typeof(AnyRank<float>), sample.Outputs[0].DataType); // the output is T[*]: a Float32 at whatever rank the input carried
     }
 
     [Fact]
@@ -160,14 +171,14 @@ public class CastNodesTests
         var g1 = new Graph();
         var c1 = g1.AddNode(registry["cast.float32"].Create());
         var s1 = g1.AddNode(consumer(typeof(float), "test.scalar"));
-        g1.Connect(c1.Output<float>("value"), s1.Input<float>("value"));
+        g1.Connect(c1.Output<AnyRank<float>>("value"), s1.Input<float>("value"));
 
         // declared Float32 -> a Float32[,] input: allowed (a "To X" output may carry an X array;
         // the concrete shape is checked when the value is consumed)
         var g2 = new Graph();
         var c2 = g2.AddNode(registry["cast.float32"].Create());
         var s2 = g2.AddNode(consumer(typeof(float[,]), "test.array"));
-        g2.Connect(c2.Output<float>("value"), s2.Input<float[,]>("value"));
+        g2.Connect(c2.Output<AnyRank<float>>("value"), s2.Input<float[,]>("value"));
     }
 
     [Fact]
@@ -187,7 +198,7 @@ public class CastNodesTests
                     new Dictionary<string, object?>(StringComparer.Ordinal));
             }).Create());
         graph.Connect(source.Output<object>("value"), cast.Input<object>("value"));
-        graph.Connect(cast.Output<float>("value"), consumer.Input<float[,]>("value"));
+        graph.Connect(cast.Output<AnyRank<float>>("value"), consumer.Input<float[,]>("value"));
 
         await new GraphEvaluator(graph).PullNodeAsync(consumer);
         Assert.Equal(new float[,] { { 1, 2 }, { 3, 4 } }, captured);

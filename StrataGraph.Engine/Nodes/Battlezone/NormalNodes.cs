@@ -29,21 +29,18 @@ public sealed class NormalDecodeNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (!ctx.TryGetInput<byte[,]>("stored", out var stored))
+        if (!ctx.TryGetInput<object>("stored", out var stored) || stored is null)
             return NormalOutputs.Null(); // no data -> null output, never abort the run
 
-        int h = stored.GetLength(0), w = stored.GetLength(1);
-        var rgb = new Vector3D<float>[h, w];
-        for (int y = 0; y < h; y++)
+        // A rank-agnostic per-entry lookup (each stored byte → its normal), preserving the input's rank and kind
+        // (a byte → a Vector3D<float>, a byte[,] → a Vector3D<float>[,], a byte field → a field of normals, …).
+        var normals = Types.PlugField.MaterializeLike(stored, typeof(Vector3D<float>), v =>
         {
-            cancellation.ThrowIfCancellationRequested();
-            for (int x = 0; x < w; x++)
-            {
-                var n = TerrainMath.DecodeStoredNormal(stored[y, x]);
-                rgb[y, x] = new Vector3D<float>(n.X, n.Y, n.Z);
-            }
-        }
-        return NormalOutputs.Of(w, h, rgb);
+            var n = TerrainMath.DecodeStoredNormal((byte)v!);
+            return new Vector3D<float>(n.X, n.Y, n.Z);
+        });
+        return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["normal"] = normals });
     }
 }
 
@@ -59,12 +56,12 @@ public sealed class NormalDecodeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("stored", typeof(byte[,]), "The stored byte normal map (e.g. the 'normal' output of a TER Import)."),
+        PortSpec.AnyRank("stored", typeof(byte), "The stored byte normals (a byte, a byte array, or a byte field — any rank; e.g. a TER Import 'normal' output)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(IPlugField2D<Vector3D<float>>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        PortSpec.AnyRank("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB (R=X, G=Y, B=Z), at the same rank as the input."),
     };
 
     public override Node Create() => new NormalDecodeNode(this);
@@ -81,21 +78,17 @@ public sealed class NormalEncodeNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (!ctx.TryGetInput<IPlugField2D<Vector3D<float>>>("normal", out var normal))
+        if (!ctx.TryGetInput<object>("normal", out var normal) || normal is null)
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["stored"] = null }); // no data -> null
 
-        int h = normal.Rows, w = normal.Cols;
-        var stored = new byte[h, w];
-        for (int y = 0; y < h; y++)
+        // A rank-agnostic per-entry lookup (each normal → its closest stored byte), preserving the input's rank and kind
+        // (a Vector3D<float> → a byte, a Vector3D<float>[,] → a byte[,], a normal field → a byte field, …).
+        var stored = Types.PlugField.MaterializeLike(normal, typeof(byte), v =>
         {
-            cancellation.ThrowIfCancellationRequested();
-            for (int x = 0; x < w; x++)
-            {
-                var n = normal[y, x];
-                stored[y, x] = TerrainMath.EncodeStoredNormal(n.X, n.Y, n.Z);
-            }
-        }
+            var n = (Vector3D<float>)v!;
+            return (byte)TerrainMath.EncodeStoredNormal(n.X, n.Y, n.Z);
+        });
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["stored"] = stored });
     }
@@ -113,12 +106,12 @@ public sealed class NormalEncodeNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("normal", typeof(IPlugField2D<Vector3D<float>>), "Vertex normals as a Float32 RGB map (R=X, G=Y, B=Z)."),
+        PortSpec.AnyRank("normal", typeof(Vector3D<float>), "Vertex normals as a Float32 RGB (R=X, G=Y, B=Z), at any rank."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("stored", typeof(byte[,]), "The stored byte normal map (one byte per vertex)."),
+        PortSpec.AnyRank("stored", typeof(byte), "The stored byte normals (one byte per vertex), at the same rank as the input."),
     };
 
     public override Node Create() => new NormalEncodeNode(this);

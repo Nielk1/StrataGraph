@@ -114,7 +114,7 @@ public sealed class CastNode : Node
         try
         {
             converted = Types.PlugField.TryFieldInfo(value, out _, out _)
-                ? Types.PlugField.Materialize(value, _to, v => CastConvert.Element(v!, _to))
+                ? Types.PlugField.MaterializeLike(value, _to, v => CastConvert.Element(v!, _to))
                 : value is System.Array array
                     ? CastConvert.CastArray(array, _to)
                     : CastConvert.Element(value, _to);
@@ -155,7 +155,9 @@ public sealed class CastNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs => new[]
     {
-        new PortSpec("value", _to, $"The value as {TypeDisplay.Name(_to)} (an array of the same shape if the input was an array)."),
+        // T[*]: the output rank tracks the input (a scalar in → a scalar out, a bool[,] in → a float[,] out),
+        // so one node serves every dimension. Display: "Float32[*]".
+        PortSpec.AnyRank("value", _to, $"The value as {TypeDisplay.Name(_to)}, at the same rank as the input."),
     };
 
     public override Node Create() => new CastNode(this, _to);

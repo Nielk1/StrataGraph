@@ -40,7 +40,7 @@ public class NullFlowTests
         var registry = StandardNodes.Create();
         var source = NullInt16Source(graph);
         var extents = graph.AddNode(registry["extents.int16"].Create());
-        graph.Connect(source.Output<Int16[,]>("value"), extents.Input<Int16[,]>("value"));
+        graph.Connect(source.Output<Int16[,]>("value"), extents.Input<AnyRank<Int16>>("value"));
 
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(extents); // throws if the node faults on the null input
@@ -57,7 +57,7 @@ public class NullFlowTests
         var source = NullInt16Source(graph);
         var extents = graph.AddNode(registry["extents.int16"].Create());
         var rasterize = graph.AddNode(registry["rasterize.int16"].Create());
-        graph.Connect(source.Output<Int16[,]>("value"), extents.Input<Int16[,]>("value"));
+        graph.Connect(source.Output<Int16[,]>("value"), extents.Input<AnyRank<Int16>>("value"));
         graph.Connect(extents.Output<Int16>("min"), rasterize.Input<Int16>("min"));
         graph.Connect(extents.Output<Int16>("max"), rasterize.Input<Int16>("max"));
         graph.Connect(source.Output<Int16[,]>("value"), rasterize.Input<Int16[,]>("value"));
@@ -100,7 +100,7 @@ public class NullFlowTests
         // Int16 branch.
         var ext16 = graph.AddNode(registry["extents.int16"].Create());
         var ras16 = graph.AddNode(registry["rasterize.int16"].Create());
-        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), ext16.Input<Int16[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), ext16.Input<AnyRank<Int16>>("value"));
         graph.Connect(ext16.Output<Int16>("min"), ras16.Input<Int16>("min"));
         graph.Connect(ext16.Output<Int16>("max"), ras16.Input<Int16>("max"));
         graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), ras16.Input<Int16[,]>("value"));
@@ -108,7 +108,7 @@ public class NullFlowTests
         // Float branch.
         var ext32 = graph.AddNode(registry["extents.float32"].Create());
         var ras32 = graph.AddNode(registry["rasterize.float32"].Create());
-        graph.Connect(import.Output<IPlugField2D<float>>("height32"), ext32.Input<float[,]>("value"));
+        graph.Connect(import.Output<IPlugField2D<float>>("height32"), ext32.Input<AnyRank<float>>("value"));
         graph.Connect(ext32.Output<float>("min"), ras32.Input<float>("min"));
         graph.Connect(ext32.Output<float>("max"), ras32.Input<float>("max"));
         graph.Connect(import.Output<IPlugField2D<float>>("height32"), ras32.Input<float[,]>("value"));

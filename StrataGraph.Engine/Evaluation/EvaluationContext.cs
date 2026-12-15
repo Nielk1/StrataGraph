@@ -75,6 +75,9 @@ public sealed class EvaluationContext
     private object? CoerceAnyRank(string portName, object? value, Type target)
     {
         if (value is null) return value;
+        // A rank-agnostic read (object, or a T[*]) handles the value's own rank at read time (via PlugField),
+        // so it must get the raw value — coercing to RankOf(object)==0 would collapse an array to a scalar.
+        if (target == typeof(object) || Types.AnyRank.IsAnyRankType(target)) return value;
         var input = _node.Inputs.OfType<InputPort>().FirstOrDefault(p => p.Name == portName);
         if (input?.Upstream is { } upstream && Types.AnyRank.IsAnyRankType(upstream.DataType))
             return Types.AnyRank.Coerce(value, Types.AnyRank.RankOf(target));
