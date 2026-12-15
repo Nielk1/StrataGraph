@@ -240,6 +240,20 @@ public static class PlugField
     }
 
     /// <summary>
+    /// The single value carried by a runtime value: a 0D field's (<see cref="IPlugField{T}"/>) <c>Value</c>, a
+    /// rank-0 array's lone element, or a plain scalar itself — boxed. The 0D counterpart of <see cref="IndexAt"/>,
+    /// so a scalar and a 0D field are interchangeable when reading one value.
+    /// </summary>
+    public static object? ScalarOf(object value)
+    {
+        if (TryFieldInfo(value, out int dim, out _) && dim == 0)
+            return value.GetType().GetProperty("Value", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)!.GetValue(value);
+        if (value is global::System.Array arr && arr.Rank == 0)
+            return arr.GetValue(Array.Empty<int>());
+        return value;
+    }
+
+    /// <summary>
     /// Materializes a runtime value (array or field) into a fresh native array of <paramref name="targetElement"/>
     /// with the same shape, reading element by element. An optional <paramref name="convert"/> is applied to each
     /// element (e.g. an element-type cast). Returns a scalar (not an array) when the value is 0D.

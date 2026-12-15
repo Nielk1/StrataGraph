@@ -110,6 +110,44 @@ public class BitPackTests
     }
 
     [Fact]
+    public async Task TransformedField_FeedsABit()
+    {
+        // A Y-flipped bool map (as the TER import emits for 'cliff'/'water') feeds bit 0. The only true
+        // cell is inner [1,0]; FlipY moves it to output [0,0]. The packer must honour the transform rather
+        // than reject the field — a Transformed2D<bool> is an IPlugField2D<bool>, not a native System.Array.
+        var map = new bool[2, 2];
+        map[1, 0] = true;
+        IPlugField2D<bool> field = Transformed2D<bool>.FlipYArray(map);
+
+        var graph = new Graph();
+        var registry = StandardNodes.Create();
+        var node = graph.AddNode(registry["pack.uint4"].Create());
+        var source = graph.AddNode(new TestFunctionNodeType("test.cliff", null,
+            new[] { new PortSpec("value", typeof(IPlugField2D<bool>)) },
+            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = field })).Create());
+        graph.Connect((OutputPort)source.Outputs.First(p => p.Name == "value"),
+                      (InputPort)node.Inputs.First(p => p.Name == "bit0"));
+        var evaluator = new GraphEvaluator(graph);
+        await evaluator.PullNodeAsync(node);
+
+        var result = Assert.IsType<UInt4[,]>((object)evaluator.TryGetOutput(node, "value")!);
+        Assert.Equal(new UInt4(1), result[0, 0]);
+        Assert.Equal(new UInt4(0), result[0, 1]);
+        Assert.Equal(new UInt4(0), result[1, 0]);
+        Assert.Equal(new UInt4(0), result[1, 1]);
+    }
+
+    [Fact]
+    public void ZeroDimField_IsASingleBit()
+    {
+        // A 0D bool field (IPlugField<bool>) carries one value: it packs as a set bit, not "false by default".
+        var bit0 = new PlugAdapter0D<bool>(true);
+        object packed = BitPack.PackBits(new object?[] { bit0, null, null, null }, typeof(UInt4), 4);
+        Assert.Equal(new UInt4(1), packed);
+    }
+
+    [Fact]
     public async Task MixedRank_HighestRankWins_LowerBroadcasts()
     {
         // bit0/bit1/bit3 are scalars, bit2 is a Bool[3] → UInt4[3]; the scalars broadcast across it

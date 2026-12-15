@@ -118,11 +118,11 @@ internal static class BitPack
             }
         }
 
-        // Every bit is a scalar: one packed value.
+        // Every bit is a scalar (a value or a 0D field): one packed value.
         if (targetRank == 0)
         {
             var one = new bool[count];
-            for (int b = 0; b < count; b++) one[b] = bits[b] is bool scalar ? scalar : false;
+            for (int b = 0; b < count; b++) one[b] = ReadBit(bits[b], Array.Empty<int>());
             return MakeValue(one, target, count);
         }
 
@@ -145,15 +145,20 @@ internal static class BitPack
         return output;
     }
 
-    /// <summary>Reads one bit of a per-bit value at <paramref name="index"/>: a scalar broadcasts to every cell, a null is false.</summary>
+    /// <summary>
+    /// Reads one bit of a per-bit value at <paramref name="index"/>: a scalar (value or 0D field) broadcasts to
+    /// every cell, a null is false, and a 1D/2D/3D array or <see cref="IPlugFieldN{T}"/> view (e.g. the
+    /// <see cref="Transformed2D{T}"/> Y-flipped maps the TER import emits) is read through the shared
+    /// <see cref="PlugField"/> projection, trailing-index aligned to the output shape.
+    /// </summary>
     private static bool ReadBit(object? bit, int[] index)
     {
-        if (bit is bool scalar) return scalar;
         if (bit is null) return false;
-        if (bit is not global::System.Array)
-            throw new InvalidCastException($"Expected a Bool value, but got {bit.GetType().Name}.");
+        if (bit is bool scalar) return scalar;
 
         var shape = Types.PlugField.ShapeOf(bit);
+        if (shape.Length == 0)
+            return AsBool(Types.PlugField.ScalarOf(bit));   // a 0D field (IPlugField&lt;bool&gt;) — one value
         if (shape.Length > index.Length)
             throw new ArgumentException($"A bit has {shape.Length} dimensions, more than the output's {index.Length}.");
         var bitIndex = new int[shape.Length];
