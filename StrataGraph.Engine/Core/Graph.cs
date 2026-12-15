@@ -161,6 +161,15 @@ public sealed class Graph
     {
         if (source.IsAny || target.IsAny)
             return true;
+        // A rank-agnostic plug (T[*]) flows with the same element at any rank — a T, T[], T[,], or another T[*] —
+        // so one node serves every dimension. A concrete T[] into a T[,] has no such magic: it falls through
+        // below and is rejected (the element alone never implies a rank change for a concrete plug).
+        if (Types.AnyRank.IsAnyRankType(source.DataType) || Types.AnyRank.IsAnyRankType(target.DataType))
+        {
+            var anySource = Types.AnyRank.LeafElement(source.DataType);
+            var anyTarget = Types.AnyRank.LeafElement(target.DataType);
+            return anySource is not null && anySource == anyTarget;
+        }
         if (source.DataType == target.DataType)
             return true;
         if (source.DataType == target.DataType.GetElementType()

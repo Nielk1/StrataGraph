@@ -10,6 +10,8 @@ public static class TypeDisplay
     public static string Name(Type type)
     {
         if (type is null) return string.Empty;
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Types.AnyRank<>))
+            return Name(type.GetGenericArguments()[0]) + "[*]";
         if (type.IsArray)
         {
             var element = Name(type.GetElementType()!);

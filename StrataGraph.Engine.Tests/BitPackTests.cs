@@ -13,19 +13,29 @@ namespace StrataGraph.Engine.Tests;
 /// </summary>
 public class BitPackTests
 {
-    private static Node Source(string id, object? value)
+    /// <summary>A source node whose single "value" output carries <paramref name="value"/>, typed by its runtime type.</summary>
+    private static Node Source(string id, object value)
         => new TestFunctionNodeType(id, null,
-            new[] { new PortSpec("value", typeof(object)) },
+            new[] { new PortSpec("value", value.GetType()) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = value })).Create();
 
-    private static async Task<object?> Pull(string packId, object? value)
+    /// <summary>
+    /// Feeds the per-bit <paramref name="bitValues"/> to the packer (bit 0 is <c>bitValues[0]</c>, least
+    /// significant) and pulls its "value". A null entry leaves that bit unconnected (treated as false).
+    /// </summary>
+    private static async Task<object?> Pull(string packId, params object?[] bitValues)
     {
         var graph = new Graph();
         var registry = StandardNodes.Create();
-        var source = graph.AddNode(Source("test.bitsinput", value));
         var node = graph.AddNode(registry[packId].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("bits"));
+        for (int i = 0; i < bitValues.Length; i++)
+        {
+            if (bitValues[i] is null) continue;
+            var source = graph.AddNode(Source($"test.bit{i}", bitValues[i]!));
+            graph.Connect((OutputPort)source.Outputs.First(p => p.Name == "value"),
+                          (InputPort)node.Inputs.First(p => p.Name == $"bit{i}"));
+        }
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
         return evaluator.TryGetOutput(node, "value");
@@ -38,10 +48,11 @@ public class BitPackTests
         foreach (var id in new[] { "pack.uint4", "pack.uint8", "pack.uint16", "pack.uint32", "pack.uint64" })
             Assert.True(registry.Contains(id), $"missing {id}");
 
-        Assert.Equal(typeof(byte), registry["pack.uint8"].Outputs[0].DataType);
-        Assert.Equal(typeof(UInt4), registry["pack.uint4"].Outputs[0].DataType);
+        Assert.Equal(typeof(AnyRank<byte>), registry["pack.uint8"].Outputs[0].DataType);
+        Assert.Equal(typeof(AnyRank<UInt4>), registry["pack.uint4"].Outputs[0].DataType);
         Assert.Equal("Pack", registry["pack.uint8"].Group);
-        Assert.True(registry["pack.uint8"].Inputs[0].IsAny);
+        Assert.Equal(typeof(AnyRank<bool>), registry["pack.uint8"].Inputs[0].DataType);
+        Assert.Equal(8, registry["pack.uint8"].Inputs.Count);   // one Bool[*] input per bit
     }
 
     [Theory]
@@ -63,115 +74,79 @@ public class BitPackTests
         => Assert.Equal(bits, BitPack.BitCount(type));
 
     [Fact]
-    public async Task Pack8_BoolsToByte()
+    public async Task ScalarBits_PackToScalar()
     {
-        var bits = new bool[8] { true, false, true, false, false, false, false, true }; // bit0, bit2, bit7
-        Assert.Equal((byte)(1 | (1 << 2) | (1 << 7)), await Pull("pack.uint8", bits)); // 1 + 4 + 128 = 133
-    }
-
-    [Fact]
-    public async Task Pack4_BoolsToUInt4()
-    {
-        var bits = new bool[4] { true, true, false, true }; // bit0, bit1, bit3
-        Assert.Equal(new UInt4(1 | (1 << 1) | (1 << 3)), await Pull("pack.uint4", bits)); // 1 + 2 + 8 = 11
-    }
-
-    [Fact]
-    public async Task Pack16_BoolsToUInt16()
-    {
-        var bits = new bool[16];
-        bits[0] = true;
-        bits[15] = true;
-        Assert.Equal((ushort)(1 | (1 << 15)), await Pull("pack.uint16", bits));
-    }
-
-    [Fact]
-    public async Task Pack32_BoolsToUInt32()
-    {
-        var bits = new bool[32];
-        bits[0] = true;
-        bits[31] = true;
-        Assert.Equal((uint)(1 | (1u << 31)), await Pull("pack.uint32", bits));
-    }
-
-    [Fact]
-    public async Task Pack64_BoolsToUInt64()
-    {
-        var bits = new bool[64];
-        bits[0] = true;
-        bits[63] = true;
-        Assert.Equal((ulong)(1 | (1UL << 63)), await Pull("pack.uint64", bits));
+        // bit 0, 2 and 7 set → 1 + 4 + 128 = 133
+        Assert.Equal((byte)133, await Pull("pack.uint8", true, false, true, false, false, false, false, true));
     }
 
     [Fact]
     public async Task AllTrue_GivesTheMaxValue()
     {
-        Assert.Equal((byte)0xFF, await Pull("pack.uint8", new bool[8].Select(_ => true).ToArray()));
-        Assert.Equal(new UInt4(0xF), await Pull("pack.uint4", new bool[4].Select(_ => true).ToArray()));
+        Assert.Equal((byte)0xFF, await Pull("pack.uint8", true, true, true, true, true, true, true, true));
+        Assert.Equal(new UInt4(0xF), await Pull("pack.uint4", true, true, true, true));
     }
 
     [Fact]
-    public async Task Array2D_PacksEachLastDimensionRow()
+    public async Task ArrayBits_PackToArrays()
     {
-        // bool[2, 8]: two rows of 8 bits → byte[2]
-        var bits = new bool[2, 8];
-        bits[0, 0] = true;
-        bits[0, 7] = true; // row 0 → 1 + 128 = 129
-        bits[1, 3] = true; // row 1 → 8
-        Assert.Equal(new byte[] { 129, 8 }, (byte[])await Pull("pack.uint8", bits)!);
+        // two cells: bit0+bit7 high in cell 0 (1+128=129), bit3 high in cell 1 (8) → byte[2]
+        var bit0 = new[] { true, false };
+        var bit3 = new[] { false, true };
+        var bit7 = new[] { true, false };
+        Assert.Equal(new byte[] { 129, 8 }, (byte[])await Pull("pack.uint8", bit0, null, null, bit3, null, null, null, bit7)!);
     }
 
     [Fact]
-    public async Task Array3D_PacksEachLastDimensionCell()
+    public async Task ArrayBits_Pack2D()
     {
-        // bool[2, 3, 4]: a 2x3 grid of 4-bit values → UInt4[2,3]
-        var bits = new bool[2, 3, 4];
-        bits[0, 0, 0] = true; // [0,0] → 1
-        bits[1, 2, 3] = true; // [1,2] → 8
-        var result = (UInt4[,])await Pull("pack.uint4", bits)!;
-        Assert.Equal(2, result.GetLength(0));
-        Assert.Equal(3, result.GetLength(1));
-        Assert.Equal(new UInt4(1), result[0, 0]);
-        Assert.Equal(new UInt4(8), result[1, 2]);
+        // a 2x2 grid: bit0 set at [1,1] (1), bit3 set at [0,0] (8) → UInt4[2,2]
+        var bit0 = new bool[2, 2] { { false, false }, { false, true } };
+        var bit3 = new bool[2, 2] { { true, false }, { false, false } };
+        var result = (UInt4[,])await Pull("pack.uint4", bit0, null, null, bit3)!;
+        Assert.Equal(new UInt4(8), result[0, 0]);
+        Assert.Equal(new UInt4(1), result[1, 1]);
         Assert.Equal(new UInt4(0), result[0, 1]);
     }
 
     [Fact]
-    public async Task WrongBitCount_FailsNodeRed()
+    public async Task MixedRank_HighestRankWins_LowerBroadcasts()
     {
-        var graph = new Graph();
-        var registry = StandardNodes.Create();
-        var source = graph.AddNode(Source("test.bitsinput", new bool[4])); // 4 bits, but pack.uint8 needs 8
-        var node = graph.AddNode(registry["pack.uint8"].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("bits"));
-        var evaluator = new GraphEvaluator(graph);
-        var ex = await Record.ExceptionAsync(async () => await evaluator.PullNodeAsync(node));
-        Assert.IsType<NodeEvaluationException>(ex);
-        Assert.Equal(NodeStatus.Failed, node.Status);
+        // bit0/bit1/bit3 are scalars, bit2 is a Bool[3] → UInt4[3]; the scalars broadcast across it
+        var bit2 = new[] { true, false, true };
+        var result = (UInt4[])await Pull("pack.uint4", true, false, bit2, false)!;
+        // cell 0: 1+4=5, cell 1: 1, cell 2: 1+4=5
+        Assert.Equal(new[] { new UInt4(5), new UInt4(1), new UInt4(5) }, result);
     }
 
     [Fact]
-    public async Task NonBoolArray_FailsNodeRed()
+    public async Task UnconnectedBits_AreFalse()
     {
-        var graph = new Graph();
-        var registry = StandardNodes.Create();
-        var source = graph.AddNode(Source("test.bitsinput", new int[8] { 1, 0, 1, 0, 1, 0, 1, 0 }));
-        var node = graph.AddNode(registry["pack.uint8"].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("bits"));
-        var evaluator = new GraphEvaluator(graph);
-        var ex = await Record.ExceptionAsync(async () => await evaluator.PullNodeAsync(node));
-        Assert.IsType<NodeEvaluationException>(ex);
-        Assert.Equal(NodeStatus.Failed, node.Status);
+        // only bit0 is connected (true) → 1
+        Assert.Equal((byte)1, await Pull("pack.uint8", true, null, null, null, null, null, null, null));
     }
 
     [Fact]
-    public async Task Null_PassesThroughNull()
+    public void NonBoolSource_CannotConnect()
     {
         var graph = new Graph();
         var registry = StandardNodes.Create();
-        var source = graph.AddNode(Source("test.bitsinput", null));
         var node = graph.AddNode(registry["pack.uint8"].Create());
-        graph.Connect(source.Output<object>("value"), node.Input<object>("bits"));
+        var source = graph.AddNode(new TestFunctionNodeType("test.badbit", null,
+            new[] { new PortSpec("value", typeof(int)) },
+            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = 5 })).Create());
+        Assert.Throws<TypeMismatchException>(() => graph.Connect(
+            (OutputPort)source.Outputs.First(p => p.Name == "value"),
+            (InputPort)node.Inputs.First(p => p.Name == "bit0")));
+    }
+
+    [Fact]
+    public async Task NoInputs_PassesThroughNull()
+    {
+        var graph = new Graph();
+        var registry = StandardNodes.Create();
+        var node = graph.AddNode(registry["pack.uint8"].Create());
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
         Assert.Null(evaluator.TryGetOutput(node, "value"));

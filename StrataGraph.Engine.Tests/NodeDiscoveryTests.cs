@@ -17,7 +17,7 @@ public class NodeDiscoveryTests
         {
             "CoalesceNodeType", "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "SaveImageNodeType", "StringPreviewNodeType", "TerExportNodeType", "TerImportNodeType", "TextNodeType",
+            "NotNodeType", "SaveImageNodeType", "StringPreviewNodeType", "TerExportNodeType", "TerImportNodeType", "TextNodeType",
             "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType",
         }, names);
     }
@@ -35,14 +35,15 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 15 discovered singletons (13 + the TileScale-to-Float converter + the To String / String Preview pair)
+        // 16 discovered singletons (13 + the TileScale-to-Float converter + the To String / String Preview pair
+        // + the rank-agnostic Not node)
         // + 10 value nodes (string/int/float/bool + the six enums in use)
         // + 6 extents + 6 scalar + 6 RGB24 + 6 RGBA32 rasterizers + 6 casts — one per element type
         //   in use (byte, short, int, UInt4, float, and now uint: the bit packers' outputs introduce
         //   uint, which pulls in its whole companion family)
         // + 36 split/compose (6 element types x 3 dimensions (2D/3D/4D) x split/compose)
         // + 5 bit packers (one per unsigned integer: UInt4/8/16/32/64).
-        Assert.Equal(15 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5, registry.Count);
+        Assert.Equal(16 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5, registry.Count);
     }
 
     [Fact]

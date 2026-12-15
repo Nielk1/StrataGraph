@@ -26,6 +26,14 @@ public sealed class PortSpec
     public static PortSpec Any(string name, string? description = null)
         => new PortSpec(name, typeof(object), any: true, description: description);
 
+    /// <summary>
+    /// A rank-agnostic wire-only slot of element <paramref name="element"/> (shown as "T[*]"): it accepts and
+    /// produces <c>element</c> at <i>any</i> array rank — a scalar, an array, or a plug field — so a processing
+    /// node can be one instead of one per dimension. See <see cref="Types.AnyRank"/>.
+    /// </summary>
+    public static PortSpec AnyRank(string name, Type element, string? description = null)
+        => new PortSpec(name, Types.AnyRank.Make(element), description: description);
+
     /// <summary>A settable slot: has an inline <paramref name="defaultValue"/> and/or an <paramref name="editor"/>.</summary>
     public PortSpec(string name, Type dataType, object? defaultValue, IValueEditor? editor = null, string? description = null)
     {

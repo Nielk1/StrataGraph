@@ -98,55 +98,67 @@ internal static class BitPack
     }
 
     /// <summary>
-    /// Packs a Bool array (whose last dimension is <paramref name="bits"/>) into values of
-    /// <paramref name="target"/>, dropping that last dimension (see the class remarks for the shape rule).
+    /// Packs the <paramref name="count"/> per-bit boolean values into values of <paramref name="target"/>.
+    /// The output rank is the highest rank among the inputs (the "largest input dimension"); every lower-rank
+    /// bit — a scalar, or a shorter array — is broadcast to that shape, and the bits are combined element by
+    /// element (bit 0 is <c>bits[0]</c>, the least significant). A null bit is treated as all-false.
     /// </summary>
-    public static object Pack(global::System.Array source, Type target, int bits)
+    public static object PackBits(object?[] bits, Type target, int count)
     {
-        int rank = source.Rank;
-        if (source.GetType().GetElementType() != typeof(bool))
-            throw new ArgumentException($"Expected a Bool array, but got {source.GetType().Name}.", nameof(source));
-        int bitDimension = source.GetLength(rank - 1);
-        if (bitDimension != bits)
-            throw new ArgumentException(
-                $"Expected {bits} booleans per value, but the last dimension has {bitDimension}.", nameof(source));
-
-        int outRank = rank - 1;
-        if (outRank == 0)
+        int targetRank = 0;
+        var targetShape = Array.Empty<int>();
+        foreach (var bit in bits)
         {
-            var one = new bool[bits];
-            for (int i = 0; i < bits; i++) one[i] = AsBool(source.GetValue(new[] { i }));
-            return MakeValue(one, target, bits);
+            if (bit is null) continue;
+            var shape = Types.PlugField.ShapeOf(bit);
+            if (shape.Length > targetRank)
+            {
+                targetRank = shape.Length;
+                targetShape = shape;
+            }
         }
 
-        var lengths = new int[outRank];
-        for (int d = 0; d < outRank; d++) lengths[d] = source.GetLength(d);
-        var output = global::System.Array.CreateInstance(target, lengths);
-        var index = new int[outRank];
+        // Every bit is a scalar: one packed value.
+        if (targetRank == 0)
+        {
+            var one = new bool[count];
+            for (int b = 0; b < count; b++) one[b] = bits[b] is bool scalar ? scalar : false;
+            return MakeValue(one, target, count);
+        }
+
+        var output = global::System.Array.CreateInstance(target, targetShape);
+        var index = new int[targetRank];
         long total = 1;
-        foreach (var length in lengths) total *= length;
+        foreach (var length in targetShape) total *= length;
         for (long n = 0; n < total; n++)
         {
-            var packed = new bool[bits];
-            for (int b = 0; b < bits; b++)
-                packed[b] = AsBool(source.GetValue(WithLast(index, b)));
-            output.SetValue(MakeValue(packed, target, bits), index);
-            // Advance the row-major index over the remaining (outer) dimensions.
-            for (int d = outRank - 1; d >= 0; d--)
+            var one = new bool[count];
+            for (int b = 0; b < count; b++)
+                one[b] = ReadBit(bits[b], index);
+            output.SetValue(MakeValue(one, target, count), index);
+            for (int d = targetRank - 1; d >= 0; d--)
             {
-                if (++index[d] < lengths[d]) break;
+                if (++index[d] < targetShape[d]) break;
                 index[d] = 0;
             }
         }
         return output;
     }
 
-    private static int[] WithLast(int[] head, int last)
+    /// <summary>Reads one bit of a per-bit value at <paramref name="index"/>: a scalar broadcasts to every cell, a null is false.</summary>
+    private static bool ReadBit(object? bit, int[] index)
     {
-        var index = new int[head.Length + 1];
-        global::System.Array.Copy(head, index, head.Length);
-        index[head.Length] = last;
-        return index;
+        if (bit is bool scalar) return scalar;
+        if (bit is null) return false;
+        if (bit is not global::System.Array)
+            throw new InvalidCastException($"Expected a Bool value, but got {bit.GetType().Name}.");
+
+        var shape = Types.PlugField.ShapeOf(bit);
+        if (shape.Length > index.Length)
+            throw new ArgumentException($"A bit has {shape.Length} dimensions, more than the output's {index.Length}.");
+        var bitIndex = new int[shape.Length];
+        Array.Copy(index, index.Length - shape.Length, bitIndex, 0, shape.Length);
+        return AsBool(Types.PlugField.IndexAt(bit, bitIndex));
     }
 
     /// <summary>Reads a boxed element of a Bool array; faults (red) on a non-bool value.</summary>
@@ -187,13 +199,16 @@ public sealed class BitPackNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (!ctx.TryGetInput<object>("bits", out var value) || value is null)
+        object?[] bits = new object?[_bits];
+        for (int i = 0; i < _bits; i++)
+            bits[i] = ctx.TryGetInput<object>($"bit{i}", out var bit) ? bit : null;
+        if (bits.All(b => b is null))
             return NullValue(); // no data -> null output, the node reports nulled
 
         object packed;
         try
         {
-            packed = Pack(value);
+            packed = BitPack.PackBits(bits, _target, _bits);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidCastException)
         {
@@ -202,18 +217,6 @@ public sealed class BitPackNode : Node
         }
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = packed });
-    }
-
-    private object Pack(object value)
-    {
-        // Normalize to a native bool array (works for bool[]/bool[,] and IPlugFieldN<bool>), then pack.
-        if (!Types.PlugField.TryShape(value, out int dim, out Type? element) || element != typeof(bool) || dim < 1)
-            throw new ArgumentException(
-                $"Expected a Bool array of at least one dimension, but got {TypeDisplay.Name(value.GetType())}.");
-        var boolArray = value is global::System.Array native && native.GetType().GetElementType() == typeof(bool)
-            ? native
-            : (global::System.Array)Types.PlugField.Materialize(value, typeof(bool));
-        return BitPack.Pack(boolArray, _target, _bits);
     }
 
     private static ValueTask<IReadOnlyDictionary<string, object?>> NullValue()
@@ -240,13 +243,14 @@ public sealed class BitPackNodeType : NodeType
     public override string Name => $"Pack {TypeDisplay.Name(_target)}";
 
     public override string? Description =>
-        $"Packs {_bits} booleans into one {TypeDisplay.Name(_target)}: the last dimension of a Bool array must be {_bits} (bit 0 is the first element). bool[{_bits}] → {_target}; bool[a,{_bits}] → {_target}[a]; bool[a,b,{_bits}] → {_target}[a,b].";
+        $"Packs {_bits} booleans (bit 0 is the least significant) into one {TypeDisplay.Name(_target)}. Each bit is a Bool[*] — a scalar, an array, or any rank — and the output carries the highest input rank, with lower-rank bits broadcast (three scalars and one Bool[] yield a {_target}[]).";
 
-    public override IReadOnlyList<PortSpec> Inputs => Enumerable.Range(0, _bits).Select(n => new PortSpec($"bit{n}", typeof(bool), false)).ToArray();
+    public override IReadOnlyList<PortSpec> Inputs =>
+        Enumerable.Range(0, _bits).Select(n => PortSpec.AnyRank($"bit{n}", typeof(bool), $"Bit {n}, least-significant first — a Bool, Bool[], or any rank.")).ToArray();
 
     public override IReadOnlyList<PortSpec> Outputs => new[]
     {
-        new PortSpec("value", _target, $"The packed value(s) as {TypeDisplay.Name(_target)}."),
+        PortSpec.AnyRank("value", _target, $"The packed value(s) as {TypeDisplay.Name(_target)}, one per cell at the highest input rank."),
     };
 
     public override Node Create() => new BitPackNode(this, _target, _bits);

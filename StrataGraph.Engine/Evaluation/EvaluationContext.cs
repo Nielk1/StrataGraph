@@ -41,7 +41,7 @@ public sealed class EvaluationContext
     /// </summary>
     public T GetInput<T>(string portName)
     {
-        object? value = GetInput(portName);
+        object? value = CoerceAnyRank(portName, GetInput(portName), typeof(T));
         if (value is T typed)
             return typed;
         try
@@ -59,11 +59,26 @@ public sealed class EvaluationContext
     /// <summary>Resolves an input slot's value; returns false (and default) when there is none.</summary>
     public bool TryGetInput<T>(string portName, out T value)
     {
-        var raw = ResolveInput(portName);
+        var raw = CoerceAnyRank(portName, ResolveInput(portName), typeof(T));
         if (raw is null) { value = default!; return false; }
         if (raw is T typed) { value = typed; return true; }
         try { value = (T)ValueConvert.Change(raw, typeof(T))!; return true; }
         catch { value = default!; return false; }
+    }
+
+    /// <summary>
+    /// When the input's value comes from a rank-agnostic plug (T[*]), re-expresses its rank to <paramref name="target"/>
+    /// — higher→lower takes the first element, lower→higher broadcasts — so a <c>Bool[*]</c> can feed a concrete
+    /// <c>bool</c>, <c>bool[]</c> or <c>bool[,]</c>. A value from a concrete plug is returned unchanged (its rank
+    /// must already match), and null stays null.
+    /// </summary>
+    private object? CoerceAnyRank(string portName, object? value, Type target)
+    {
+        if (value is null) return value;
+        var input = _node.Inputs.OfType<InputPort>().FirstOrDefault(p => p.Name == portName);
+        if (input?.Upstream is { } upstream && Types.AnyRank.IsAnyRankType(upstream.DataType))
+            return Types.AnyRank.Coerce(value, Types.AnyRank.RankOf(target));
+        return value;
     }
 
     /// <summary>The connected upstream's value, or the slot's configured (pin/inline) value when unconnected; null when there is none.</summary>
