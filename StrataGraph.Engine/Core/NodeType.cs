@@ -26,6 +26,13 @@ public abstract class NodeType
     public virtual string? Description => null;
 
     /// <summary>
+    /// The description shown in the node palette (defaults to the full <see cref="Description"/>). A node type whose
+    /// palette label should be shorter and more concise than its full description (e.g. the "Bit Pack" nodes)
+    /// overrides this so the palette does not bloat.
+    /// </summary>
+    public virtual string? PaletteDescription => Description;
+
+    /// <summary>
     /// The palette group this node type appears under (e.g. "Values"). Defaults to the
     /// capitalized family segment of the id ("rasterize.rgb24.float32" -> "Rasterize"); node types whose
     /// display family differs from their id override it (e.g. "null.isnull" -> "Null Handling").

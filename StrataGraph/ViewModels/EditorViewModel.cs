@@ -1034,5 +1034,5 @@ public sealed class NodeGroupEntry
     /// <summary>The name shown under the family header (matches the graph name by default).</summary>
     public string Display { get; }
 
-    public string Description => Type.Description ?? string.Empty;
+    public string Description => Type.PaletteDescription ?? string.Empty;
 }

@@ -368,6 +368,7 @@ public sealed class BitPackNodeType : NodeType
     private readonly IReadOnlyList<PortSpec> _inputs;
     private readonly string _name;
     private readonly string? _description;
+    private readonly string? _paletteDescription;
     private readonly Func<string?, object?[], Type, int, object> _pack;
 
     public BitPackNodeType(string id, Type target, int values, bool bitstring) : base(id)
@@ -380,12 +381,14 @@ public sealed class BitPackNodeType : NodeType
         {
             _name = $"Bit Pack (bitstring) {type}";
             _description = $"Packs numeric values into one {type} using a Python-bitstring pattern: a comma-separated list of unsigned fields 'u<N>', most-significant first (e.g. 'u4, u4' or a whole 'u8'). The fields fill the first values in order, input 0 as the least-significant field (input 0 = bit 0). Pre-filled with the default.";
+            _paletteDescription = $"Packs values into one {type} from a Python-bitstring pattern (e.g. 'u4, u4').";
             _pack = BitPack.PackBitStringValues;
         }
         else
         {
             _name = $"Bit Pack {type}";
             _description = $"Packs numeric values into one {type} using a pattern of 'valueIndex:bitWidth' segments, most-significant first (e.g. '1:4|0:4' takes value 1's low 4 bits, then value 0's). Each value's lowest bits are used; input 0 is bit 0. Pre-filled with the default.";
+            _paletteDescription = $"Packs values into one {type} from a 'valueIndex:bitWidth' pattern (e.g. '1:4|0:4').";
             _pack = BitPack.PackValues;
         }
 
@@ -410,6 +413,8 @@ public sealed class BitPackNodeType : NodeType
     public override string Group => "Bit Pack";
 
     public override string? Description => _description;
+
+    public override string? PaletteDescription => _paletteDescription;
 
     public override IReadOnlyList<PortSpec> Inputs => _inputs;
 

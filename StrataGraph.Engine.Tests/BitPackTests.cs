@@ -66,6 +66,35 @@ public class BitPackTests
         Assert.Equal(5, registry["pack.uint4"].Inputs.Count);   // pattern + value0..value3
     }
 
+    [Fact]
+    public void PaletteDescription_IsAShorterOneLinerThanTheFullDescription()
+    {
+        var registry = StandardNodes.Create();
+        foreach (var id in new[] { "pack.uint4", "pack.uint8", "pack.uint16", "pack.uint32", "pack.uint64",
+                                   "pack.bitstring.uint4", "pack.bitstring.uint8", "pack.bitstring.uint16", "pack.bitstring.uint32", "pack.bitstring.uint64" })
+        {
+            var full = registry[id].Description!;
+            var palette = registry[id].PaletteDescription!;
+            Assert.False(string.IsNullOrWhiteSpace(palette), $"{id}: palette description should not be empty");
+            Assert.True(palette.Length < full.Length, $"{id}: palette description ({palette.Length}) should be shorter than the full description ({full.Length})");
+            // The palette one-liner drops the long-form detail (the "Pre-filled with the default." clause).
+            Assert.DoesNotContain("Pre-filled with the default", palette);
+        }
+    }
+
+    [Fact]
+    public void PaletteDescription_DefaultsToTheFullDescription()
+    {
+        var registry = StandardNodes.Create();
+        // A node type that does not override PaletteDescription: it should equal the full description (which may be null).
+        foreach (var id in new[] { "value.int", "extents.int16", "cast.int16", "split.vector3d[,].uint8[,]", "compose.vector3d[,].uint8[,]" })
+        {
+            var d = registry[id].Description;
+            var p = registry[id].PaletteDescription;
+            Assert.True(d == null && p == null || d != null && p != null && d == p, $"{id}: default PaletteDescription should equal Description (got '{p}' vs '{d}')");
+        }
+    }
+
     [Theory]
     [InlineData(typeof(UInt4), 4)]
     [InlineData(typeof(byte), 8)]
