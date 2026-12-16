@@ -1023,34 +1023,16 @@ public sealed class NodeGroupEntry
     public NodeGroupEntry(NodeType type)
     {
         Type = type ?? throw new ArgumentNullException(nameof(type));
-        // Under a family header, show the distinguishing part of the name: "Extents (Int16)" -> "Int16",
-        // "Pack (bitstring) uint8" -> "(bitstring) uint8", "Pack uint8" -> "uint8".
-        Display = ShortDisplayName(type);
+        // The palette label matches the node's graph name (the node type's name) so the palette and the graph agree;
+        // a node type whose palette label should differ overrides NodeType.PaletteName (the rare case).
+        Display = type.PaletteName;
     }
 
     /// <summary>The node type this entry adds to the graph when clicked.</summary>
     public NodeType Type { get; }
 
-    /// <summary>The name shown under the family header (the variant qualifier when the node name has one).</summary>
+    /// <summary>The name shown under the family header (matches the graph name by default).</summary>
     public string Display { get; }
 
     public string Description => Type.Description ?? string.Empty;
-
-    private static string ShortDisplayName(NodeType type)
-    {
-        var name = type.Name;
-        // A trailing "(Type)" (e.g. "Extents (Int16)") shows just the type.
-        var close = name.LastIndexOf(')');
-        if (close == name.Length - 1)
-        {
-            var open = name.LastIndexOf('(');
-            if (open > 0)
-                return name[(open + 1)..close];
-        }
-        // Otherwise drop the family name ("Pack (bitstring) uint8" -> "(bitstring) uint8", "Pack uint8" -> "uint8").
-        var family = type.Group;
-        if (name.StartsWith(family + " ", StringComparison.Ordinal))
-            return name[(family.Length + 1)..];
-        return name;
-    }
 }

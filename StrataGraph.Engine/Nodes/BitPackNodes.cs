@@ -357,8 +357,8 @@ public sealed class BitPackNode : Node
 
 /// <summary>
 /// The type of a <see cref="BitPackNode"/>: a pack pattern plus one "value" input per bit of the target, out to
-/// one packed value per row of the highest input rank. Offered in two pattern formats - the "Pack" node
-/// ("valueIndex:bitWidth" segments) and the "Pack (bitstring)" node (Python-bitstring fields). One of each per
+/// one packed value per row of the highest input rank. Offered in two pattern formats - the "Bit Pack" node
+/// ("valueIndex:bitWidth" segments) and the "Bit Pack (bitstring)" node (Python-bitstring fields). One of each per
 /// unsigned integer type (<see cref="BitPackNodeRegistration"/>).
 /// </summary>
 public sealed class BitPackNodeType : NodeType
@@ -378,13 +378,13 @@ public sealed class BitPackNodeType : NodeType
 
         if (bitstring)
         {
-            _name = $"Pack (bitstring) {type}";
+            _name = $"Bit Pack (bitstring) {type}";
             _description = $"Packs numeric values into one {type} using a Python-bitstring pattern: a comma-separated list of unsigned fields 'u<N>', most-significant first (e.g. 'u4, u4' or a whole 'u8'). The fields fill the first values in order, input 0 as the least-significant field (input 0 = bit 0). Pre-filled with the default.";
             _pack = BitPack.PackBitStringValues;
         }
         else
         {
-            _name = $"Pack {type}";
+            _name = $"Bit Pack {type}";
             _description = $"Packs numeric values into one {type} using a pattern of 'valueIndex:bitWidth' segments, most-significant first (e.g. '1:4|0:4' takes value 1's low 4 bits, then value 0's). Each value's lowest bits are used; input 0 is bit 0. Pre-filled with the default.";
             _pack = BitPack.PackValues;
         }
@@ -407,6 +407,8 @@ public sealed class BitPackNodeType : NodeType
 
     public override string Name => _name;
 
+    public override string Group => "Bit Pack";
+
     public override string? Description => _description;
 
     public override IReadOnlyList<PortSpec> Inputs => _inputs;
@@ -420,8 +422,8 @@ public sealed class BitPackNodeType : NodeType
 }
 
 /// <summary>
-/// The node-registration factory for value-pack nodes: two "Pack" nodes per unsigned integer type with a
-/// countable value space - a "Pack {type}" (valueIndex:bitWidth pattern) and a "Pack (bitstring) {type}"
+/// The node-registration factory for value-pack nodes: two "Bit Pack" nodes per unsigned integer type with a
+/// countable value space - a "Bit Pack {type}" (valueIndex:bitWidth pattern) and a "Bit Pack (bitstring) {type}"
 /// (Python-bitstring pattern) - plus their discovery (see <see cref="BitPack.PackableUnsignedInts"/> and
 /// <see cref="NodeRegistrationAttribute"/>).
 /// </summary>
@@ -433,10 +435,10 @@ public static class BitPackNodeRegistration
         foreach (var (type, bits) in BitPack.PackableUnsignedInts())
         {
             var baseName = TypeDisplay.Name(type).ToLowerInvariant();
-            // "Pack {type}" - the valueIndex:bitWidth pattern.
+            // "Bit Pack {type}" - the valueIndex:bitWidth pattern.
             var pack = new BitPackNodeType($"pack.{baseName}", type, bits, bitstring: false);
             if (!existingIds.Contains(pack.Id)) yield return pack;
-            // "Pack (bitstring) {type}" - the Python-bitstring pattern.
+            // "Bit Pack (bitstring) {type}" - the Python-bitstring pattern.
             var packBitstring = new BitPackNodeType($"pack.bitstring.{baseName}", type, bits, bitstring: true);
             if (!existingIds.Contains(packBitstring.Id)) yield return packBitstring;
         }

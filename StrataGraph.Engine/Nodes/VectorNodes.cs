@@ -74,7 +74,9 @@ public sealed class VectorSplitNodeType<T, V> : NodeType where T : struct where 
             .ToArray();
     }
 
-    public override string Name => $"Split {TypeDisplay.Name(typeof(V))}";
+    public override string Name => $"Decompose {TypeDisplay.Name(typeof(V))}";
+
+    public override string Group => "Vector";
 
     public override string? Description =>
         $"Splits a {default(V).Count}-component vector into its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels, at any rank.";
@@ -155,6 +157,8 @@ public sealed class VectorComposeNodeType<T, V> : NodeType where T : struct wher
     }
 
     public override string Name => $"Compose {TypeDisplay.Name(typeof(V))}";
+
+    public override string Group => "Vector";
 
     public override string? Description =>
         $"Composes its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels (same size) into a {default(V).Count}-component vector, at any rank.";

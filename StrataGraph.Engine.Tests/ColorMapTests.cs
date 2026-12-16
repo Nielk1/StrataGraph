@@ -215,13 +215,13 @@ public class ColorMapTests
     public void Color_Names()
     {
         var registry = StandardNodes.Create();
-        Assert.Equal("Split Vector3D<UInt8>", registry["split.vector3d[,].uint8[,]"].Name);
+        Assert.Equal("Decompose Vector3D<UInt8>", registry["split.vector3d[,].uint8[,]"].Name);
         Assert.Equal("Compose Vector3D<UInt8>", registry["compose.vector3d[,].uint8[,]"].Name);
-        Assert.Equal("Split Vector4D<UInt8>", registry["split.vector4d[,].uint8[,]"].Name);
+        Assert.Equal("Decompose Vector4D<UInt8>", registry["split.vector4d[,].uint8[,]"].Name);
         Assert.Equal("Compose Vector4D<UInt8>", registry["compose.vector4d[,].uint8[,]"].Name);
-        Assert.Equal("Split Vector3D<Float32>", registry["split.vector3d[,].float32[,]"].Name);
+        Assert.Equal("Decompose Vector3D<Float32>", registry["split.vector3d[,].float32[,]"].Name);
         Assert.Equal("Compose Vector3D<Float32>", registry["compose.vector3d[,].float32[,]"].Name);
-        Assert.Equal("Split Vector4D<Float32>", registry["split.vector4d[,].float32[,]"].Name);
+        Assert.Equal("Decompose Vector4D<Float32>", registry["split.vector4d[,].float32[,]"].Name);
         Assert.Equal("Compose Vector4D<Float32>", registry["compose.vector4d[,].float32[,]"].Name);
     }
 }

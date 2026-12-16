@@ -17,6 +17,12 @@ public abstract class NodeType
     /// <summary>Display name shown in the editor.</summary>
     public abstract string Name { get; }
 
+    /// <summary>
+    /// The name shown in the node palette (defaults to the graph <see cref="Name"/>). A node type whose palette
+    /// label should differ from its graph name (the rare case) overrides this.
+    /// </summary>
+    public virtual string PaletteName => Name;
+
     public virtual string? Description => null;
 
     /// <summary>
