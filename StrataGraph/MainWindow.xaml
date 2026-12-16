@@ -538,6 +538,21 @@
                         <StackPanel DockPanel.Dock="Top" Margin="6,6,6,4">
                             <TextBlock Text="{Binding SelectionTitle}" FontWeight="Bold" />
                             <TextBlock Text="{Binding Selection}" TextWrapping="Wrap" Opacity="0.7" Margin="0,2,0,4" />
+                            <TextBlock Text="{Binding SelectionDescription}" TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,2" FontSize="11">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectionDescription}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectionDescription}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </StackPanel>
                         <WrapPanel DockPanel.Dock="Bottom" Margin="6,0,6,6">
                             <Button Content="{Binding DeleteLabel}" Padding="10,3" Margin="0,0,6,0" Command="{Binding DeleteSelectedCommand}" />

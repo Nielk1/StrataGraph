@@ -46,6 +46,7 @@ public class StandardNodesTests
             "split.vector4d[,].float32[,]", "compose.vector4d[,].float32[,]",
             "cast.int16", "cast.int32", "cast.uint8", "cast.uint32", "cast.uint4", "cast.float32",
             "pack.uint4", "pack.uint8", "pack.uint16", "pack.uint32", "pack.uint64",
+            "pack.bitstring.uint4", "pack.bitstring.uint8", "pack.bitstring.uint16", "pack.bitstring.uint32", "pack.bitstring.uint64",
         };
 
         Assert.Equal(expected.OrderBy(x => x), registry.All.Select(t => t.Id).OrderBy(x => x));

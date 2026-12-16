@@ -7,9 +7,9 @@ using Xunit;
 namespace StrataGraph.Engine.Tests;
 
 /// <summary>
-/// The "pack.{type}" value-pack family: one node per unsigned integer with a countable value space. Each packs
-/// its value inputs into one value, driven by a pattern (a blank pattern is the default: the least-significant
-/// bit of every value, in input order).
+/// The "pack" family: a "Pack {type}" (valueIndex:bitWidth pattern) and a "Pack (bitstring) {type}"
+/// (Python-bitstring pattern) per unsigned integer. Each packs its value inputs into one value, driven by a
+/// pattern (default: the least-significant bit of every value, in input order), pre-filled in the pattern input.
 /// </summary>
 public class BitPackTests
 {
@@ -220,6 +220,98 @@ public class BitPackTests
         var registry = StandardNodes.Create();
         var node = graph.AddNode(registry["pack.uint8"].Create());
         var source = graph.AddNode(Source("test.value0", "hello"));
+        graph.Connect((OutputPort)source.Outputs.First(p => p.Name == "value"),
+                      (InputPort)node.Inputs.First(p => p.Name == "value0"));
+        var evaluator = new GraphEvaluator(graph);
+        await Assert.ThrowsAnyAsync<Exception>(async () => await evaluator.PullNodeAsync(node));
+        Assert.Equal(NodeStatus.Failed, node.Status);
+    }
+    [Fact]
+    public void Registry_HasAPackBitstringPerUnsignedInt()
+    {
+        var registry = StandardNodes.Create();
+        foreach (var id in new[] { "pack.bitstring.uint4", "pack.bitstring.uint8", "pack.bitstring.uint16", "pack.bitstring.uint32", "pack.bitstring.uint64" })
+            Assert.True(registry.Contains(id), $"missing {id}");
+        Assert.Equal("Pack (bitstring) UInt8", registry["pack.bitstring.uint8"].Name);
+        Assert.Equal("Pack", registry["pack.bitstring.uint8"].Group);
+        Assert.Equal(typeof(AnyRank<byte>), registry["pack.bitstring.uint8"].Outputs[0].DataType);
+    }
+
+    [Fact]
+    public void Pattern_InputIsPrefilledWithTheDefault()
+    {
+        var registry = StandardNodes.Create();
+        // The "Pack" (valueIndex:bitWidth) pattern is pre-filled with the explicit default.
+        Assert.Equal("7:1|6:1|5:1|4:1|3:1|2:1|1:1|0:1", registry["pack.uint8"].Inputs[0].DefaultValue);
+        Assert.Equal(BitPack.DefaultPattern(8), registry["pack.uint8"].Inputs[0].DefaultValue);
+        // The "Pack (bitstring)" pattern is pre-filled with its bitstring default.
+        Assert.Equal("u1, u1, u1, u1, u1, u1, u1, u1", registry["pack.bitstring.uint8"].Inputs[0].DefaultValue);
+        Assert.Equal(BitPack.DefaultBitStringPattern(8), registry["pack.bitstring.uint8"].Inputs[0].DefaultValue);
+    }
+
+    [Fact]
+    public void ParseBitStringPattern_Fields_Parse()
+    {
+        var (widths, total) = BitPack.ParseBitStringPattern("u4, u4", 8);
+        Assert.Equal(2, widths.Count);
+        Assert.Equal(8, total);
+        Assert.Equal(4, widths[0]);
+        Assert.Equal(4, widths[1]);
+    }
+
+    [Fact]
+    public void ParseBitStringPattern_SingleField()
+    {
+        var (widths, total) = BitPack.ParseBitStringPattern("u8", 8);
+        Assert.Equal(1, widths.Count);
+        Assert.Equal(8, total);
+        Assert.Equal(8, widths[0]);
+    }
+
+    [Fact]
+    public void ParseBitStringPattern_Overflow_Throws()
+        => Assert.Throws<ArgumentException>(() => BitPack.ParseBitStringPattern("u8, u8", 8));
+
+    [Fact]
+    public void ParseBitStringPattern_Malformed_Throws()
+        => Assert.Throws<FormatException>(() => BitPack.ParseBitStringPattern("x4, u4", 8));
+
+    [Fact]
+    public void ParseBitStringPattern_Blank_Throws()
+        => Assert.Throws<FormatException>(() => BitPack.ParseBitStringPattern("   ", 8));
+
+    [Fact]
+    public async Task BitString_Default_PacksTheLsbOfEachValueInOrder()
+    {
+        // Same as the "Pack" default: value 0, 2 and 7 carry an odd low bit -> bits 0, 2 and 7 -> 1 + 4 + 128 = 133
+        Assert.Equal((byte)133, await Pull("pack.bitstring.uint8", null, 1, 0, 1, 0, 0, 0, 0, 1));
+    }
+
+    [Fact]
+    public async Task BitString_Explicit_Fields()
+    {
+        // "u4, u4": value 1's low 4 bits in bits 4-7, value 0's low 4 bits in bits 0-3.
+        // value0 = 5 (0101), value1 = 3 (0011) -> (3 << 4) | 5 = 53
+        Assert.Equal((byte)53, await Pull("pack.bitstring.uint8", "u4, u4", 5, 3));
+    }
+
+    [Fact]
+    public async Task BitString_MatchesTheIndexWidthEquivalent()
+    {
+        // "u4, u4" (bitstring) is the same packing as "1:4|0:4" (valueIndex:bitWidth).
+        var bitstring = await Pull("pack.bitstring.uint8", "u4, u4", 5, 3);
+        var indexWidth = await Pull("pack.uint8", "1:4|0:4", 5, 3);
+        Assert.Equal(indexWidth, bitstring);
+    }
+
+    [Fact]
+    public async Task BitString_BadPattern_FaultsTheNode()
+    {
+        var graph = new Graph();
+        var registry = StandardNodes.Create();
+        var node = graph.AddNode(registry["pack.bitstring.uint8"].Create());
+        node.SetValue("pattern", "x4, u4");
+        var source = graph.AddNode(Source("test.value0", 1));
         graph.Connect((OutputPort)source.Outputs.First(p => p.Name == "value"),
                       (InputPort)node.Inputs.First(p => p.Name == "value0"));
         var evaluator = new GraphEvaluator(graph);

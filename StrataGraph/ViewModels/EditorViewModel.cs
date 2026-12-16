@@ -36,6 +36,7 @@ public class EditorViewModel : INotifyPropertyChanged
     private string _status = "Ready. Add nodes from the palette, wire them together, then press Run.";
     private string _selectionTitle = "";
     private string _selection = "No selection.";
+    private string _selectionDescription = "";
     private List<ParameterEditor> _parameterEditors = new();
     private int _addCounter;
     private string _deleteLabel = "Remove node";
@@ -117,6 +118,7 @@ public class EditorViewModel : INotifyPropertyChanged
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public string SelectionTitle { get => _selectionTitle; private set { _selectionTitle = value; OnPropertyChanged(); } }
     public string Selection { get => _selection; private set { _selection = value; OnPropertyChanged(); } }
+    public string SelectionDescription { get => _selectionDescription; private set { _selectionDescription = value; OnPropertyChanged(); } }
     public IReadOnlyList<ParameterEditor> ParameterEditors
     {
         get => _parameterEditors;
@@ -442,6 +444,7 @@ public class EditorViewModel : INotifyPropertyChanged
         if (_observable.SelectedNode is { } node)
         {
             SelectionTitle = node.Title;
+            SelectionDescription = node.Node.Type.Description ?? "";
             Selection = $"Node '{node.Id}' — {node.Node.Type.Id}";
             _parameterEditors = node.Node.Type.Inputs
                 .Where(spec => spec.IsSettable)
@@ -452,6 +455,7 @@ public class EditorViewModel : INotifyPropertyChanged
         else if (_observable.SelectedConnection is { } conn)
         {
             SelectionTitle = "Connection";
+            SelectionDescription = "";
             Selection = $"{conn.SourceNode.Title} · {conn.Source.Name}  →  {conn.TargetNode.Title} · {conn.Target.Name}";
             _parameterEditors = new List<ParameterEditor>();
             DeleteLabel = "Disconnect";
@@ -459,6 +463,7 @@ public class EditorViewModel : INotifyPropertyChanged
         else
         {
             SelectionTitle = "";
+            SelectionDescription = "";
             Selection = "No selection.";
             _parameterEditors = new List<ParameterEditor>();
             DeleteLabel = "Remove node";
@@ -1018,10 +1023,9 @@ public sealed class NodeGroupEntry
     public NodeGroupEntry(NodeType type)
     {
         Type = type ?? throw new ArgumentNullException(nameof(type));
-        // Under a family header, "Extents (Int16)" reads better as just "Int16".
-        var open = type.Name.IndexOf('(', StringComparison.Ordinal);
-        var close = open > 0 ? type.Name.IndexOf(')', open) : -1;
-        Display = (open > 0 && close > open) ? type.Name[(open + 1)..close] : type.Name;
+        // Under a family header, show the distinguishing part of the name: "Extents (Int16)" -> "Int16",
+        // "Pack (bitstring) uint8" -> "(bitstring) uint8", "Pack uint8" -> "uint8".
+        Display = ShortDisplayName(type);
     }
 
     /// <summary>The node type this entry adds to the graph when clicked.</summary>
@@ -1031,4 +1035,22 @@ public sealed class NodeGroupEntry
     public string Display { get; }
 
     public string Description => Type.Description ?? string.Empty;
+
+    private static string ShortDisplayName(NodeType type)
+    {
+        var name = type.Name;
+        // A trailing "(Type)" (e.g. "Extents (Int16)") shows just the type.
+        var close = name.LastIndexOf(')');
+        if (close == name.Length - 1)
+        {
+            var open = name.LastIndexOf('(');
+            if (open > 0)
+                return name[(open + 1)..close];
+        }
+        // Otherwise drop the family name ("Pack (bitstring) uint8" -> "(bitstring) uint8", "Pack uint8" -> "uint8").
+        var family = type.Group;
+        if (name.StartsWith(family + " ", StringComparison.Ordinal))
+            return name[(family.Length + 1)..];
+        return name;
+    }
 }
