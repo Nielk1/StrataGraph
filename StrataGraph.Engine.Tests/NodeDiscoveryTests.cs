@@ -43,8 +43,9 @@ public class NodeDiscoveryTests
         //   uint, which pulls in its whole companion family)
         // + 36 split/compose (6 element types x 3 dimensions (2D/3D/4D) x split/compose)
         // + 5 bit packers (one per unsigned integer: UInt4/8/16/32/64)
-        // + 5 bitstring packers (a "Pack (bitstring)" twin, one per unsigned integer).
-        Assert.Equal(16 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5, registry.Count);
+        // + 5 bitstring packers (a "Bit Pack (bitstring)" twin, one per unsigned integer)
+        // + 1 Dimensions node (dimensions2, for the 2-D arrays the built-ins use).
+        Assert.Equal(16 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1, registry.Count);
     }
 
     [Fact]
