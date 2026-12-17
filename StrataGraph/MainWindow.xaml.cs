@@ -118,21 +118,22 @@ namespace StrataGraph
         }
 
         /// <summary>
-        /// A plain-enum slot: commit the selected value. Deferred so the row isn't rebuilt while the
-        /// combo is still mid item-generation; the view model's no-op guard stops any repeat.
+        /// A plain-enum value row (a node parameter or a workflow global): commit the selected value.
+        /// Deferred so the row isn't rebuilt while the combo is still mid item-generation; the view
+        /// model's no-op guard stops any repeat.
         /// </summary>
         private void EnumCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (sender is ComboBox combo && combo.DataContext is ParameterEditor pe
+            if (sender is ComboBox combo && combo.DataContext is IValueEditorHost host
                 && Application.Current is { } app)
-                app.Dispatcher.BeginInvoke(() => ViewModel.ApplyParameter(pe));
+                app.Dispatcher.BeginInvoke(() => ViewModel.ApplyValueHost(host));
         }
 
-        /// <summary>A [Flags] slot: the toggle button opens/closes the checkbox dropdown; commit when it closes.</summary>
+        /// <summary>A [Flags] value row: the toggle button opens/closes the checkbox dropdown; commit when it closes.</summary>
         private void FlagToggle_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is ToggleButton tb && tb.IsChecked == false && tb.DataContext is ParameterEditor pe)
-                ViewModel.ApplyParameter(pe);
+            if (sender is ToggleButton tb && tb.IsChecked == false && tb.DataContext is IValueEditorHost host)
+                ViewModel.ApplyValueHost(host);
         }
     }
 }

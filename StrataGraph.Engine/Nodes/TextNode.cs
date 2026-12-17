@@ -18,6 +18,14 @@ public sealed class TextNode : Node
     /// <summary>A text node computes nothing and produces no outputs (it is never coloured by a run).</summary>
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
         => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(new Dictionary<string, object?>(StringComparer.Ordinal));
+
+    /// <summary>Copies the comment text in addition to the node's layout and slots.</summary>
+    public override Node Clone()
+    {
+        var clone = (TextNode)base.Clone();
+        clone.Text = Text;
+        return clone;
+    }
 }
 
 /// <summary>The type of a <see cref="TextNode"/>: no ports, no computation — just a place to write comments in the flow.</summary>

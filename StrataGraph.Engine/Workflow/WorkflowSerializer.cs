@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Nodes;
@@ -31,6 +32,7 @@ public static class WorkflowSerializer
         public string Name { get; set; } = "";
         public string Type { get; set; } = "String";
         public string? Value { get; set; }
+        public EditorSpec? Editor { get; set; }
     }
 
     private sealed class NodeDoc
@@ -63,6 +65,7 @@ public static class WorkflowSerializer
                 Name = global.Name,
                 Type = global.DataType.Name,
                 Value = ValueToText(global.Value),
+                Editor = EditorSpec.From(global.Editor),
             });
 
         foreach (var node in graph.Nodes)
@@ -120,13 +123,14 @@ public static class WorkflowSerializer
         {
             if (string.IsNullOrWhiteSpace(globalDoc.Name))
                 throw new InvalidWorkflowException("A global variable is missing its name.");
-            var type = TypeByName(globalDoc.Type)
+            var type = ResolveType(globalDoc.Type)
                 ?? throw new InvalidWorkflowException($"Unknown global variable type '{globalDoc.Type}'.");
             graph.Globals.Add(new GlobalVariable
             {
                 Name = globalDoc.Name,
                 DataType = type,
                 Value = globalDoc.Value is null ? null : ParseValue(globalDoc.Value, type),
+                Editor = globalDoc.Editor?.ToEditor(),
             });
         }
 
@@ -259,4 +263,28 @@ public static class WorkflowSerializer
     };
 
     private static Type? TypeByName(string name) => KnownTypes.TryGetValue(name, out var type) ? type : null;
+
+    /// <summary>
+    /// Resolves a stored type name (the CLR simple name, e.g. "PreviewColorMode") to a <see cref="Type"/>:
+    /// the <see cref="KnownTypes"/> table first (stable, unambiguous primitives), then a reflection fallback
+    /// over the loaded assemblies matching by simple name (prefering an enum). This lets a global of an
+    /// arbitrary enum or plugin type round-trip without hand-listing it in <see cref="KnownTypes"/>.
+    /// </summary>
+    private static Type? ResolveType(string name)
+    {
+        if (KnownTypes.TryGetValue(name, out var known)) return known;
+        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            Type? match = null;
+            try
+            {
+                foreach (var t in asm.GetTypes())
+                    if (t.IsPublic && t.Name == name && (match is null || (t.IsEnum && !match.IsEnum)))
+                        match = t;
+            }
+            catch (ReflectionTypeLoadException) { /* keep whatever we matched so far */ }
+            if (match is not null) return match;
+        }
+        return null;
+    }
 }

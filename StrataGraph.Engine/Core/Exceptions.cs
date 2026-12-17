@@ -135,3 +135,9 @@ public sealed class InvalidWorkflowException : Exception
 {
     public InvalidWorkflowException(string message) : base(message) { }
 }
+
+/// <summary>A workflow id was not present in the workflow registry.</summary>
+public sealed class UnknownWorkflowException : Exception
+{
+    public UnknownWorkflowException(string id) : base($"Unknown workflow '{id}'.") { }
+}

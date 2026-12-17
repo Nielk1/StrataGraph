@@ -25,7 +25,7 @@ public class StandardNodesTests
             "rasterize.rgba32.int16", "rasterize.rgba32.int32", "rasterize.rgba32.uint8", "rasterize.rgba32.uint32", "rasterize.rgba32.uint4", "rasterize.rgba32.float32",
             "image.decompose", "image.preview", "image.save",
             "string.convert", "string.preview",
-            "meta.note",
+            "meta.note", "meta.output",
             "split.vector2d[,].int16[,]", "compose.vector2d[,].int16[,]",
             "split.vector3d[,].int16[,]", "compose.vector3d[,].int16[,]",
             "split.vector4d[,].int16[,]", "compose.vector4d[,].int16[,]",

@@ -195,4 +195,38 @@ public sealed class Graph
             if (CanReach(node, node))
                 throw new CycleException(node, node);
     }
+
+    /// <summary>
+    /// Deep-copies this graph: a new graph with the same name and globals, a fresh copy of each node
+    /// (its type, layout and configured input slots), and the same connections re-wired between the
+    /// copies. Node ids are preserved so the connections can be re-linked. This is what lets a workflow
+    /// be instantiated many times (as a sub-workflow, or re-run by a runner) without the instances
+    /// sharing mutable node state.
+    /// </summary>
+    public Graph Clone()
+    {
+        var clone = new Graph { Name = Name };
+        foreach (var global in Globals)
+            clone.Globals.Add(new GlobalVariable
+            {
+                Name = global.Name,
+                DataType = global.DataType,
+                Value = global.Value,
+                Editor = global.Editor,
+            });
+        foreach (var node in Nodes)
+        {
+            var nodeClone = node.Clone();
+            nodeClone.Id = node.Id; // preserve ids so connections below can re-link by node id
+            clone.AddNode(nodeClone);
+        }
+        foreach (var connection in Connections)
+        {
+            var source = clone[connection.SourceNode.Id].Outputs.OfType<OutputPort>().FirstOrDefault(p => p.Name == connection.Source.Name);
+            var target = clone[connection.TargetNode.Id].Inputs.OfType<InputPort>().FirstOrDefault(p => p.Name == connection.Target.Name);
+            if (source is not null && target is not null)
+                clone.Connect(source, target);
+        }
+        return clone;
+    }
 }

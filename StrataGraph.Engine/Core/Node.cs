@@ -204,6 +204,29 @@ public abstract class Node
     #endregion Input slots (value)
 
     /// <summary>
+    /// Creates a fresh, unconnected copy of this node: a new instance of the same type with its layout
+    /// (position/size/split) and every configured input slot (an inline literal or a pin to a global)
+    /// copied over. Connections and graph membership are not part of a node — <see cref="Graph.Clone"/>
+    /// re-wires them. Subclasses with node-specific state (a <see cref="Nodes.TextNode"/>'s text) override
+    /// this to copy it.
+    /// </summary>
+    public virtual Node Clone()
+    {
+        var clone = Type.Create();
+        clone.Position = Position;
+        clone.Width = Width;
+        clone.Height = Height;
+        clone.SplitRatio = SplitRatio;
+        foreach (var spec in Type.Inputs)
+        {
+            var raw = GetRawValue(spec.Name);
+            if (raw is not null)
+                clone.SetValue(spec.Name, raw);
+        }
+        return clone;
+    }
+
+    /// <summary>
     /// Extra content identity for the cache stamp (e.g. a file's last-write time).
     /// Override when a node's result depends on more than its parameters and inputs.
     /// </summary>

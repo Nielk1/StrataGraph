@@ -36,6 +36,51 @@ public sealed class FilePathEditor : IValueEditor
     public string? Filter { get; init; }
 }
 
+/// <summary>
+/// A serializable description of an <see cref="IValueEditor"/>: just enough to round-trip the
+/// editor through a workflow file (its kind, plus the file-path options). This is what
+/// <see cref="GlobalVariable.Editor"/> is stored as, since <see cref="IValueEditor"/> instances are
+/// runtime objects, not data.
+/// </summary>
+public sealed class EditorSpec
+{
+    public const string Text = "text";
+    public const string Number = "number";
+    public const string Boolean = "bool";
+    public const string Enum = "enum";
+    public const string Color = "color";
+    public const string FilePath = "file";
+
+    public string Kind { get; set; } = Text;
+    public bool IsSave { get; set; }
+    public bool IsDirectory { get; set; }
+    public string? Filter { get; set; }
+
+    /// <summary>The spec describing <paramref name="editor"/>; null when there is no editor to describe.</summary>
+    public static EditorSpec? From(IValueEditor? editor) => editor switch
+    {
+        null => null,
+        TextEditor => new EditorSpec { Kind = Text },
+        NumberEditor => new EditorSpec { Kind = Number },
+        BooleanEditor => new EditorSpec { Kind = Boolean },
+        EnumEditor => new EditorSpec { Kind = Enum },
+        ColorEditor => new EditorSpec { Kind = Color },
+        FilePathEditor f => new EditorSpec { Kind = FilePath, IsSave = f.IsSave, IsDirectory = f.IsDirectory, Filter = f.Filter },
+        _ => null,
+    };
+
+    /// <summary>The <see cref="IValueEditor"/> this spec describes (unknown kinds fall back to text).</summary>
+    public IValueEditor ToEditor() => Kind switch
+    {
+        Number => new NumberEditor(),
+        Boolean => new BooleanEditor(),
+        Enum => new EnumEditor(),
+        Color => new ColorEditor(),
+        FilePath => new FilePathEditor { IsSave = IsSave, IsDirectory = IsDirectory, Filter = Filter },
+        _ => new TextEditor(),
+    };
+}
+
 /// <summary>Helpers for choosing a sensible editor for a data type.</summary>
 public static class ValueEditors
 {

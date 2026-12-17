@@ -69,6 +69,7 @@ public class EditorViewModel : INotifyPropertyChanged
         TogglePinCommand = new RelayCommand(p => TogglePinParameter(p as ParameterEditor), p => p is ParameterEditor);
         BrowsePathCommand = new RelayCommand(p => BrowsePath(p as ParameterEditor), p => p is ParameterEditor);
         ApplyOneCommand = new RelayCommand(p => ApplyOne(p as ParameterEditor), p => p is ParameterEditor);
+        ApplyValueHostCommand = new RelayCommand(p => ApplyValueHost(p as IValueEditorHost), p => p is IValueEditorHost);
 
         NodeGroups = _registry.All
                          .GroupBy(t => t.Group)
@@ -102,6 +103,9 @@ public class EditorViewModel : INotifyPropertyChanged
     public ICommand TogglePinCommand { get; }
     public ICommand BrowsePathCommand { get; }
     public ICommand ApplyOneCommand { get; }
+
+    /// <summary>Commits one value-editor row's edit (a node parameter or a global) — the shared Enter/commit path.</summary>
+    public ICommand ApplyValueHostCommand { get; }
 
     // ── Live image previews ────────────────────────────────────────────────
     /// <summary>Raised after a run has finished (whether fully or partially), on the UI thread. Lets live views (image thumbnails, an open preview window) refresh.</summary>
@@ -250,7 +254,7 @@ public class EditorViewModel : INotifyPropertyChanged
             {
                 if (pe.IsEnum)
                 {
-                    var value = BuildEnumValue(node.Node, pe);
+                    var value = EnumEditors.BuildEnumValue(pe.EnumType!, pe.EnumOptions, pe.SelectedEnumOption, pe.IsFlags);
                     if (value is null) continue; // nothing selected (e.g. an empty [Flags] choice)
                     node.Node.SetValue(pe.ParamName, value);
                 }
@@ -290,7 +294,7 @@ public class EditorViewModel : INotifyPropertyChanged
 
         if (pe.IsEnum)
         {
-            var value = BuildEnumValue(node, pe);
+            var value = EnumEditors.BuildEnumValue(pe.EnumType!, pe.EnumOptions, pe.SelectedEnumOption, pe.IsFlags);
             if (value is null)
             {
                 Status = $"'{pe.ParamName}': no value selected.";
@@ -387,44 +391,25 @@ public class EditorViewModel : INotifyPropertyChanged
         }
     }
     // ── Run ────────────────────────────────────────────────────────────────
+    /// <summary>
+    /// Runs the workflow through the engine's single headless path (<see cref="WorkflowRunner"/>), so the
+    /// editor, a CLI host, and a sub-workflow node all share one execution. Per-node problems are reported
+    /// in the status; a partially-wired workflow still evaluates the parts that are ready.
+    /// </summary>
     public async Task RunAsync()
     {
         Status = "Running…";
         var sw = Stopwatch.StartNew();
-        var nodes = _graph.Nodes.ToList();
-        if (nodes.Count == 0)
+        if (_graph.Nodes.Count == 0)
         {
             Status = "Nothing to run (no nodes).";
             return;
         }
 
-        // A fresh run starts from a clean slate: the last run's colours must not outlive their results.
-        foreach (var node in nodes)
-            node.ClearState();
-
-        // Pull every node (its upstream cone is computed once and cached). A node that cannot
-        // run right now (e.g. a required input is not yet connected) is reported, not fatal, so a
-        // partially-wired workflow still evaluates the parts that are ready.
-        int ok = 0;
-        string? firstProblem = null;
-        foreach (var node in nodes)
-        {
-            try
-            {
-                await _evaluator.PullNodeAsync(node);
-                ok++;
-            }
-            catch (Exception ex)
-            {
-                if (firstProblem is null)
-                    firstProblem = ex.GetBaseException().Message;
-            }
-        }
-
-        if (firstProblem is null)
-            Status = $"Ran {ok}/{nodes.Count} node(s) in {sw.ElapsedMilliseconds} ms.";
-        else
-            Status = $"Ran {ok}/{nodes.Count} node(s); first problem: {firstProblem}";
+        var result = await WorkflowRunner.RunAsync(_graph);
+        Status = result.Errors.Count == 0
+            ? $"Ran {result.RanNodes}/{result.TotalNodes} node(s) in {sw.ElapsedMilliseconds} ms."
+            : $"Ran {result.RanNodes}/{result.TotalNodes} node(s); first problem: {result.Errors[0]}";
         RunCompleted?.Invoke(this, EventArgs.Empty);
     }
 
@@ -500,68 +485,21 @@ public class EditorViewModel : INotifyPropertyChanged
         if (spec.Editor is EnumEditor && spec.DataType.IsEnum)
         {
             pe.IsEnum = true;
+            pe.EnumType = spec.DataType;
             (pe.EnumOptions, pe.SelectedEnumOption, pe.IsFlags) =
-                BuildEnumOptions(spec.DataType, ResolveEnumCurrent(node, spec, raw, pinned));
+                EnumEditors.BuildEnumOptions(spec.DataType, ResolveEnumCurrent(node, spec, raw, pinned));
             if (pe.IsFlags)
             {
-                pe.FlagsSummary = ComputeFlagsSummary(pe.EnumOptions);
+                pe.FlagsSummary = EnumEditors.ComputeFlagsSummary(pe.EnumOptions);
                 foreach (var opt in pe.EnumOptions)
                     opt.PropertyChanged += (_, e) =>
                     {
                         if (e.PropertyName == nameof(EnumOption.IsChecked))
-                            pe.FlagsSummary = ComputeFlagsSummary(pe.EnumOptions);
+                            pe.FlagsSummary = EnumEditors.ComputeFlagsSummary(pe.EnumOptions);
                     };
             }
         }
         return pe;
-    }
-
-    /// <summary>
-    /// Builds the selectable options for an enum slot: every defined value (plain enums), or the
-    /// single-bit flags with their checked state ([Flags] enums). Generic over the enum type - no
-    /// per-type special-casing. Returns the options, the selected option (plain enums) and whether
-    /// the enum is a flags enum.
-    /// </summary>
-    private static (IReadOnlyList<EnumOption> Options, EnumOption? Selected, bool IsFlags) BuildEnumOptions(Type enumType, object? current)
-    {
-        bool isFlags = enumType.GetCustomAttributes(typeof(FlagsAttribute), inherit: false).Length > 0;
-        // Enum.GetValues returns the typed array (e.g. PreviewColorMode[]), which cannot be cast to
-        // object[] (value-type arrays aren't arrays of object). Box the elements ourselves so the
-        // rest of the method can treat each as object.
-        var defined = new List<object>();
-        foreach (var item in Enum.GetValues(enumType))
-            defined.Add(item!);
-
-        if (!isFlags)
-        {
-            var options = new List<EnumOption>();
-            EnumOption? selected = null;
-            foreach (var v in defined)
-            {
-                var option = new EnumOption { Display = Enum.GetName(enumType, v) ?? v.ToString()!, Value = v };
-                options.Add(option);
-                if (current is not null && v.Equals(current))
-                    selected = option;
-            }
-            return (options.AsReadOnly(), selected, false);
-        }
-
-        long currentBits = 0;
-        if (current is not null)
-        {
-            try { currentBits = Convert.ToInt64(current, CultureInfo.InvariantCulture); } catch { currentBits = 0; }
-        }
-
-        var flags = new List<EnumOption>();
-        foreach (var v in defined)
-        {
-            long bit;
-            try { bit = Convert.ToInt64(v, CultureInfo.InvariantCulture); } catch { continue; }
-            if (bit == 0) continue;                    // skip "None"
-            if ((bit & (bit - 1)) != 0) continue;     // skip combined values (not a single flag)
-            flags.Add(new EnumOption { Display = Enum.GetName(enumType, v) ?? v.ToString()!, Value = v, IsChecked = (currentBits & bit) == bit });
-        }
-        return (flags.AsReadOnly(), null, true);
     }
 
     /// <summary>Resolves the slot's current value to the enum type (a pin reads through to its global; best effort).</summary>
@@ -577,34 +515,49 @@ public class EditorViewModel : INotifyPropertyChanged
         catch { return null; }
     }
 
-    /// <summary>The "Read, Write" (or "(none)") label shown on a closed [Flags] combo.</summary>
-    private static string ComputeFlagsSummary(IReadOnlyList<EnumOption> options)
-    {
-        var names = options.Where(o => o.IsChecked).Select(o => o.Display).ToList();
-        return names.Count == 0 ? "(none)" : string.Join(", ", names);
-    }
-
-    /// <summary>Combines a <see cref="ParameterEditor"/> enum selection (one value, or the checked flags) into the slot's enum value.</summary>
-    private static object? BuildEnumValue(Node node, ParameterEditor pe)
-    {
-        var spec = node.Type.Inputs.FirstOrDefault(p => p.Name == pe.ParamName);
-        if (spec is null || !spec.DataType.IsEnum) return null;
-
-        if (pe.IsFlags)
-        {
-            long bits = 0;
-            foreach (var opt in pe.EnumOptions)
-                if (opt.IsChecked)
-                {
-                    try { bits |= Convert.ToInt64(opt.Value, CultureInfo.InvariantCulture); } catch { }
-                }
-            return Enum.ToObject(spec.DataType, bits);
-        }
-        return pe.SelectedEnumOption?.Value;
-    }
-
     /// <summary>Public entry point for committing one parameter (Enter, combo selection, [Flags] toggle-close).</summary>
     public void ApplyParameter(ParameterEditor? pe) => ApplyOne(pe);
+
+    /// <summary>
+    /// Commits one value-editor row's edit, whether it is a node parameter or a workflow global — the single
+    /// entry point the shared value-editor XAML routes to (Enter key, combo selection, [Flags] toggle-close).
+    /// </summary>
+    public void ApplyValueHost(IValueEditorHost? host)
+    {
+        switch (host)
+        {
+            case ParameterEditor pe: ApplyParameter(pe); break;
+            case GlobalEntry ge: ApplyGlobal(ge); break;
+        }
+    }
+
+    /// <summary>Commits a global's edited value (its enum selection, [Flags] choice, or text) back to the engine variable.</summary>
+    private void ApplyGlobal(GlobalEntry? ge)
+    {
+        if (ge is null) return;
+        try
+        {
+            if (ge.IsEnum)
+            {
+                var value = EnumEditors.BuildEnumValue(ge.EnumType!, ge.EnumOptions, ge.SelectedEnumOption, ge.IsFlagsEnum);
+                if (value is not null)
+                {
+                    ge.Variable.Value = value;
+                    if (ge.IsFlagsEnum)
+                        ge.FlagsSummary = EnumEditors.ComputeFlagsSummary(ge.EnumOptions);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Status = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            CommandManager.InvalidateRequerySuggested();
+            RefreshPreview();
+        }
+    }
 
     private static string DisplayValue(object? raw, PortSpec spec)
     {
@@ -709,7 +662,13 @@ public class EditorViewModel : INotifyPropertyChanged
         var spec = node.Type.Inputs.FirstOrDefault(p => p.Name == pe.ParamName);
         string globalName = $"global_{pe.ParamName}";
         GlobalVariable g = _graph.Globals.FirstOrDefault(x => string.Equals(x.Name, globalName, StringComparison.OrdinalIgnoreCase))
-            ?? new GlobalVariable { Name = globalName, DataType = spec?.DataType ?? typeof(string), Value = spec?.DefaultValue };
+            ?? new GlobalVariable
+            {
+                Name = globalName,
+                DataType = spec?.DataType ?? typeof(string),
+                Value = spec?.DefaultValue,
+                Editor = spec?.Editor,   // a pinned enum / number / file-path slot keeps its editor on the global
+            };
         if (_graph.Globals.All(x => !string.Equals(x.Name, g.Name, StringComparison.OrdinalIgnoreCase)))
         {
             _graph.Globals.Add(g);
@@ -796,7 +755,7 @@ public class EditorViewModel : INotifyPropertyChanged
         if (raw is GlobalReference { } gr)
         {
             var entry = _globals.FirstOrDefault(g => g.Variable.Name == gr.Name);
-            if (entry is not null) entry.ValueText = path;
+            if (entry is not null) entry.Text = path;
         }
         else
         {
@@ -813,7 +772,7 @@ public class EditorViewModel : INotifyPropertyChanged
 }
 
 /// <summary>A single editable parameter row in the "Selected" tab (value + pin-to-global + file browse).</summary>
-public sealed class ParameterEditor : INotifyPropertyChanged
+public sealed class ParameterEditor : IValueEditorHost
 {
     private string _text = "";
     private bool _isValid = true;
@@ -853,11 +812,14 @@ public sealed class ParameterEditor : INotifyPropertyChanged
     public string FlagsSummary
     {
         get => _flagsSummary;
-        internal set { if (_flagsSummary == (value ?? "")) return; _flagsSummary = value ?? ""; OnPropertyChanged(nameof(FlagsSummary)); }
+        set { if (_flagsSummary == (value ?? "")) return; _flagsSummary = value ?? ""; OnPropertyChanged(nameof(FlagsSummary)); }
     }
 
     /// <summary>True when this slot expects a number (its editor is a <see cref="NumberEditor"/>).</summary>
     public bool IsNumeric => Editor is NumberEditor;
+
+    /// <summary>The enum type when this slot is an enum editor (so the shared <see cref="EnumEditors"/> can build the value back).</summary>
+    public Type? EnumType { get; set; }
 
     /// <summary>
     /// The field text. Validated as it changes (numeric slots must hold a well-formed number); raises
@@ -931,21 +893,63 @@ public sealed class EnumOption : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-/// <summary>UI wrapper for an engine <see cref="GlobalVariable"/> in the "Globals" work panel.</summary>
-public sealed class GlobalEntry : INotifyPropertyChanged
+/// <summary>
+/// UI wrapper for an engine <see cref="GlobalVariable"/> in the "Globals" work panel. Implements the same
+/// <see cref="IValueEditorHost"/> surface as <see cref="ParameterEditor"/>, so the shared value-editor XAML
+/// template renders a global's value with the exact same text / enum / flags editors as a node parameter —
+/// the fix for enum (and number/bool/file) globals having been plain, free-typed text.
+/// </summary>
+public sealed class GlobalEntry : IValueEditorHost
 {
     private string _name;
-    private string _valueText;
+    private string _text = "";
+    private bool _isValid = true;
+    private string _errorMessage = "";
+    private string _flagsSummary = "(none)";
+    private IReadOnlyList<EnumOption> _enumOptions = Array.Empty<EnumOption>();
+    private EnumOption? _selectedEnumOption;
+    private Type? _enumType;
+    private bool _isFlags;
+    private bool _canBrowse;
+    private bool _isSave;
+    private bool _isDirectory;
 
     public GlobalEntry(GlobalVariable variable)
     {
         Variable = variable ?? throw new ArgumentNullException(nameof(variable));
         _name = variable.Name;
-        _valueText = variable.Value?.ToString() ?? "";
+
+        var editor = Variable.EffectiveEditor;
+        _canBrowse = editor is FilePathEditor;
+        _isSave = (editor as FilePathEditor)?.IsSave ?? false;
+        _isDirectory = (editor as FilePathEditor)?.IsDirectory ?? false;
+
+        if (Variable.DataType.IsEnum && editor is EnumEditor)
+        {
+            _enumType = Variable.DataType;
+            (_enumOptions, _selectedEnumOption, _isFlags) =
+                EnumEditors.BuildEnumOptions(Variable.DataType, Variable.Value);
+            _flagsSummary = _isFlags ? EnumEditors.ComputeFlagsSummary(_enumOptions) : "(none)";
+        }
+        else
+        {
+            _text = Variable.Value?.ToString() ?? "";
+        }
     }
 
     public GlobalVariable Variable { get; }
     public string TypeName => TypeDisplay.Name(Variable.DataType);
+
+    /// <summary>True when this global is rendered as an enum editor (single-select or [Flags]).</summary>
+    public bool IsEnum => _enumType is not null;
+    public bool IsSingleEnum => IsEnum && !_isFlags;
+    public bool IsFlagsEnum => IsEnum && _isFlags;
+    public bool IsNotEnum => !IsEnum;
+    public bool IsEditorEnabled => true;
+    public bool CanBrowse => _canBrowse;
+    public bool IsSave => _isSave;
+    public bool IsDirectory => _isDirectory;
+    public Type? EnumType => _enumType;
 
     public string Name
     {
@@ -953,15 +957,37 @@ public sealed class GlobalEntry : INotifyPropertyChanged
         set { _name = value ?? ""; Variable.Name = _name; OnPropertyChanged(); }
     }
 
-    public string ValueText
+    public string Text
     {
-        get => _valueText;
+        get => _text;
         set
         {
-            _valueText = value ?? "";
-            Variable.Value = Parse(_valueText);
-            OnPropertyChanged();
+            _text = value ?? "";
+            try
+            {
+                Variable.Value = Parse(_text);
+                _isValid = true; _errorMessage = "";
+            }
+            catch (Exception ex)
+            {
+                _isValid = false; _errorMessage = ex.GetBaseException().Message;
+            }
+            OnPropertyChanged(); OnPropertyChanged(nameof(IsValid)); OnPropertyChanged(nameof(ErrorMessage));
         }
+    }
+
+    public bool IsValid => _isValid;
+    public string ErrorMessage => _errorMessage;
+    public IReadOnlyList<EnumOption> EnumOptions => _enumOptions;
+    public EnumOption? SelectedEnumOption
+    {
+        get => _selectedEnumOption;
+        set { _selectedEnumOption = value; OnPropertyChanged(); }
+    }
+    public string FlagsSummary
+    {
+        get => _flagsSummary;
+        set { _flagsSummary = value; OnPropertyChanged(); }
     }
 
     private object? Parse(string text)
@@ -969,12 +995,8 @@ public sealed class GlobalEntry : INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(text)) return null;
         var type = Variable.DataType;
         if (type == typeof(string)) return text;
-        try
-        {
-            if (type.IsEnum) return Enum.Parse(type, text, ignoreCase: true);
-            return ValueConvert.Change(text, type);
-        }
-        catch { return text; } // keep the raw text as a best-effort value
+        if (type.IsEnum) return Enum.Parse(type, text, ignoreCase: true);
+        return ValueConvert.Change(text, type);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

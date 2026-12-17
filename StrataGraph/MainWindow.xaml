@@ -283,7 +283,81 @@
             </Setter>
         </Style>
 
-        <!-- A parameter slot row: name + type, description, then the editor (fills) + pin + optional Browse. -->
+        <!-- The value editors (text / plain-enum / [Flags]) shared by node parameters AND workflow globals,
+             bound to the IValueEditorHost contract. Pin/Browse stay out here — they are parameter-specific. -->
+        <DataTemplate x:Key="ValueEditorTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- Plain field (numbers, text, paths): a validated text box. -->
+                <TextBox Grid.Column="0" Style="{StaticResource ParamFieldTextBox}"
+                         Visibility="{Binding IsNotEnum, Converter={StaticResource BoolToVis}}"
+                         Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="{Binding ErrorMessage}">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return"
+                                    Command="{Binding DataContext.ApplyValueHostCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+
+                <!-- Plain enum: a single-select combo listing the type's defined values. -->
+                <ComboBox Grid.Column="0" Style="{StaticResource ParamComboBox}"
+                          Visibility="{Binding IsSingleEnum, Converter={StaticResource BoolToVis}}"
+                          IsEnabled="{Binding IsEditorEnabled}"
+                          ItemsSource="{Binding EnumOptions}"
+                          DisplayMemberPath="Display"
+                          SelectedItem="{Binding SelectedEnumOption, Mode=TwoWay}"
+                          SelectionChanged="EnumCombo_SelectionChanged">
+                    <ComboBox.InputBindings>
+                        <KeyBinding Key="Return"
+                                    Command="{Binding DataContext.ApplyValueHostCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                    CommandParameter="{Binding}" />
+                    </ComboBox.InputBindings>
+                </ComboBox>
+
+                <!-- [Flags] enum: a combo whose dropdown is a list of checkboxes (multi-select). -->
+                <Grid Grid.Column="0"
+                      Visibility="{Binding IsFlagsEnum, Converter={StaticResource BoolToVis}}"
+                      IsEnabled="{Binding IsEditorEnabled}">
+                    <ToggleButton x:Name="flagToggle" Style="{StaticResource ParamComboToggle}"
+                                  ClickMode="Press" Click="FlagToggle_Click">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding FlagsSummary}" VerticalAlignment="Center"
+                                       HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                            <Path Grid.Column="1" Margin="6,0,8,0" Data="M 0 0 L 8 0 L 4 4 Z"
+                                  Fill="{DynamicResource MahApps.Brushes.ThemeForeground}"
+                                  VerticalAlignment="Center" HorizontalAlignment="Center" />
+                        </Grid>
+                    </ToggleButton>
+                    <Popup IsOpen="{Binding IsChecked, ElementName=flagToggle, Mode=TwoWay}" Placement="Bottom"
+                           AllowsTransparency="True" Focusable="False" StaysOpen="False" PopupAnimation="Slide">
+                        <Border MinWidth="180" MaxHeight="240" Padding="4"
+                                Background="{DynamicResource MahApps.Brushes.ThemeBackground}"
+                                BorderBrush="{DynamicResource MahApps.Brushes.Gray4}" BorderThickness="1"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="232">
+                                <ItemsControl ItemsSource="{Binding EnumOptions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                      Margin="6,4" Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+
+        <!-- A parameter slot row: name + type, description, then the shared value editor (fills) + pin + optional Browse. -->
         <DataTemplate x:Key="ParamEditorRow">
             <StackPanel Margin="0,0,0,10">
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
@@ -297,69 +371,8 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <!-- Plain field (numbers, text, paths): a validated text box. -->
-                    <TextBox Grid.Column="0" Style="{StaticResource ParamFieldTextBox}"
-                             Visibility="{Binding IsNotEnum, Converter={StaticResource BoolToVis}}"
-                             Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Return"
-                                        Command="{Binding DataContext.ApplyOneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                        CommandParameter="{Binding}" />
-                        </TextBox.InputBindings>
-                    </TextBox>
-
-                    <!-- Plain enum: a single-select combo listing the type's defined values. -->
-                    <ComboBox Grid.Column="0" Style="{StaticResource ParamComboBox}"
-                              Visibility="{Binding IsSingleEnum, Converter={StaticResource BoolToVis}}"
-                              IsEnabled="{Binding IsEditorEnabled}"
-                              ItemsSource="{Binding EnumOptions}"
-                              DisplayMemberPath="Display"
-                              SelectedItem="{Binding SelectedEnumOption, Mode=TwoWay}"
-                              SelectionChanged="EnumCombo_SelectionChanged">
-                        <ComboBox.InputBindings>
-                            <KeyBinding Key="Return"
-                                        Command="{Binding DataContext.ApplyOneCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                        CommandParameter="{Binding}" />
-                        </ComboBox.InputBindings>
-                    </ComboBox>
-
-                    <!-- [Flags] enum: a combo whose dropdown is a list of checkboxes (multi-select). -->
-                    <Grid Grid.Column="0"
-                          Visibility="{Binding IsFlagsEnum, Converter={StaticResource BoolToVis}}"
-                          IsEnabled="{Binding IsEditorEnabled}">
-                        <ToggleButton x:Name="flagToggle" Style="{StaticResource ParamComboToggle}"
-                                      ClickMode="Press" Click="FlagToggle_Click">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="{Binding FlagsSummary}" VerticalAlignment="Center"
-                                           HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
-                                <Path Grid.Column="1" Margin="6,0,8,0" Data="M 0 0 L 8 0 L 4 4 Z"
-                                      Fill="{DynamicResource MahApps.Brushes.ThemeForeground}"
-                                      VerticalAlignment="Center" HorizontalAlignment="Center" />
-                            </Grid>
-                        </ToggleButton>
-                        <Popup IsOpen="{Binding IsChecked, ElementName=flagToggle, Mode=TwoWay}" Placement="Bottom"
-                               AllowsTransparency="True" Focusable="False" StaysOpen="False" PopupAnimation="Slide">
-                            <Border MinWidth="180" MaxHeight="240" Padding="4"
-                                    Background="{DynamicResource MahApps.Brushes.ThemeBackground}"
-                                    BorderBrush="{DynamicResource MahApps.Brushes.Gray4}" BorderThickness="1"
-                                    SnapsToDevicePixels="True">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="232">
-                                    <ItemsControl ItemsSource="{Binding EnumOptions}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                                          Margin="6,4" Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </Border>
-                        </Popup>
-                    </Grid>
+                    <!-- The value editor (text / plain-enum / [Flags]) — shared with the Globals tab via IValueEditorHost. -->
+                    <ContentControl Grid.Column="0" Content="{Binding}" ContentTemplate="{StaticResource ValueEditorTemplate}" />
                     <ToggleButton Grid.Column="1" Style="{StaticResource PinToggle}" Margin="6,0,0,0"
                                   IsChecked="{Binding IsPinned, Mode=OneWay}"
                                   Command="{Binding DataContext.TogglePinCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -372,6 +385,7 @@
                 </Grid>
             </StackPanel>
         </DataTemplate>
+
 
     </mah:MetroWindow.Resources>
     <DockPanel TextElement.Foreground="{DynamicResource MahApps.Brushes.ThemeForeground}">
@@ -500,8 +514,8 @@
                                                                 CommandParameter="{Binding}" />
                                                     </StackPanel>
                                                 </Grid>
-                                                <TextBlock Text="{Binding TypeName}" FontSize="10" Opacity="0.55" Margin="0,2,0,1" />
-                                                <TextBox Text="{Binding ValueText, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                                                <TextBlock Text="{Binding TypeName}" FontSize="10" Opacity="0.55" Margin="0,2,0,3" />
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ValueEditorTemplate}" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
