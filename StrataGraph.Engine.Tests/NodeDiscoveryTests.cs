@@ -15,10 +15,12 @@ public class NodeDiscoveryTests
                                 .ToList();
         Assert.Equal(new[]
         {
-            "CoalesceNodeType", "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType",
+            "AndNodeType", "CoalesceNodeType", "EqualNodeType", "GreaterNodeType", "GreaterOrEqualNodeType",
+            "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType", "LessNodeType", "LessOrEqualNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "NotNodeType", "SaveImageNodeType", "StringPreviewNodeType", "TerExportNodeType", "TerImportNodeType", "TextNodeType",
-            "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType",
+            "NotEqualNodeType", "NotNodeType", "OrNodeType", "SaveImageNodeType", "StringPreviewNodeType",
+            "TerExportNodeType", "TerImportNodeType", "TextNodeType",
+            "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType", "XorNodeType",
         }, names);
     }
 
@@ -35,8 +37,8 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 16 discovered singletons (13 + the TileScale-to-Float converter + the To String / String Preview pair
-        // + the rank-agnostic Not node)
+        // 25 discovered singletons (the original 16 + the 9 rank-agnostic logic/comparison nodes: And, Or,
+        // Xor, Equal, Not Equal, Less Than, Less Than Or Equal, Greater Than, Greater Than Or Equal)
         // + 10 value nodes (string/int/float/bool + the six enums in use)
         // + 6 extents + 6 scalar + 6 RGB24 + 6 RGBA32 rasterizers + 6 casts — one per element type
         //   in use (byte, short, int, UInt4, float, and now uint: the bit packers' outputs introduce
@@ -44,8 +46,10 @@ public class NodeDiscoveryTests
         // + 36 split/compose (6 element types x 3 dimensions (2D/3D/4D) x split/compose)
         // + 5 bit packers (one per unsigned integer: UInt4/8/16/32/64)
         // + 5 bitstring packers (a "Bit Pack (bitstring)" twin, one per unsigned integer)
-        // + 1 Dimensions node (dimensions2, for the 2-D arrays the built-ins use).
-        Assert.Equal(16 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1, registry.Count);
+        // + 1 Dimensions node (dimensions2, for the 2-D arrays the built-ins use)
+        // + 42 math nodes (7 operations x 6 element types in use: Add/Subtract/Multiply/Divide/Modulo/
+        //   Negate/Absolute, each Any-in -> typed-out)
+        Assert.Equal(25 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42, registry.Count);
     }
 
     [Fact]

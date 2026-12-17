@@ -48,6 +48,14 @@ public class StandardNodesTests
             "pack.uint4", "pack.uint8", "pack.uint16", "pack.uint32", "pack.uint64",
             "pack.bitstring.uint4", "pack.bitstring.uint8", "pack.bitstring.uint16", "pack.bitstring.uint32", "pack.bitstring.uint64",
             "dimensions2",
+            "logic.and", "logic.or", "logic.xor",
+            "compare.equal", "compare.notequal", "compare.less", "compare.lessorequal", "compare.greater", "compare.greaterequal",
+            "math.add.uint8", "math.subtract.uint8", "math.multiply.uint8", "math.divide.uint8", "math.modulo.uint8", "math.negate.uint8", "math.absolute.uint8",
+            "math.add.int16", "math.subtract.int16", "math.multiply.int16", "math.divide.int16", "math.modulo.int16", "math.negate.int16", "math.absolute.int16",
+            "math.add.int32", "math.subtract.int32", "math.multiply.int32", "math.divide.int32", "math.modulo.int32", "math.negate.int32", "math.absolute.int32",
+            "math.add.uint32", "math.subtract.uint32", "math.multiply.uint32", "math.divide.uint32", "math.modulo.uint32", "math.negate.uint32", "math.absolute.uint32",
+            "math.add.uint4", "math.subtract.uint4", "math.multiply.uint4", "math.divide.uint4", "math.modulo.uint4", "math.negate.uint4", "math.absolute.uint4",
+            "math.add.float32", "math.subtract.float32", "math.multiply.float32", "math.divide.float32", "math.modulo.float32", "math.negate.float32", "math.absolute.float32",
         };
 
         Assert.Equal(expected.OrderBy(x => x), registry.All.Select(t => t.Id).OrderBy(x => x));
