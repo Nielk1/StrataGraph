@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
@@ -80,14 +81,58 @@ public class EditorViewModel : INotifyPropertyChanged
         OpenRegistryFolderCommand = new RelayCommand(_ => OpenRegistryFolder());
         RefreshRegistry();
 
-        NodeGroups = _registry.All
-                         .GroupBy(t => t.Group)
-                        .Select(g => new NodeGroup(g.Key,
-                            g.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
-                             .Select(t => new NodeGroupEntry(t))
-                             .ToList()))
-                        .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
-                         .ToList();
+        BuildPalette();
+    }
+
+    // ── Palette filtering ──────────────────────────────────────────────────
+
+    private string _paletteFilter = "";
+
+    /// <summary>
+    /// The node palette filter text. Matching is case-insensitive and split into three tiers:
+    /// a node whose category or name matches is shown at full strength; a node whose only match
+    /// is its description is shown at reduced strength; a node that matches nothing is removed
+    /// from the palette entirely (and categories left empty hide their header). An empty filter
+    /// shows everything at full strength.
+    /// </summary>
+    public string PaletteFilter
+    {
+        get => _paletteFilter;
+        set
+        {
+            var next = value ?? "";
+            if (string.Equals(_paletteFilter, next, StringComparison.Ordinal)) return;
+            _paletteFilter = next;
+            BuildPalette();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>
+    /// (Re)builds the palette from the registry, applying the current <see cref="PaletteFilter"/>:
+    /// groups are ordered by name, each node entry keeps its order within its group, and groups left
+    /// empty by the filter are dropped (so their header disappears with them).
+    /// </summary>
+    private void BuildPalette()
+    {
+        var filter = _paletteFilter.Trim();
+        var groups = _registry.All
+            .GroupBy(t => t.Group)
+            .Select(g => new NodeGroup(g.Key,
+                g.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                 .Select(t => new NodeGroupEntry(t, PaletteMatch.Filter(t, filter)))
+                 .ToList()))
+            .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase);
+
+        if (filter.Length == 0)
+        {
+            // No filter: every node is a full-strength match, and empty categories cannot occur.
+            NodeGroups = groups.ToList();
+            return;
+        }
+
+        // A category survives only when at least one of its nodes matches; its header vanishes with it.
+        NodeGroups = groups.Where(g => g.NodeTypes.Any(e => e.Match != NodeMatch.None)).ToList();
     }
 
     // ── Commands ───────────────────────────────────────────────────────────
@@ -148,7 +193,12 @@ public class EditorViewModel : INotifyPropertyChanged
 
     // ── Bindable state ─────────────────────────────────────────────────────
     /// <summary>The node palette grouped by family (the "Nodes" tab): one header per node type family.</summary>
-    public IReadOnlyList<NodeGroup> NodeGroups { get; }
+    public IReadOnlyList<NodeGroup> NodeGroups
+    {
+        get => _nodeGroups;
+        private set { _nodeGroups = value; OnPropertyChanged(); }
+    }
+    private IReadOnlyList<NodeGroup> _nodeGroups = Array.Empty<NodeGroup>();
     public ObservableGraph Observable => _observable;
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public string SelectionTitle { get => _selectionTitle; private set { _selectionTitle = value; OnPropertyChanged(); } }
@@ -1209,12 +1259,16 @@ public sealed class NodeGroup
 /// <summary>One node type within a palette family.</summary>
 public sealed class NodeGroupEntry
 {
-    public NodeGroupEntry(NodeType type)
+    /// <summary>The opacity a palette entry drops to when it matches only on its description (a weak match).</summary>
+    public const double PaletteDimOpacity = 0.75;
+
+    public NodeGroupEntry(NodeType type, NodeMatch match = NodeMatch.Strong)
     {
         Type = type ?? throw new ArgumentNullException(nameof(type));
         // The palette label matches the node's graph name (the node type's name) so the palette and the graph agree;
         // a node type whose palette label should differ overrides NodeType.PaletteName (the rare case).
         Display = type.PaletteName;
+        Match = match;
     }
 
     /// <summary>The node type this entry adds to the graph when clicked.</summary>
@@ -1224,4 +1278,24 @@ public sealed class NodeGroupEntry
     public string Display { get; }
 
     public string Description => Type.PaletteDescription ?? string.Empty;
+
+    /// <summary>How strongly this node matched the current palette filter (drives its opacity in the palette).</summary>
+    public NodeMatch Match { get; }
+
+    /// <summary>The entry's opacity in the palette: full for a strong match, dimmed for a weak (description-only) one.</summary>
+    public double Opacity => Match == NodeMatch.Weak ? PaletteDimOpacity : 1.0;
+}
+
+/// <summary>
+/// Maps a palette entry's <see cref="NodeMatch"/> to a <see cref="Visibility"/>: a node that matches
+/// nothing (None) is hidden from the palette; a weak (description-only) or strong match is shown (the
+/// weak tier is additionally dimmed via the entry's <see cref="NodeGroupEntry.Opacity"/>).
+/// </summary>
+public sealed class NodeMatchToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is NodeMatch match && match == NodeMatch.None ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
 }

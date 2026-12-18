@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:StrataGraph"
+        xmlns:vm="clr-namespace:StrataGraph.ViewModels"
         xmlns:controls="clr-namespace:StrataGraph.Controls"
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
         xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
@@ -15,6 +16,7 @@
     </mah:MetroWindow.InputBindings>
     <mah:MetroWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <vm:NodeMatchToVisibilityConverter x:Key="NodeMatchToVis" />
 
         <!-- Cohesive dark control theme (MahApps Dark.Blue aware) so standard WPF controls
              don't fall back to the default light "black-on-white" chrome in the dark window. -->
@@ -452,29 +454,56 @@
                         <iconPacks:PackIconMaterial Kind="Puzzle" Width="26" Height="26" Margin="0,10" />
                     </TabItem.Header>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
-                        <ItemsControl ItemsSource="{Binding NodeGroups}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Opacity="0.85" Margin="2,8,2,4"/>
-                                        <ItemsControl ItemsSource="{Binding NodeTypes}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Button Margin="0,0,0,6" HorizontalAlignment="Stretch"
-                                                            Command="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding Type}">
-                                                        <StackPanel>
-                                                            <TextBlock Text="{Binding Display}" FontWeight="SemiBold" />
-                                                            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.7" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel>
+                            <!-- Palette filter: a text box pinned to the top of the list. Typing filters the
+                                 nodes below — a category or name match shows the node in full, a description-only
+                                 match shows it dimmed (75% opacity), and a non-match hides it (and its category
+                                 header, when the whole category is filtered out). -->
+                            <Grid Margin="2,2,2,6">
+                                <TextBox x:Name="paletteFilterBox"
+                                         Text="{Binding PaletteFilter, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Filter the node palette by category, name or description" />
+                                <TextBlock Text="Filter nodes…" IsHitTestVisible="False" FontSize="12"
+                                           Foreground="{DynamicResource MahApps.Brushes.Gray3}"
+                                           VerticalAlignment="Center" Margin="8,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=paletteFilterBox}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding NodeGroups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="13" Opacity="0.85" Margin="2,8,2,4"/>
+                                            <ItemsControl ItemsSource="{Binding NodeTypes}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Margin="0,0,0,6" HorizontalAlignment="Stretch"
+                                                                Opacity="{Binding Opacity}"
+                                                                Visibility="{Binding Match, Converter={StaticResource NodeMatchToVis}}"
+                                                                Command="{Binding DataContext.AddNodeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding Type}">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Display}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Opacity="0.7" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </ScrollViewer>
                 </TabItem>
 
