@@ -16,23 +16,41 @@ public sealed class TerImportNode : Node
     public override object? GetContentFingerprint()
     {
         var path = GetValue<string>("path");
-        if (string.IsNullOrWhiteSpace(path))
-            return "empty-path";
-        var info = new FileInfo(path);
-        return info.Exists ? (info.LastWriteTimeUtc, info.Length) : "missing-file";
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? (info.LastWriteTimeUtc, info.Length) : "missing-file";
+        }
+        // A stream source has no stable on-disk identity; key off whether one is present so a cache entry
+        // distinguishes "stream supplied" from "nothing supplied".
+        return GetValue<Types.StreamValue>("stream") is not null ? "stream" : "empty";
     }
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
-        var path = ctx.GetInput<string>("path");
-        if (string.IsNullOrWhiteSpace(path))
-            throw new NodeConfigurationException(this, "The 'path' input is empty.");
-        if (!File.Exists(path))
-            throw new NodeConfigurationException(this, $"TER file not found: {path}");
+        // Resolve the source: a file path wins when present, otherwise a stream, otherwise there is no input.
+        // (A Standard In source is null in UI mode, so the stream check is last — see StreamValue/StandardStreams.)
+        var path = ctx.TryGetInput<string>("path", out var p) ? p : null;
+        byte[]? data = null;
+        Stream? stream = null;
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            if (!File.Exists(path))
+                throw new NodeConfigurationException(this, $"TER file not found: {path}");
+            data = File.ReadAllBytes(path);
+        }
+        else if (ctx.TryGetInput<Types.StreamValue>("stream", out var streamValue) && streamValue is { } sv && sv.HasContent)
+        {
+            stream = sv.Stream;
+        }
+        else
+        {
+            throw new NodeConfigurationException(this, "No TER input: neither a 'path' nor a 'stream' was provided.");
+        }
 
         var task = Task.Run(() =>
         {
-            var ter = TerFileBase.Read(path);
+            var ter = stream is not null ? TerFileBase.Read(stream) : TerFileBase.Read(data!);
             cancellation.ThrowIfCancellationRequested();
             return BuildOutputs(ter);
         }, cancellation);
@@ -144,6 +162,7 @@ public sealed class TerImportNodeType : NodeType
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = false, Filter = "TER files (*.ter)|*.ter|All files (*.*)|*.*" }, "Path to the .TER file."),
+        PortSpec.Any("stream", "An alternative to 'path': a stream of TER bytes (e.g. from a Standard In source)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]

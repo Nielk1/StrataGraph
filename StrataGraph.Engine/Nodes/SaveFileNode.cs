@@ -15,16 +15,34 @@ public sealed class SaveFileNode : Node
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
-        var content = ctx.GetInput<ISavable>("content");
+        // Resolve the payload: an explicit stream wins when present, otherwise a savable ISavable content.
+        // A stream is converted to bytes the same way an ISavable is, so the write path is identical.
+        byte[] bytes;
+        string? suggestedExtension = null;
+        if (ctx.TryGetInput<Types.StreamValue>("stream", out var streamValue) && streamValue is { } sv)
+        {
+            using var buffer = new MemoryStream();
+            sv.Stream.CopyTo(buffer);
+            bytes = buffer.ToArray();
+        }
+        else if (ctx.TryGetInput<ISavable>("content", out var content) && content is not null)
+        {
+            bytes = content.ToBytes();
+            suggestedExtension = content.SuggestedExtension;
+        }
+        else
+        {
+            throw new NodeConfigurationException(this, "Neither a 'stream' nor a savable 'content' input was provided.");
+        }
+
         var path = ctx.GetInput<string>("path");
         if (string.IsNullOrWhiteSpace(path))
             throw new NodeConfigurationException(this, "The 'path' input is empty.");
 
         // If the caller gave no extension, apply the payload's conventional one (e.g. ".ter").
-        if (string.IsNullOrEmpty(Path.GetExtension(path)) && !string.IsNullOrEmpty(content.SuggestedExtension))
-            path = path + "." + content.SuggestedExtension;
+        if (string.IsNullOrEmpty(Path.GetExtension(path)) && !string.IsNullOrEmpty(suggestedExtension))
+            path = path + "." + suggestedExtension;
 
-        var bytes = content.ToBytes();
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
@@ -57,6 +75,7 @@ public sealed class SaveFileNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
+        PortSpec.Any("stream", "An alternative to 'content': a stream of bytes to write (a fire hose)."),
         new PortSpec("content", typeof(ISavable), "The savable content to write (e.g. a serialized .TER file)."),
         new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = true, Filter = "All files (*.*)|*.*" }, "Output file path."),
     };

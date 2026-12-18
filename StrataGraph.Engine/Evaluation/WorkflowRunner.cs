@@ -14,6 +14,12 @@ public sealed class RunResult
     /// <summary>The workflow's named outputs, keyed by each <see cref="INamedOutputNodeType"/> node's name.</summary>
     public Dictionary<string, object?> Outputs { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>How many nodes ended <see cref="NodeStatus.Failed"/> (red) — a node threw or was forced red.</summary>
+    public int FailedNodes { get; internal set; }
+
+    /// <summary>How many nodes ended <see cref="NodeStatus.Nulled"/> (blue) — they ran but produced nothing usable.</summary>
+    public int NulledNodes { get; internal set; }
+
     public bool Success => Errors.Count == 0;
 }
 
@@ -74,10 +80,18 @@ public static class WorkflowRunner
             {
                 await evaluator.PullNodeAsync(node, cancellation).ConfigureAwait(false);
                 result.RanNodes++;
+                // Tally the display outcome the evaluator settled on (an explicit node mark wins over the
+                // default heuristic), so a host can map red/blue to its own exit-code policy.
+                switch (node.Status)
+                {
+                    case NodeStatus.Failed: result.FailedNodes++; break;
+                    case NodeStatus.Nulled: result.NulledNodes++; break;
+                }
             }
             catch (Exception ex)
             {
                 result.Errors.Add($"'{node.Id}': {ex.GetBaseException().Message}");
+                result.FailedNodes++;
             }
         }
 

@@ -47,13 +47,19 @@ public sealed class CliRunner
         var problems = new List<string>();
         var inputs = BindInputs(graph, arguments, problems);
         var result = WorkflowRunner.RunAsync(graph, inputs, cancellation).GetAwaiter().GetResult();
-        return new CliRunResult(result, problems);
+        // Output-direction arguments (--out:/--o:) name the workflow outputs the caller wants surfaced;
+        // an empty set means "surface every named output" (decided by the host, in Program.cs).
+        var requestedOutputs = arguments.Where(a => a.Direction == ArgumentDirection.Output)
+                                        .Select(a => a.Name)
+                                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return new CliRunResult(result, problems, requestedOutputs);
     }
 
     /// <summary>
-    /// Binds each argument to the workflow's same-named global, coercing the raw string to the global's
-    /// declared type. A name that matches no global, or a value that will not parse, is recorded in
-    /// <paramref name="problems"/> rather than thrown.
+    /// Binds each <see cref="ArgumentDirection.Input"/> argument to the workflow's same-named global, coercing
+    /// the raw string to the global's declared type. A name that matches no global, or a value that will not
+    /// parse, is recorded in <paramref name="problems"/> rather than thrown. Output-direction arguments are
+    /// ignored here — they request outputs, they never bind a global.
     /// </summary>
     private static Dictionary<string, object?> BindInputs(
         Graph graph, IReadOnlyList<GlobalArgumentParser.Argument> arguments, List<string> problems)
@@ -61,6 +67,8 @@ public sealed class CliRunner
         var inputs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         foreach (var argument in arguments)
         {
+            if (argument.Direction != ArgumentDirection.Input)
+                continue; // output-direction arguments request outputs; they are not global bindings
             var global = graph.Globals.FirstOrDefault(g => string.Equals(g.Name, argument.Name, StringComparison.OrdinalIgnoreCase));
             if (global is null)
             {
@@ -102,5 +110,12 @@ public sealed class CliRunner
     private readonly record struct ParseFailure(string Message);
 }
 
-/// <summary>A <see cref="CliRunner.Run"/> outcome: the engine's run result plus any argument-binding problems.</summary>
-public readonly record struct CliRunResult(RunResult Run, IReadOnlyList<string> Problems);
+/// <summary>
+/// A <see cref="CliRunner.Run"/> outcome: the engine's run result, any argument-binding problems, and the
+/// set of output names the caller requested (an <c>--out:</c>/<c>--o:</c> argument). An empty requested set
+/// means "surface every named output".
+/// </summary>
+public readonly record struct CliRunResult(
+    RunResult Run,
+    IReadOnlyList<string> Problems,
+    IReadOnlySet<string> RequestedOutputs);

@@ -26,6 +26,7 @@ public class StandardNodesTests
             "image.decompose", "image.preview", "image.save", "file.save",
             "string.convert", "string.preview",
             "meta.note", "meta.output",
+            "io.stdin", "io.stream.hascontent", "io.stream.save",
             "split.vector2d[,].int16[,]", "compose.vector2d[,].int16[,]",
             "split.vector3d[,].int16[,]", "compose.vector3d[,].int16[,]",
             "split.vector4d[,].int16[,]", "compose.vector4d[,].int16[,]",

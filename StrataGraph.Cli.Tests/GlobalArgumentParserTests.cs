@@ -93,4 +93,55 @@ public class GlobalArgumentParserTests
     {
         Assert.Empty(GlobalArgumentParser.Parse(Array.Empty<string>()));
     }
+
+    [Fact]
+    public void Parse_BareName_IsAnInput()
+    {
+        // A bare --name is an input binding (backward compatible).
+        var args = GlobalArgumentParser.Parse(new[] { "--threshold=42" });
+        Assert.Single(args);
+        Assert.Equal(ArgumentDirection.Input, args[0].Direction);
+        Assert.Equal("threshold", args[0].Name);
+    }
+
+    [Fact]
+    public void Parse_InAndIPrefixes_AreInputs()
+    {
+        var args = GlobalArgumentParser.Parse(new[] { "--in:name=1", "--i:other=2" });
+        Assert.Equal(2, args.Count);
+        Assert.All(args, a => Assert.Equal(ArgumentDirection.Input, a.Direction));
+        Assert.Equal("name", args[0].Name);
+        Assert.Equal("other", args[1].Name);
+    }
+
+    [Fact]
+    public void Parse_OutAndOPrefixes_AreOutputs()
+    {
+        var args = GlobalArgumentParser.Parse(new[] { "--out:result=ignored", "--o:other=ignored" });
+        Assert.Equal(2, args.Count);
+        Assert.All(args, a => Assert.Equal(ArgumentDirection.Output, a.Direction));
+        Assert.Equal("result", args[0].Name);
+        Assert.Equal("other", args[1].Name);
+    }
+
+    [Fact]
+    public void Parse_PrefixIsCaseInsensitive()
+    {
+        var args = GlobalArgumentParser.Parse(new[] { "--IN:name=1", "--Out:result=2", "--I:x=3", "--O:y=4" });
+        Assert.Equal(4, args.Count);
+        Assert.Equal(ArgumentDirection.Input, args[0].Direction);
+        Assert.Equal(ArgumentDirection.Output, args[1].Direction);
+        Assert.Equal(ArgumentDirection.Input, args[2].Direction);
+        Assert.Equal(ArgumentDirection.Output, args[3].Direction);
+    }
+
+    [Fact]
+    public void Parse_UnrecognisedPrefix_KeepsNameVerbatim()
+    {
+        // An unrecognised prefix is not stripped — the whole token (minus --) is the name (defensive).
+        var args = GlobalArgumentParser.Parse(new[] { "--xyz:name=1" });
+        Assert.Single(args);
+        Assert.Equal(ArgumentDirection.Input, args[0].Direction);
+        Assert.Equal("xyz:name", args[0].Name);
+    }
 }
