@@ -236,15 +236,18 @@ public partial class NodeCanvas : UserControl
     }
 
     /// <summary>
-    /// The centre of a port, measured from its actual rendered pin element when it has been laid
-    /// out; before first layout (fall back to the raw node origin) so early geometry stays finite.
+    /// The centre of a port, in <b>world</b> (viewport-local) coordinates — the same space the wire
+    /// paths live in — measured from the actual rendered pin element when it has been laid out.
+    /// Measuring against the viewport (not the control) is what keeps the wires from being pan/zoomed
+    /// twice: the wire layer sits inside the transformed viewport, so anchors must be in its local space.
+    /// Before first layout (fall back to the raw node origin) so early geometry stays finite.
     /// </summary>
     private Point Anchor(ObservablePort port)
     {
         if (_pinElements.TryGetValue(port, out var pin)
             && pin.ActualWidth > 0 && pin.ActualHeight > 0)
         {
-            var topLeft = pin.TranslatePoint(new Point(0, 0), this);
+            var topLeft = pin.TranslatePoint(new Point(0, 0), viewport);
             if (topLeft is { } origin)
                 return new Point(origin.X + pin.ActualWidth / 2.0, origin.Y + pin.ActualHeight / 2.0);
         }
