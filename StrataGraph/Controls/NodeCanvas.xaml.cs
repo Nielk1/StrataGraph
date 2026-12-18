@@ -24,7 +24,7 @@ public partial class NodeCanvas : UserControl
 {
     // --- node geometry (kept deterministic so connection anchors line up with the rendered pins) ---
     private const double MinNodeWidth = 200;  // a node's default size is its minimum (it can only widen)
-    private const double GripWidth = 8;       // width of the right-edge resize handle
+    private const double GripWidth = 12;      // width of the right-edge resize handle (pure hit zone; no visual cost)
     private const double PinColumnWidth = 16; // column holding a pin; its centre is the connection anchor
     private const double HeaderHeight = 30;
     private const double RowHeight = 24;
@@ -457,18 +457,24 @@ public partial class NodeCanvas : UserControl
             content.Children.Add(divider);
         }
 
-        // Outer: the content plus a thin right-edge resize grip.
+        // Outer: the content plus the right-edge resize grip. The grip's COLUMN is zero-width so the
+        // content layout stays symmetric (input and output pins straddle their edges identically); the
+        // grip element itself is GripWidth wide and overflows that cell to the LEFT (negative left
+        // margin) so it lies exactly on the node's edge as a pure hit zone. A zero-width cell would
+        // otherwise collapse the grip to a 0×0 arrange rect and make it un-hit-testable, so its width is
+        // fixed and only the margin pulls it onto the edge. It is added BEFORE the content, so the pin
+        // panels render on top of it and always win a press — the grip only catches presses on the bare
+        // edge between pins.
         var outer = new Grid();
         outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GripWidth) });
-
-        Grid.SetColumn(content, 0);
-        outer.Children.Add(content);
+        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });
 
         var grip = new Thumb
         {
             Width = GripWidth,
+            Margin = new Thickness(-GripWidth, 0, 0, 0), // overflow the zero-width cell onto the node's edge
             Cursor = Cursors.SizeWE,
+            Background = Brushes.Transparent, // hit-testable even if the theme strips the template
             Tag = node,
             ToolTip = "Drag to resize width",
             Template = InvisibleGripTemplate(),
@@ -476,6 +482,9 @@ public partial class NodeCanvas : UserControl
         grip.DragDelta += OnResizeGripDragDelta;
         Grid.SetColumn(grip, 1);
         outer.Children.Add(grip);
+
+        Grid.SetColumn(content, 0);
+        outer.Children.Add(content);
 
         // Content-box selection: the outer "shell" reserves a constant-thickness ring (so the node's
         // content never shifts when selected — only the ring's colour changes); the inner "body"
@@ -486,8 +495,17 @@ public partial class NodeCanvas : UserControl
             BorderBrush = NormalBrush,
             BorderThickness = new Thickness(NodeBodyBorder),
             CornerRadius = new CornerRadius(5),
-            Child = outer
         };
+        // The grip lives inside the body, so the body's corner radius would clip it away. A transparent
+        // host frame between the two keeps the grip hit-testable and lets it overflow the rounded corner
+        // (hit-testing ignores the corner clipping). The body still carries all the node-drag handlers
+        // and paints its border on top of the grip, so nothing visible is affected.
+        var nodeHost = new Border
+        {
+            Background = Brushes.Transparent,
+            Child = outer,
+        };
+        body.Child = nodeHost;
         _statusChrome[node] = (body, statusDot);
 
         // Text Notes are height-resizable: a thin bottom-edge grip below the body, with the comment
@@ -728,7 +746,8 @@ public partial class NodeCanvas : UserControl
         // sticks halfway out and the wire (whose endpoint is the pin's centre) visibly meets the plug
         // instead of disappearing behind the node body. The shift is derived from the same constants
         // that place the content grid, and because Anchor() measures these real elements, the wire
-        // endpoints / drop hit-tests / drag preview all follow automatically.
+        // endpoints / drop hit-tests / drag preview all follow automatically. The grip's column is
+        // zero-width (see BuildNodeChrome), so inputs and outputs straddle symmetrically.
         double edgeShift = -(BodyInset + PinHitDiameter / 2.0);
         content.HorizontalAlignment = port.IsInput ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         content.VerticalAlignment = VerticalAlignment.Center;
@@ -771,9 +790,10 @@ public partial class NodeCanvas : UserControl
 
     /// <summary>
     /// A completely invisible grip: a transparent hit target so the strip is still grabbable
-    /// (and shows the SizeWE cursor) without painting anything. Used for the node's right-edge
-    /// resize handle, which lives exactly on the node's border where the output pins now straddle
-    /// the edge — a visible marker there would collide with the pin circles.
+    /// (and shows the SizeWE cursor) without painting anything. The app merges MahApps.Metro theme
+    /// dictionaries app-wide, which restyle the default Thumb — so an explicit template is REQUIRED
+    /// for the grip to be hit-testable at all. Used for the node's right-edge resize handle, which
+    /// lives exactly on the node's border where the output pins straddle the edge.
     /// </summary>
     private static ControlTemplate InvisibleGripTemplate()
     {
