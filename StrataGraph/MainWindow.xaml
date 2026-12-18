@@ -589,6 +589,8 @@
                             <Button Content="Delete" Padding="8,3" Margin="0,0,6,6" Command="{Binding DeleteFromRegistryCommand}" />
                             <Button Content="Refresh" Padding="8,3" Margin="0,0,6,6" Command="{Binding RefreshRegistryCommand}" />
                             <Button Content="Open folder" Padding="8,3" Margin="0,0,6,6" Command="{Binding OpenRegistryFolderCommand}" />
+                            <Button Content="⧉ Box as node" Padding="8,3" Margin="0,0,6,6" ToolTip="Box the selected registry workflow as a reusable node in the current graph"
+                                    Command="{Binding BoxSelectedWorkflowAsNodeCommand}" CommandParameter="{Binding SelectedSavedWorkflow}" />
                         </WrapPanel>
                     </StackPanel>
                 </TabItem>

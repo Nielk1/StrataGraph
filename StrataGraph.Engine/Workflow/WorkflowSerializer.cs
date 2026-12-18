@@ -39,6 +39,8 @@ public static class WorkflowSerializer
     {
         public string Id { get; set; } = "";
         public string Type { get; set; } = "";
+        /// <summary>For a workflow-node (sub-workflow) node: the id of the boxed workflow, resolved through the deserialize hook.</summary>
+        public string? Workflow { get; set; }
         public float X { get; set; }
         public float Y { get; set; }
         public float Width { get; set; } = 200f;
@@ -80,6 +82,10 @@ public static class WorkflowSerializer
                 Height = node.Height,
                 SplitRatio = node.SplitRatio,
             };
+            // A workflow-node's per-instance type is not in the registry; record the boxed workflow's id so
+            // a load can re-materialize its shape through the ResolveNode hook.
+            if (node.Type is IWorkflowReference reference)
+                nodeDoc.Workflow = reference.ReferencedWorkflowId;
             if (node is TextNode textNode)
                 nodeDoc.Text = textNode.Text;
             foreach (var spec in node.Type.Inputs)
@@ -107,7 +113,13 @@ public static class WorkflowSerializer
     /// <paramref name="reportError"/> and skipped, so a workflow saved against an older node set
     /// still opens when a node's plugs have since changed.
     /// </summary>
-    public static Graph Deserialize(string json, NodeRegistry registry, Action<string>? reportError = null)
+    /// <param name="resolveNode">
+    /// Optional hook that reconstructs node types the registry does not know — e.g. a workflow-node's
+    /// per-instance type, re-materialized from the boxed workflow's id (the stored <c>Workflow</c> field).
+    /// Return null to fall back to the registry (and its "unknown type" report); a non-null node replaces
+    /// the registry lookup entirely. Null (the default) preserves the pre-workflow-node behaviour.
+    /// </param>
+    public static Graph Deserialize(string json, NodeRegistry registry, Action<string>? reportError = null, Func<string, Node?>? resolveNode = null)
     {
         if (json is null) throw new ArgumentNullException(nameof(json));
         if (registry is null) throw new ArgumentNullException(nameof(registry));
@@ -143,12 +155,14 @@ public static class WorkflowSerializer
                 Report("A node is missing its id; it was skipped.");
                 continue;
             }
-            if (!registry.Contains(nodeDoc.Type))
+            // A workflow-node's per-instance type is not in the registry: let the host hook re-materialize
+            // it from the boxed workflow's id. Null falls back to the registry (and its unknown-type report).
+            var node = resolveNode?.Invoke(nodeDoc.Type) ?? (registry.Contains(nodeDoc.Type) ? registry.Get(nodeDoc.Type).Create() : null);
+            if (node is null)
             {
                 Report($"Node '{nodeDoc.Id}' has unknown type '{nodeDoc.Type}'; it was skipped.");
                 continue;
             }
-            var node = registry.Get(nodeDoc.Type).Create();
             node.Id = nodeDoc.Id;
             node.Position = new PointF(nodeDoc.X, nodeDoc.Y);
             node.Width = nodeDoc.Width;
@@ -185,7 +199,8 @@ public static class WorkflowSerializer
 
     public static void Save(Graph graph, string path) => File.WriteAllText(path, Serialize(graph));
 
-    public static Graph Load(string path, NodeRegistry registry, Action<string>? reportError = null) => Deserialize(File.ReadAllText(path), registry, reportError);
+    public static Graph Load(string path, NodeRegistry registry, Action<string>? reportError = null, Func<string, Node?>? resolveNode = null)
+        => Deserialize(File.ReadAllText(path), registry, reportError, resolveNode);
 
     private static bool TryResolveEndpoint(string? endpoint, Graph graph, out Port port, bool expectInput)
     {
