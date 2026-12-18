@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Presentation;
@@ -95,6 +96,10 @@ public partial class NodeCanvas : UserControl
     // Each node's status chrome (the tintable body + its header status dot), updated on run-status changes.
     private readonly Dictionary<ObservableNode, (Border Body, Ellipse Dot)> _statusChrome = new();
 
+    // Every rendered pin (hit target), keyed by its port. Wire endpoints and drop hit-testing
+    // measure against these live elements, so they can never drift from the visual tree.
+    private readonly Dictionary<ObservablePort, Ellipse> _pinElements = new();
+
     /// <summary>
     /// Resolves the current image (its "image" output) for an Image Preview node. Set by the host
     /// (e.g. backed by a <c>GraphEvaluator</c> cache); null means "no images available yet".
@@ -113,6 +118,10 @@ public partial class NodeCanvas : UserControl
     public NodeCanvas()
     {
         InitializeComponent();
+        // Wires are anchored against the *rendered* pin elements, so re-anchor after each layout
+        // pass (first show, window resize, any visual change) — this is what keeps the geometry honest.
+        Loaded += (s, e) => ScheduleAnchorRefresh();
+        SizeChanged += (s, e) => ScheduleAnchorRefresh();
     }
 
     /// <summary>The workflow to render. Setting it rebinds all visuals and change subscriptions.</summary>
@@ -146,6 +155,7 @@ public partial class NodeCanvas : UserControl
         {
             foreach (var node in canvas._graph.Nodes) canvas.AddNodeVisual(node);
             foreach (var connection in canvas._graph.Connections) canvas.AddConnectionVisual(connection);
+            canvas.ScheduleAnchorRefresh();
         }
     }
 
@@ -214,6 +224,8 @@ public partial class NodeCanvas : UserControl
         _nodeVisuals.Remove(node);
         _previewThumbs.Remove(node);
         _statusChrome.Remove(node);
+        foreach (var port in node.Inputs) _pinElements.Remove(port);
+        foreach (var port in node.Outputs) _pinElements.Remove(port);
     }
 
     private void RemoveConnectionVisual(ObservableConnection connection)
@@ -223,17 +235,26 @@ public partial class NodeCanvas : UserControl
         _connectionVisuals.Remove(connection);
     }
 
-    /// <summary>Canvas-space center of a port, matching where its pin is drawn.</summary>
-    private static Point Anchor(ObservablePort port)
+    /// <summary>
+    /// The centre of a port, measured from its actual rendered pin element when it has been laid
+    /// out; before first layout (fall back to the raw node origin) so early geometry stays finite.
+    /// </summary>
+    private Point Anchor(ObservablePort port)
     {
-        var node = port.Node;
-        // Image Preview nodes carry a thumbnail strip under the header; the pins sit below it.
-        double header = HeaderHeight + (IsImagePreview(node) ? ImageThumbRow : 0);
-        double y = node.Y + BodyInset + header + port.Index * RowHeight + RowHeight / 2.0;
-        double x = port.IsInput
-            ? node.X + BodyInset + PinColumnWidth / 2.0
-            : node.X + node.Width - BodyInset - GripWidth - PinColumnWidth / 2.0;
-        return new Point(x, y);
+        if (_pinElements.TryGetValue(port, out var pin)
+            && pin.ActualWidth > 0 && pin.ActualHeight > 0)
+        {
+            var topLeft = pin.TranslatePoint(new Point(0, 0), this);
+            if (topLeft is { } origin)
+                return new Point(origin.X + pin.ActualWidth / 2.0, origin.Y + pin.ActualHeight / 2.0);
+        }
+        return new Point(port.Node.X, port.Node.Y);
+    }
+
+    /// <summary>Re-anchors every rendered wire once, after the visual tree has measured and arranged.</summary>
+    private void ScheduleAnchorRefresh()
+    {
+        Dispatcher.BeginInvoke(new Action(RefreshConnections), DispatcherPriority.Loaded);
     }
 
     /// <summary>Converts a point in the (untransformed) clip grid space to world/canvas space.</summary>
@@ -684,6 +705,7 @@ public partial class NodeCanvas : UserControl
         hit.MouseMove += OnPinMouseMove;
         hit.MouseLeftButtonUp += OnPinMouseUp;
         content.Children.Add(hit);
+        _pinElements[port] = hit;
 
         var pin = new Ellipse
         {
@@ -781,7 +803,7 @@ public partial class NodeCanvas : UserControl
         return path;
     }
 
-    private static void UpdateConnectionPath(Path path, ObservableConnection connection)
+    private void UpdateConnectionPath(Path path, ObservableConnection connection)
     {
         var s = Anchor(connection.Source);
         var t = Anchor(connection.Target);
@@ -972,12 +994,17 @@ public partial class NodeCanvas : UserControl
             if (_graph is not null)
                 foreach (var c in _graph.Connections)
                     if (ReferenceEquals(c.Target, port)) { conn = c; break; }
-            if (conn is null) return;                   // an unconnected input has no wire to move
-            _connectTarget = port;                      // the input whose wire is being moved
-            _connectSource = conn.Source;               // its source output — the anchor and re-attach point
-            _dragConnection = conn;
-            if (_connectionVisuals.TryGetValue(conn, out var dragVisual))
-                dragVisual.Stroke = ConnectionDraggingBrush;   // flag the existing wire we're moving
+            _connectTarget = port;                       // the input this drag is aimed at
+            if (conn is not null)
+            {
+                // Moving an existing wire from its input end: re-attach it onto another input (or erase it).
+                _connectSource = conn.Source;            // its source output — the anchor and re-attach point
+                _dragConnection = conn;
+                if (_connectionVisuals.TryGetValue(conn, out var dragVisual))
+                    dragVisual.Stroke = ConnectionDraggingBrush;   // flag the existing wire we're moving
+            }
+            // else: a fresh connection from an (unconnected) input end — the source output is chosen by where
+            // the drag is dropped, so a wire can be drawn in either direction.
         }
         else
         {
@@ -1012,16 +1039,16 @@ public partial class NodeCanvas : UserControl
 
         if (_graph is not null)
         {
-            if (_connectTarget is not null)
+            if (_dragConnection is not null && _connectSource is not null && _connectTarget is not null)
             {
-                // Input-originated: move this input's existing wire (from its source output) onto another
-                // input, or drop it on empty space to erase the link. The source output stays put.
+                // Moving an existing wire (from either end): re-attach it onto a different input, or drop it on
+                // empty space to erase the link. The source output stays put.
                 var target = FindInputPortNear(ToCanvas(e.GetPosition(clip)));
                 if (target is null)
                 {
                     _graph.Disconnect(_connectTarget);                       // empty drop erases the wire
                 }
-                else if (!ReferenceEquals(target, _connectTarget) && _connectSource is not null)
+                else if (!ReferenceEquals(target, _connectTarget))
                 {
                     try
                     {
@@ -1038,6 +1065,17 @@ public partial class NodeCanvas : UserControl
                 if (target is not null)
                 {
                     try { _graph.Connect(_connectSource, target); }
+                    catch { /* type mismatch or cycle: the engine rejected it; discard the preview */ }
+                }
+            }
+            else if (_connectTarget is not null)
+            {
+                // Input-originated (from an unconnected input): drop on an output to create the connection;
+                // otherwise discard. This lets a wire be drawn from the input end as well as the output end.
+                var source = FindOutputPortNear(ToCanvas(e.GetPosition(clip)));
+                if (source is not null && source.IsOutput)
+                {
+                    try { _graph.Connect(source, _connectTarget); }
                     catch { /* type mismatch or cycle: the engine rejected it; discard the preview */ }
                 }
             }
@@ -1060,8 +1098,10 @@ public partial class NodeCanvas : UserControl
 
     private void UpdateConnectPreview(Point clipPoint)
     {
-        if (_connectPreview is null || _connectSource is null) return;
-        var s = Anchor(_connectSource);
+        if (_connectPreview is null) return;
+        var anchor = _connectSource is not null ? _connectSource : _connectTarget;
+        if (anchor is null) return;
+        var s = Anchor(anchor);
         var t = ToCanvas(clipPoint);
         var dx = Math.Max(40, Math.Abs(t.X - s.X) * 0.5);
         var geo = new StreamGeometry();
@@ -1082,6 +1122,30 @@ public partial class NodeCanvas : UserControl
         foreach (var node in _graph.Nodes)
         {
             foreach (var port in node.Inputs)
+            {
+                var a = Anchor(port);
+                double distance = (a.X - canvasPoint.X) * (a.X - canvasPoint.X)
+                                + (a.Y - canvasPoint.Y) * (a.Y - canvasPoint.Y);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = port;
+                }
+            }
+        }
+        const double hitRadius = 14;
+        return bestDistance <= hitRadius * hitRadius ? best : null;
+    }
+
+    /// <summary>The nearest output port within the drop radius (so a wire can be drawn from an input end).</summary>
+    private ObservablePort? FindOutputPortNear(Point canvasPoint)
+    {
+        if (_graph is null) return null;
+        ObservablePort? best = null;
+        double bestDistance = double.MaxValue;
+        foreach (var node in _graph.Nodes)
+        {
+            foreach (var port in node.Outputs)
             {
                 var a = Anchor(port);
                 double distance = (a.X - canvasPoint.X) * (a.X - canvasPoint.X)

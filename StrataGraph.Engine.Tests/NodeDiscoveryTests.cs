@@ -18,8 +18,8 @@ public class NodeDiscoveryTests
             "AndNodeType", "CoalesceNodeType", "EqualNodeType", "GreaterNodeType", "GreaterOrEqualNodeType",
             "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType", "LessNodeType", "LessOrEqualNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "SaveImageNodeType", "StringPreviewNodeType",
-            "TerExportNodeType", "TerImportNodeType", "TextNodeType",
+            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "SaveFileNodeType", "SaveImageNodeType", "StringPreviewNodeType",
+            "TerImportNodeType", "TerSerializeNodeType", "TextNodeType",
             "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType", "XorNodeType",
         }, names);
     }
@@ -37,9 +37,9 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 26 discovered singletons (the original 16 + the 9 rank-agnostic logic/comparison nodes: And, Or,
+        // 27 discovered singletons (the original 16 + the 9 rank-agnostic logic/comparison nodes: And, Or,
         // Xor, Equal, Not Equal, Less Than, Less Than Or Equal, Greater Than, Greater Than Or Equal
-        // + the Output node that designates a workflow's named outputs)
+        // + the Output node that designates a workflow's named outputs + the generic Save File node)
         // + 10 value nodes (string/int/float/bool + the six enums in use)
         // + 6 extents + 6 scalar + 6 RGB24 + 6 RGBA32 rasterizers + 6 casts — one per element type
         //   in use (byte, short, int, UInt4, float, and now uint: the bit packers' outputs introduce
@@ -50,7 +50,7 @@ public class NodeDiscoveryTests
         // + 1 Dimensions node (dimensions2, for the 2-D arrays the built-ins use)
         // + 42 math nodes (7 operations x 6 element types in use: Add/Subtract/Multiply/Divide/Modulo/
         //   Negate/Absolute, each Any-in -> typed-out)
-        Assert.Equal(26 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42, registry.Count);
+        Assert.Equal(27 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42, registry.Count);
     }
 
     [Fact]

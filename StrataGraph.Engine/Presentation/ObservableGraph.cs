@@ -35,6 +35,7 @@ public sealed class ObservablePort : INotifyPropertyChanged
 
     public string FullName => Port.FullName;
     public bool IsInput => Port is InputPort;
+    public bool IsOutput => Port is OutputPort;
 
     /// <summary>Whether the underlying port currently has a connection.</summary>
     public bool IsConnected => Port switch

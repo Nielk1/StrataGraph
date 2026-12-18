@@ -14,7 +14,7 @@ public class StandardNodesTests
         {
             "value.string", "value.int", "value.float", "value.bool",
             "value.previewcolormode", "value.imageformat", "value.upsamplemode", "value.uvmode", "value.tilesymmetry", "value.tilescale",
-            "battlezone.ter.import", "battlezone.ter.export", "battlezone.upsample",
+            "battlezone.ter.import", "battlezone.ter.serialize", "battlezone.upsample",
             "battlezone.ter.normal.decode", "battlezone.ter.normal.encode", "battlezone.ter.normal.generate",
             "battlezone.tilescale.float",
             "null.isnull", "null.coalesce",
@@ -23,7 +23,7 @@ public class StandardNodesTests
             "rasterize.int16", "rasterize.int32", "rasterize.uint8", "rasterize.uint32", "rasterize.uint4", "rasterize.float32",
             "rasterize.rgb24.int16", "rasterize.rgb24.int32", "rasterize.rgb24.uint8", "rasterize.rgb24.uint32", "rasterize.rgb24.uint4", "rasterize.rgb24.float32",
             "rasterize.rgba32.int16", "rasterize.rgba32.int32", "rasterize.rgba32.uint8", "rasterize.rgba32.uint32", "rasterize.rgba32.uint4", "rasterize.rgba32.float32",
-            "image.decompose", "image.preview", "image.save",
+            "image.decompose", "image.preview", "image.save", "file.save",
             "string.convert", "string.preview",
             "meta.note", "meta.output",
             "split.vector2d[,].int16[,]", "compose.vector2d[,].int16[,]",

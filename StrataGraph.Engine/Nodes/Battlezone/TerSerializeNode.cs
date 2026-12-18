@@ -5,16 +5,13 @@ using StrataGraph.Engine.Types;
 
 namespace StrataGraph.Engine.Nodes.Battlezone;
 
-/// <summary>Writes a Battlezone TER file (BZ2 v0-3 or BZCC v4-6) from graph data.</summary>
-public sealed class TerExportNode : Node
+/// <summary>Serializes Battlezone TER file content (BZ2 v0-3 or BZCC v4-6) from graph data into a savable value.</summary>
+public sealed class TerSerializeNode : Node
 {
-    internal TerExportNode(NodeType type) : base(type) { }
+    internal TerSerializeNode(NodeType type) : base(type) { }
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
-        var path = ctx.GetInput<string>("path");
-        if (string.IsNullOrWhiteSpace(path))
-            throw new NodeConfigurationException(this, "The 'path' input is empty.");
         int version = ctx.GetInput<int>("version");
         if (version is < 0 or > 6)
             throw new NodeConfigurationException(this, $"Parameter 'version' must be 0-6 (got {version}).");
@@ -169,19 +166,16 @@ public sealed class TerExportNode : Node
                         ter.LayerConfig[layer][tileRows - 1 - y, x] = config;
                     }
             }
-            var dir = Path.GetDirectoryName(Path.GetFullPath(path!));
-            if (!string.IsNullOrEmpty(dir))
-                Directory.CreateDirectory(dir);
-            ter.Write(path!);
+            return ter.WriteToBytes();
         }, cancellation);
 
-        return CompleteAsync(writeTask, path);
+        return CompleteAsync(writeTask, version);
     }
 
-    private static async ValueTask<IReadOnlyDictionary<string, object?>> CompleteAsync(Task writeTask, string path)
+    private static async ValueTask<IReadOnlyDictionary<string, object?>> CompleteAsync(Task<byte[]> writeTask, int version)
     {
-        await writeTask.ConfigureAwait(false);
-        return new Dictionary<string, object?>(StringComparer.Ordinal) { ["file"] = path };
+        var bytes = await writeTask.ConfigureAwait(false);
+        return new Dictionary<string, object?>(StringComparer.Ordinal) { ["data"] = new TerContent(bytes, version) };
     }
 
     private static void Copy<T>(T[,] source, T[,] destination)
@@ -207,14 +201,14 @@ public sealed class TerExportNode : Node
 
 }
 
-/// <summary>The "battlezone.ter.export" node type.</summary>
+/// <summary>The "battlezone.ter.serialize" node type: graph data in, a savable .TER file (BZ2 or BZCC) out.</summary>
 [NodeExport]
-public sealed class TerExportNodeType : NodeType
+public sealed class TerSerializeNodeType : NodeType
 {
-    public TerExportNodeType() : base("battlezone.ter.export") { }
+    public TerSerializeNodeType() : base("battlezone.ter.serialize") { }
 
-    public override string Name => "BZ2/BZCC TER Export";
-    public override string? Description => "Writes a BZ2 (v0-3) or BZCC (v4-6) .TER file.";
+    public override string Name => "BZ2/BZCC TER Serialize";
+    public override string? Description => "Serializes a BZ2 (v0-3) or BZCC (v4-6) .TER file's content into a savable value — connect it to a Save File node to write it to disk.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
@@ -246,14 +240,13 @@ public sealed class TerExportNodeType : NodeType
         new PortSpec("scale1", typeof(TileScale[,]), "Tiling scale of layer 1 (v6 only; cluster space)."),
         new PortSpec("scale2", typeof(TileScale[,]), "Tiling scale of layer 2 (v6 only; cluster space)."),
         new PortSpec("scale3", typeof(TileScale[,]), "Tiling scale of layer 3 (v6 only; cluster space)."),
-        new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = true, Filter = "TER files (*.ter)|*.ter|All files (*.*)|*.*" }, "Output .TER file path."),
         new PortSpec("version", typeof(int), 3, new NumberEditor(), "TER version: 0-3 = BZ2, 4-6 = BZCC."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("file", typeof(string), "The path the file was written to."),
+        new PortSpec("data", typeof(ISavable), "The serialized .TER content (a savable value — feed it to a Save File node)."),
     };
 
-    public override Node Create() => new TerExportNode(this);
+    public override Node Create() => new TerSerializeNode(this);
 }

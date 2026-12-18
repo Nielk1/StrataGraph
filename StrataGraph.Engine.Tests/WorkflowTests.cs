@@ -78,15 +78,15 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", "out.ter");
-        export.SetValue("version", 6);
+        var serialize = graph.AddNode(registry["battlezone.ter.serialize"].Create());
+        serialize.SetValue("version", 6);
+        var save = graph.AddNode(registry["file.save"].Create());
+        save.SetValue("path", "out.ter");
 
         var json = WorkflowSerializer.Serialize(graph);
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
-        var rExport = restored[export.Id];
-        Assert.Equal("out.ter", rExport.GetValue<string>("path"));
-        Assert.Equal(6, rExport.GetValue<int>("version"));
+        Assert.Equal(6, restored[serialize.Id].GetValue<int>("version"));
+        Assert.Equal("out.ter", restored[save.Id].GetValue<string>("path"));
     }
 
     [Fact]

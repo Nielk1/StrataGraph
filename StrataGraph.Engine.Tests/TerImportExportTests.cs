@@ -150,8 +150,9 @@ public class TerImportExportTests : IDisposable
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", file);
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
+        var save = graph.AddNode(registry["file.save"].Create());
+        save.SetValue("path", outPath);
         export.SetValue("version", 3);
 
         graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), export.Input<Int16[,]>("height16"));
@@ -170,8 +171,10 @@ public class TerImportExportTests : IDisposable
         graph.Connect(import.Output<IPlugField2D<bool>>("sloped"), export.Input<bool[,]>("sloped"));
         graph.Connect(import.Output<IPlugField2D<byte>>("normal"), export.Input<byte[,]>("normal"));
 
+        graph.Connect(export.Output<ISavable>("data"), save.Input<ISavable>("content"));
+
         var evaluator = new GraphEvaluator(graph);
-        var written = await evaluator.PullAsync<string>(export.Output<string>("file"));
+        var written = await evaluator.PullAsync<string>(save.Output<string>("path"));
 
         Assert.Equal(outPath, written);
         Assert.True(File.Exists(outPath));
@@ -204,15 +207,17 @@ public class TerImportExportTests : IDisposable
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", file);
         var upsample = graph.AddNode(registry["battlezone.upsample"].Create());
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
+        var save = graph.AddNode(registry["file.save"].Create());
+        save.SetValue("path", outPath);
         export.SetValue("version", 6);
 
         graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), upsample.Input<Int16[,]>("height16"));
         graph.Connect(upsample.Output<float[,]>("height32"), export.Input<float[,]>("height32"));
+        graph.Connect(export.Output<ISavable>("data"), save.Input<ISavable>("content"));
 
         var evaluator = new GraphEvaluator(graph);
-        await evaluator.PullAsync<string>(export.Output<string>("file"));
+        await evaluator.PullAsync<string>(save.Output<string>("path"));
 
         var reference = (BZ2TerFile)TerFileBase.Read(file);
         var converted = (BZCCTerFile)TerFileBase.Read(outPath);
@@ -298,17 +303,19 @@ public class TerImportExportTests : IDisposable
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", file);
         var cast = graph.AddNode(registry["cast.int16"].Create());
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
+        var save = graph.AddNode(registry["file.save"].Create());
+        save.SetValue("path", outPath);
         export.SetValue("version", 3);
 
         var castIn = cast.Ports.OfType<InputPort>().Single(p => p.Name == "value");
         var castOut = cast.Ports.OfType<OutputPort>().Single(p => p.Name == "value");
         graph.Connect(import.Output<IPlugField2D<float>>("height32"), castIn);
         graph.Connect(castOut, export.Input<Int16[,]>("height16"));
+        graph.Connect(export.Output<ISavable>("data"), save.Input<ISavable>("content"));
 
         var evaluator = new GraphEvaluator(graph);
-        await evaluator.PullAsync<string>(export.Output<string>("file"));
+        await evaluator.PullAsync<string>(save.Output<string>("path"));
 
         var reference = (BZCCTerFile)TerFileBase.Read(file);
         var converted = (BZ2TerFile)TerFileBase.Read(outPath);
@@ -332,8 +339,7 @@ public class TerImportExportTests : IDisposable
         var otherImport = graph.AddNode(registry["battlezone.ter.import"].Create());
         otherImport.SetValue("path", other);
         var upsample = graph.AddNode(registry["battlezone.upsample"].Create());
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
         export.SetValue("version", 6);
 
         graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), upsample.Input<Int16[,]>("height16"));
@@ -341,7 +347,7 @@ public class TerImportExportTests : IDisposable
         graph.Connect(otherImport.Output<IPlugField2D<UInt4>>("layer0"), export.Input<UInt4[,]>("layer0"));
 
         var ex = await Record.ExceptionAsync(async () => await
-            new GraphEvaluator(graph).PullAsync<string>(export.Output<string>("file")));
+            new GraphEvaluator(graph).PullAsync<ISavable>(export.Output<ISavable>("data")));
         Assert.IsType<NodeConfigurationException>(ex);
         Assert.False(File.Exists(outPath));
     }
@@ -436,8 +442,9 @@ public class TerImportExportTests : IDisposable
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", source);
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
+        var save = graph.AddNode(registry["file.save"].Create());
+        save.SetValue("path", outPath);
         export.SetValue("version", 6);
 
         graph.Connect(import.Output<IPlugField2D<float>>("height32"), export.Input<float[,]>("height32"));
@@ -450,8 +457,9 @@ public class TerImportExportTests : IDisposable
         }
         graph.Connect(import.Output<IPlugField2D<bool>>("cliff"), export.Input<bool[,]>("cliff"));
         graph.Connect(import.Output<IPlugField2D<bool>>("water"), export.Input<bool[,]>("water"));
+        graph.Connect(export.Output<ISavable>("data"), save.Input<ISavable>("content"));
 
-        var written = await new GraphEvaluator(graph).PullAsync<string>(export.Output<string>("file"));
+        var written = await new GraphEvaluator(graph).PullAsync<string>(save.Output<string>("path"));
         Assert.Equal(outPath, written);
 
         var a = (BZCCTerFile)TerFileBase.Read(source);
@@ -474,14 +482,13 @@ public class TerImportExportTests : IDisposable
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", source);
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
         export.SetValue("version", 5);
         graph.Connect(import.Output<IPlugField2D<float>>("height32"), export.Input<float[,]>("height32"));
         graph.Connect(import.Output<IPlugField2D<UVMode>>("uvMode0"), export.Input<UVMode[,]>("uvMode0"));
 
         var ex = await Record.ExceptionAsync(async () => await
-            new GraphEvaluator(graph).PullAsync<string>(export.Output<string>("file")));
+            new GraphEvaluator(graph).PullAsync<ISavable>(export.Output<ISavable>("data")));
         Assert.IsType<NodeConfigurationException>(ex);
         Assert.False(File.Exists(outPath));
     }
@@ -496,14 +503,13 @@ public class TerImportExportTests : IDisposable
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", file);
-        var export = graph.AddNode(registry["battlezone.ter.export"].Create());
-        export.SetValue("path", outPath);
+        var export = graph.AddNode(registry["battlezone.ter.serialize"].Create());
         export.SetValue("version", 0);
         graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), export.Input<Int16[,]>("height16"));
         graph.Connect(import.Output<IPlugField2D<bool>>("water"), export.Input<bool[,]>("water"));
 
         var ex = await Record.ExceptionAsync(async () => await
-            new GraphEvaluator(graph).PullAsync<string>(export.Output<string>("file")));
+            new GraphEvaluator(graph).PullAsync<ISavable>(export.Output<ISavable>("data")));
         Assert.IsType<NodeConfigurationException>(ex);
         Assert.False(File.Exists(outPath));
     }

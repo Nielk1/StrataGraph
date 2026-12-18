@@ -68,4 +68,29 @@ public class ToStringNodeTests
         Assert.IsAssignableFrom<IStringPreviewNodeType>(registry["string.preview"]);
         Assert.Equal("Text", registry["string.convert"].Group);
     }
+
+    [Fact]
+    public async Task ToString_CanConnectTo_StringPreview()
+    {
+        // Both the "To String" output and the "String Preview" input are declared string, so they must
+        // connect (no TypeMismatch) and the preview must pass the converted text through.
+        var graph = new Graph();
+        var registry = StandardNodes.Create();
+        var src = graph.AddNode(new TestFunctionNodeType("test.src",
+            null,
+            new[] { new PortSpec("value", typeof(object)) },
+            (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+                new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = 42 })).Create());
+        var toStr = graph.AddNode(registry["string.convert"].Create());
+        var preview = graph.AddNode(registry["string.preview"].Create());
+
+        graph.Connect(src.Output<object>("value"), toStr.Input<object>("value"));
+        var conn = graph.Connect(toStr.Output<string>("text"), preview.Input<string>("text"));
+        Assert.Same(toStr, conn.SourceNode);
+        Assert.Same(preview, conn.TargetNode);
+
+        var evaluator = new GraphEvaluator(graph);
+        await evaluator.PullNodeAsync(preview);
+        Assert.Equal("42", (string?)evaluator.TryGetOutput(preview, "text"));
+    }
 }

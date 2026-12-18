@@ -406,7 +406,9 @@ public class EditorViewModel : INotifyPropertyChanged
             return;
         }
 
-        var result = await WorkflowRunner.RunAsync(_graph);
+        // Pass our own evaluator so results land in the same instance the live previews read through
+        // (GetNodeOutput); a fresh evaluator would leave those previews empty.
+        var result = await WorkflowRunner.RunAsync(_graph, _evaluator);
         Status = result.Errors.Count == 0
             ? $"Ran {result.RanNodes}/{result.TotalNodes} node(s) in {sw.ElapsedMilliseconds} ms."
             : $"Ran {result.RanNodes}/{result.TotalNodes} node(s); first problem: {result.Errors[0]}";

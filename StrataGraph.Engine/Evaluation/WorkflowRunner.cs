@@ -25,10 +25,21 @@ public sealed class RunResult
 /// </summary>
 public static class WorkflowRunner
 {
-    /// <summary>Runs <paramref name="graph"/> with the given named inputs (bound to globals) and returns its named outputs.</summary>
-    public static async Task<RunResult> RunAsync(Graph graph, IReadOnlyDictionary<string, object?>? inputs = null, CancellationToken cancellation = default)
+    /// <summary>Runs <paramref name="graph"/> with the given named inputs, using a fresh, throwaway evaluator (one-shot runs).</summary>
+    public static Task<RunResult> RunAsync(Graph graph, IReadOnlyDictionary<string, object?>? inputs = null, CancellationToken cancellation = default)
+        => RunAsync(graph, new GraphEvaluator(graph), inputs, cancellation);
+
+    /// <summary>
+    /// Runs <paramref name="graph"/> through the supplied <paramref name="evaluator"/> so a host can keep its
+    /// result cache warm across runs — the editor passes its own evaluator so its live previews read the very
+    /// instance this run populated (<c>GraphEvaluator</c> caches per instance, and <c>TryGetOutput</c> reads it).
+    /// Binds the named inputs to globals, evaluates every node (reporting per-node problems rather than aborting
+    /// the run), and collects the graph's named outputs.
+    /// </summary>
+    public static async Task<RunResult> RunAsync(Graph graph, GraphEvaluator evaluator, IReadOnlyDictionary<string, object?>? inputs = null, CancellationToken cancellation = default)
     {
         if (graph is null) throw new ArgumentNullException(nameof(graph));
+        if (evaluator is null) throw new ArgumentNullException(nameof(evaluator));
         var result = new RunResult { TotalNodes = graph.Nodes.Count };
 
         if (inputs is not null)
@@ -56,7 +67,6 @@ public static class WorkflowRunner
         foreach (var node in graph.Nodes)
             node.ClearState();
 
-        var evaluator = new GraphEvaluator(graph);
         foreach (var node in graph.Nodes.ToList())
         {
             cancellation.ThrowIfCancellationRequested();
