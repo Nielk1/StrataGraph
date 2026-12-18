@@ -315,8 +315,9 @@ public partial class NodeCanvas : UserControl
         // Content: fixed pin columns hug the left/right edges while the star columns hold the labels
         // and absorb width changes. When a node has both inputs and outputs we insert a draggable
         // divider between the two label halves; dragging it rebalances them (star weights) without
-        // changing the node's total width. Because the pins live in edge columns, any width change
-        // re-hugs them to the edges automatically — no manual re-positioning.
+        // changing the node's total width. The pin panels inside these columns are given a negative
+        // margin (see BuildPinPanel) so each plug straddles the node's edge and the wire visibly
+        // lands on it instead of disappearing behind the node body.
         var content = new Grid();
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(PinColumnWidth) });         // input pins
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });   // input labels
@@ -470,7 +471,7 @@ public partial class NodeCanvas : UserControl
             Cursor = Cursors.SizeWE,
             Tag = node,
             ToolTip = "Drag to resize width",
-            Template = DottedDividerTemplate(),
+            Template = InvisibleGripTemplate(),
         };
         grip.DragDelta += OnResizeGripDragDelta;
         Grid.SetColumn(grip, 1);
@@ -723,8 +724,17 @@ public partial class NodeCanvas : UserControl
         Canvas.SetTop(pin, (PinHitDiameter - PinDiameter) / 2.0);
         content.Children.Add(pin);
 
-        content.HorizontalAlignment = HorizontalAlignment.Center;
+        // Straddle the node edge: the pin's centre sits exactly on the node's boundary, so the circle
+        // sticks halfway out and the wire (whose endpoint is the pin's centre) visibly meets the plug
+        // instead of disappearing behind the node body. The shift is derived from the same constants
+        // that place the content grid, and because Anchor() measures these real elements, the wire
+        // endpoints / drop hit-tests / drag preview all follow automatically.
+        double edgeShift = -(BodyInset + PinHitDiameter / 2.0);
+        content.HorizontalAlignment = port.IsInput ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         content.VerticalAlignment = VerticalAlignment.Center;
+        content.Margin = port.IsInput
+            ? new Thickness(edgeShift, 0, 0, 0)
+            : new Thickness(0, 0, edgeShift, 0);
         return content;
     }
 
@@ -757,6 +767,20 @@ public partial class NodeCanvas : UserControl
             Margin = margin,
             Children = { name, type }
         };
+    }
+
+    /// <summary>
+    /// A completely invisible grip: a transparent hit target so the strip is still grabbable
+    /// (and shows the SizeWE cursor) without painting anything. Used for the node's right-edge
+    /// resize handle, which lives exactly on the node's border where the output pins now straddle
+    /// the edge — a visible marker there would collide with the pin circles.
+    /// </summary>
+    private static ControlTemplate InvisibleGripTemplate()
+    {
+        var hit = new FrameworkElementFactory(typeof(Rectangle));
+        hit.SetValue(Rectangle.FillProperty, Brushes.Transparent);
+        hit.SetValue(Rectangle.StretchProperty, Stretch.Fill);
+        return new ControlTemplate(typeof(Thumb)) { VisualTree = hit };
     }
 
     /// <summary>A dotted vertical line used as the node's input/output divider handle.</summary>

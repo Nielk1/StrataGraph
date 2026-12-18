@@ -19,6 +19,9 @@
                     <TranslateTransform x:Name="translate" X="0" Y="0" />
                 </TransformGroup>
             </Grid.RenderTransform>
+            <!-- Wires render BELOW the node bodies, but each plug straddles its node's edge (negative
+                 margin in BuildPinPanel), so the wire endpoint — the plug's centre — sits right on the
+                 boundary and is always visible even in dense graphs. -->
             <Canvas x:Name="connectionsLayer" />
             <Canvas x:Name="nodesLayer" />
         </Grid>
