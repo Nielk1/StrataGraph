@@ -235,6 +235,11 @@ public static class WorkflowSerializer
     private static object ParseValue(string text, Type type)
     {
         if (type == typeof(string)) return text;
+        // ValueToText writes a null value as the literal "null"; read it back as null for non-string types
+        // (a string global keeps its own "null" text above, so this only affects typed slots).
+        if (text == "null") return type.IsValueType && Nullable.GetUnderlyingType(type) is null
+            ? Activator.CreateInstance(type)
+            : null;
         if (type == typeof(bool)) return bool.Parse(text);
         if (type.IsEnum) return Enum.Parse(type, text, ignoreCase: true);
         try
