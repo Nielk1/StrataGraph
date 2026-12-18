@@ -526,7 +526,7 @@
                 </TabItem>
 
                 <!-- Tab 3: Workflows -->
-                <TabItem ToolTip="Workflows — current file and save / load">
+                <TabItem ToolTip="Workflows — current file, save / load, and the shared registry">
                     <TabItem.Header>
                         <iconPacks:PackIconMaterial Kind="FolderMultiple" Width="26" Height="26" Margin="0,10" />
                     </TabItem.Header>
@@ -539,8 +539,28 @@
                             <Button Content="Save" Padding="8,3" Margin="0,0,6,6" Command="{Binding SaveCommand}" />
                             <Button Content="Save as…" Padding="8,3" Margin="0,0,6,6" Command="{Binding SaveAsCommand}" />
                         </WrapPanel>
-                        <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="A browsable pool of saved workflows (a folder with your names/descriptions) is planned for the next pass." />
+                        <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,6"
+                                   Text="Saved workflows live in a general registry folder, referenced by name — no file dialogs needed. Later tools (the CLI runner) resolve names here first." />
+                        <ListBox ItemsSource="{Binding SavedWorkflows}"
+                                 SelectedItem="{Binding SelectedSavedWorkflow}"
+                                 Height="160" Margin="0,0,0,6">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding Description}" Opacity="0.7" FontSize="11"
+                                                   Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <WrapPanel>
+                            <Button Content="Save to registry…" Padding="8,3" Margin="0,0,6,6" Command="{Binding SaveToRegistryCommand}" />
+                            <Button Content="Load" Padding="8,3" Margin="0,0,6,6" Command="{Binding LoadFromRegistryCommand}" />
+                            <Button Content="Delete" Padding="8,3" Margin="0,0,6,6" Command="{Binding DeleteFromRegistryCommand}" />
+                            <Button Content="Refresh" Padding="8,3" Margin="0,0,6,6" Command="{Binding RefreshRegistryCommand}" />
+                            <Button Content="Open folder" Padding="8,3" Margin="0,0,6,6" Command="{Binding OpenRegistryFolderCommand}" />
+                        </WrapPanel>
                     </StackPanel>
                 </TabItem>
                 <!-- Tab 4: Selected node (its inputs) -->

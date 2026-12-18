@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
@@ -41,6 +42,8 @@ public class EditorViewModel : INotifyPropertyChanged
     private int _addCounter;
     private string _deleteLabel = "Remove node";
     private readonly ObservableCollection<GlobalEntry> _globals = new();
+    private readonly ObservableCollection<RegisteredWorkflow> _savedWorkflows = new();
+    private RegisteredWorkflow? _selectedSavedWorkflow;
 
     public EditorViewModel()
     {
@@ -70,6 +73,12 @@ public class EditorViewModel : INotifyPropertyChanged
         BrowsePathCommand = new RelayCommand(p => BrowsePath(p as ParameterEditor), p => p is ParameterEditor);
         ApplyOneCommand = new RelayCommand(p => ApplyOne(p as ParameterEditor), p => p is ParameterEditor);
         ApplyValueHostCommand = new RelayCommand(p => ApplyValueHost(p as IValueEditorHost), p => p is IValueEditorHost);
+        RefreshRegistryCommand = new RelayCommand(_ => RefreshRegistry());
+        SaveToRegistryCommand = new RelayCommand(_ => SaveToRegistry(), _ => _graph.Nodes.Count > 0);
+        LoadFromRegistryCommand = new RelayCommand(_ => LoadFromRegistry(), _ => SelectedSavedWorkflow is not null);
+        DeleteFromRegistryCommand = new RelayCommand(_ => DeleteFromRegistry(), _ => SelectedSavedWorkflow is not null);
+        OpenRegistryFolderCommand = new RelayCommand(_ => OpenRegistryFolder());
+        RefreshRegistry();
 
         NodeGroups = _registry.All
                          .GroupBy(t => t.Group)
@@ -106,6 +115,28 @@ public class EditorViewModel : INotifyPropertyChanged
 
     /// <summary>Commits one value-editor row's edit (a node parameter or a global) — the shared Enter/commit path.</summary>
     public ICommand ApplyValueHostCommand { get; }
+
+    // ── Workflow registry commands ─────────────────────────────────────────
+    /// <summary>Re-lists the shared registry folder into <see cref="SavedWorkflows"/>.</summary>
+    public ICommand RefreshRegistryCommand { get; }
+    /// <summary>Stores the current graph into the registry under its name (prompted when unsaved/untitled).</summary>
+    public ICommand SaveToRegistryCommand { get; }
+    /// <summary>Loads the selected registry workflow into the editor.</summary>
+    public ICommand LoadFromRegistryCommand { get; }
+    /// <summary>Deletes the selected registry workflow from the registry folder.</summary>
+    public ICommand DeleteFromRegistryCommand { get; }
+    /// <summary>Opens the registry folder in Explorer, so files can be managed outside the editor too.</summary>
+    public ICommand OpenRegistryFolderCommand { get; }
+
+    /// <summary>The workflows available in the shared registry folder (name-keyed, no file dialogs needed).</summary>
+    public ObservableCollection<RegisteredWorkflow> SavedWorkflows => _savedWorkflows;
+
+    /// <summary>The registry workflow selected in the Workflows tab list.</summary>
+    public RegisteredWorkflow? SelectedSavedWorkflow
+    {
+        get => _selectedSavedWorkflow;
+        set { _selectedSavedWorkflow = value; OnPropertyChanged(); CommandManager.InvalidateRequerySuggested(); }
+    }
 
     // ── Live image previews ────────────────────────────────────────────────
     /// <summary>Raised after a run has finished (whether fully or partially), on the UI thread. Lets live views (image thumbnails, an open preview window) refresh.</summary>
@@ -212,6 +243,140 @@ public class EditorViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             Status = "Save failed: " + ex.GetBaseException().Message;
+        }
+    }
+
+    // ── Workflow registry (name-keyed pool, no file dialogs) ──────────────
+
+    /// <summary>Re-lists the registry folder into <see cref="SavedWorkflows"/>.</summary>
+    public void RefreshRegistry()
+    {
+        try
+        {
+            _savedWorkflows.Clear();
+            foreach (var workflow in WorkflowRegistryStore.List())
+                _savedWorkflows.Add(workflow);
+        }
+        catch (Exception ex)
+        {
+            Status = "Registry unavailable: " + ex.GetBaseException().Message;
+        }
+    }
+
+    /// <summary>Stores the current graph into the registry under a name (prompted; defaults to the file name or graph name).</summary>
+    public void SaveToRegistry()
+    {
+        string suggested;
+        if (_graph.Name is { Length: > 0 } graphName && graphName != "Untitled")
+            suggested = graphName;
+        else if (_filePath is { Length: > 0 } path)
+            suggested = Path.GetFileNameWithoutExtension(path);
+        else
+            suggested = "";
+        var name = PromptForRegistryName(suggested);
+        if (string.IsNullOrWhiteSpace(name)) return;   // cancelled
+        try
+        {
+            WorkflowRegistryStore.Save(name, _graph);
+            RefreshRegistry();
+            SelectedSavedWorkflow = _savedWorkflows.FirstOrDefault(w =>
+                string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
+            Status = $"Saved '{name}' to the workflow registry ({WorkflowRegistryStore.GetRegistryDirectory()}).";
+        }
+        catch (Exception ex)
+        {
+            Status = "Registry save failed: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private static string PromptForRegistryName(string suggested)
+    {
+        var dialog = new Window
+        {
+            Title = "Save workflow to registry",
+            Width = 360,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+        };
+        var panel = new StackPanel { Margin = new Thickness(12) };
+        panel.Children.Add(new TextBlock { Text = "Registry name:", Margin = new Thickness(0, 0, 0, 4) });
+        var box = new TextBox { Text = suggested };
+        panel.Children.Add(box);
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 10, 0, 0),
+        };
+        var ok = new Button { Content = "Save", Width = 80, Margin = new Thickness(0, 0, 6, 0), IsDefault = true };
+        var cancel = new Button { Content = "Cancel", Width = 80, IsCancel = true };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        dialog.Content = panel;
+        box.Loaded += (_, _) => { box.SelectAll(); box.Focus(); };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        return dialog.ShowDialog() == true ? box.Text.Trim() : "";
+    }
+
+    /// <summary>Loads the selected registry workflow into the editor (replacing the current graph).</summary>
+    public void LoadFromRegistry()
+    {
+        var entry = SelectedSavedWorkflow;
+        if (entry is null) return;
+        try
+        {
+            var issues = new List<string>();
+            var graph = WorkflowSerializer.Load(entry.FilePath, _registry, issues.Add);
+            SetGraph(graph);
+            _filePath = null;
+            OnPropertyChanged(nameof(FilePath));
+            Status = issues.Count == 0
+                ? $"Loaded registry workflow '{entry.Name}' ({graph.Nodes.Count} node(s))."
+                : $"Loaded registry workflow '{entry.Name}' with {issues.Count} skipped item(s): {string.Join(" ", issues)}";
+        }
+        catch (Exception ex)
+        {
+            Status = "Registry load failed: " + ex.GetBaseException().Message;
+        }
+    }
+
+    /// <summary>Deletes the selected registry workflow from the registry folder.</summary>
+    public void DeleteFromRegistry()
+    {
+        var entry = SelectedSavedWorkflow;
+        if (entry is null) return;
+        try
+        {
+            if (WorkflowRegistryStore.Delete(entry.Name))
+            {
+                RefreshRegistry();
+                Status = $"Deleted registry workflow '{entry.Name}'.";
+            }
+            else
+            {
+                Status = $"Registry workflow '{entry.Name}' was not found (refreshed the list).";
+                RefreshRegistry();
+            }
+        }
+        catch (Exception ex)
+        {
+            Status = "Registry delete failed: " + ex.GetBaseException().Message;
+        }
+    }
+
+    /// <summary>Opens the registry folder in Explorer.</summary>
+    public void OpenRegistryFolder()
+    {
+        try
+        {
+            var dir = WorkflowRegistryStore.GetRegistryDirectory();
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not open the registry folder: " + ex.GetBaseException().Message;
         }
     }
 
