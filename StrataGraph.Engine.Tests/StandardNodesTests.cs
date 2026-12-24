@@ -18,6 +18,7 @@ public class StandardNodesTests
             "battlezone.ter.normal.decode", "battlezone.ter.normal.encode", "battlezone.ter.normal.generate",
             "battlezone.tilescale.float",
             "null.isnull", "null.coalesce",
+            "noise.perlin2d",
             "bool.not",
             "extents.int16", "extents.int32", "extents.uint8", "extents.uint32", "extents.uint4", "extents.float32",
             "rasterize.int16", "rasterize.int32", "rasterize.uint8", "rasterize.uint32", "rasterize.uint4", "rasterize.float32",

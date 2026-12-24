@@ -53,10 +53,8 @@ public class EditorViewModel : INotifyPropertyChanged
         _observable = new ObservableGraph(_graph);
         _evaluator = new GraphEvaluator(_graph);
         _observable.PropertyChanged += OnObservablePropertyChanged;
-        // Re-wiring (or removing) connections changes the data flow: refresh the live previews
-        // right away, so e.g. swapping the R and G inputs of a rasterizer shows the new image
-        // without hunting for the Run button.
-        _observable.Connections.CollectionChanged += (_, _) => RefreshPreview();
+        // No automatic evaluation: connecting, rewiring, or committing a parameter never runs the
+        // graph. The workflow only evaluates when the user explicitly runs it (Run / F5).
 
         NewCommand = new RelayCommand(_ => New());
         OpenCommand = new RelayCommand(_ => Open());
@@ -578,7 +576,6 @@ public class EditorViewModel : INotifyPropertyChanged
             ? $"Applied {applied} parameter(s) to '{node.Title}'."
             : $"Applied {applied} parameter(s) to '{node.Title}'; problem: {firstProblem}";
         UpdateSelection();
-        RefreshPreview();
     }
 
     /// <summary>Applies a single slot's edited text to the node (pressing Enter in a field).</summary>
@@ -613,7 +610,6 @@ public class EditorViewModel : INotifyPropertyChanged
             }
             UpdateSelection();
             CommandManager.InvalidateRequerySuggested();
-            RefreshPreview();
             return;
         }
 
@@ -656,39 +652,8 @@ public class EditorViewModel : INotifyPropertyChanged
         }
         UpdateSelection();
         CommandManager.InvalidateRequerySuggested();
-        RefreshPreview();
     }
 
-    // ── Live preview refresh ───────────────────────────────────────────────────────
-    private int _runInFlight;
-
-    /// <summary>
-    /// Re-runs the graph after a parameter commit or a re-wiring so the live previews (node
-    /// thumbnails, an open preview window) reflect the change immediately — the user should not
-    /// have to press Run just to see a colorMode or min/max change take effect.
-    /// </summary>
-    private void RefreshPreview()
-    {
-        if (_graph.Nodes.Count == 0) return;
-        if (Interlocked.Exchange(ref _runInFlight, 1) == 1) return; // a run is already in flight
-        _ = RunTrackedAsync();
-    }
-
-    private async Task RunTrackedAsync()
-    {
-        try
-        {
-            await RunAsync();
-        }
-        catch (Exception ex)
-        {
-            Status = "Auto-run after apply failed: " + ex.GetBaseException().Message;
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _runInFlight, 0);
-        }
-    }
     // ── Run ────────────────────────────────────────────────────────────────
     /// <summary>
     /// Runs the workflow through the engine's single headless path (<see cref="WorkflowRunner"/>), so the
@@ -856,7 +821,6 @@ public class EditorViewModel : INotifyPropertyChanged
         finally
         {
             CommandManager.InvalidateRequerySuggested();
-            RefreshPreview();
         }
     }
 

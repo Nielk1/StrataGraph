@@ -18,7 +18,7 @@ public class NodeDiscoveryTests
             "AndNodeType", "CoalesceNodeType", "EqualNodeType", "GreaterNodeType", "GreaterOrEqualNodeType",
             "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType", "LessNodeType", "LessOrEqualNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "SaveFileNodeType", "SaveImageNodeType", "StandardInputStreamNodeType", "StreamHasContentNodeType", "StreamSaveNodeType", "StringPreviewNodeType",
+            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "PerlinNodeType", "SaveFileNodeType", "SaveImageNodeType", "StandardInputStreamNodeType", "StreamHasContentNodeType", "StreamSaveNodeType", "StringPreviewNodeType",
             "TerImportNodeType", "TerSerializeNodeType", "TextNodeType",
             "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType", "XorNodeType",
         }, names);
@@ -51,7 +51,8 @@ public class NodeDiscoveryTests
         // + 1 Dimensions node (dimensions2, for the 2-D arrays the built-ins use)
         // + 42 math nodes (7 operations x 6 element types in use: Add/Subtract/Multiply/Divide/Modulo/
         //   Negate/Absolute, each Any-in -> typed-out)
-        Assert.Equal(30 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42, registry.Count);
+        // + 1 Perlin noise source (noise.perlin2d)
+        Assert.Equal(30 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42 + 1, registry.Count);
     }
 
     [Fact]
