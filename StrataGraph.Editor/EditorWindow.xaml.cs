@@ -14,11 +14,11 @@ namespace StrataGraph.Editor;
 public partial class EditorWindow : Window
 {
     private const string Projects = "StrataGraph field project (*.sgproj)|*.sgproj";
-    private const string Maps = "Field project or terrain|*.sgproj;*.ter|" + Projects + "|Battlezone terrain|*.ter";
     private readonly Func<Graph>? _current;
-    private FieldDocument _doc = FieldDocument.NewHeight(256,256);
+    private FieldDocument _doc = new();
     private string? _path;
-    private Field Active => (Field)Layers.SelectedItem;
+    private Field? _active;
+    private Field Active => _active ?? throw new InvalidOperationException("Select a field first.");
     private Graph? _graph;
     private readonly Dictionary<GlobalVariable,TextBox> _parameters = [];
     private CancellationTokenSource? _cancel;
@@ -46,6 +46,10 @@ public partial class EditorWindow : Window
             view.MouseLeave += (_,_) => { Map.CursorCell = null; Map.InvalidateVisual(); };
         }
         _ready = true;
+        var navigationTimer = new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(16) };
+        navigationTimer.Tick += (_,_) => Navigate();
+        navigationTimer.Start();
+        Closed += (_,_) => navigationTimer.Stop();
         LayoutChanged(this,null!);
         LoadDocument(_doc,null);
     }
@@ -63,33 +67,45 @@ public partial class EditorWindow : Window
     private void LoadDocument(FieldDocument doc,string? path)
     {
         _doc = doc;
+        _collapsed.Clear();
         _path = path;
         Map.Selection = null;
         Map.Fit();
         Surface.Fit();
         _updating = true;
         Material.SelectedIndex = 0;
-        Refresh(doc.Fields[0],doc.Fields[0]);
-        Status.Text = doc.HasTerrain ? "TER imported. Save a project to retain the original map." : "Choose a field and paint in either view.";
+        Refresh(doc.Fields.FirstOrDefault(),doc.Fields.FirstOrDefault());
+        Status.Text = doc.Fields.Count == 0 ? "Import a map, open a project or create a height field." : "Choose a field and paint in either view.";
     }
     private void Refresh(Field? active = null, Field? surface = null)
     {
         _updating = true;
-        var old = Layers.SelectedItem as Field;
+        var old = _active;
         active ??= old;
         surface ??= HeightField.SelectedItem as Field;
         var fields = _doc.Fields.ToArray();
-        Layers.ItemsSource = fields;
-        Layers.SelectedItem = active != null && fields.Contains(active) ? active : fields[0];
+        _active = active != null && fields.Contains(active) ? active : fields.FirstOrDefault();
+        BuildTree();
         var candidates = fields.Where(f => f.Numeric && f.Width > 1 && f.Height > 1).ToArray();
         HeightField.ItemsSource = candidates;
         HeightField.SelectedItem = surface != null && candidates.Contains(surface) ? surface : candidates.FirstOrDefault();
         _updating = false;
-        UpdateField(old != Active);
+        Duplicate.IsEnabled = ScaleButton.IsEnabled = _active != null;
+        EmptyState.Visibility = _active == null ? Visibility.Visible : Visibility.Collapsed;
+        Map.Visibility = _active != null ? Visibility.Visible : Visibility.Hidden;
+        if (_active != null) UpdateField(old != Active);
+        else
+        {
+            Surface.Clear();
+            Replace.IsEnabled = false;
+            DescriptorText.Text = "Use Import or New to add fields.";
+            Probe.Text = "";
+            Map.Selection = null;
+        }
         Title = $"{(_doc.Dirty ? "* " : "")}{Path.GetFileName(_path) ?? "Untitled"}   ·   StrataGraph Field Editor";
         Undo.IsEnabled = _doc.CanUndo;
         Redo.IsEnabled = _doc.CanRedo;
-        Export.IsEnabled = _doc.HasTerrain;
+        Export.IsEnabled = fields.Length > 0 || _doc.Runs.Count > 0;
     }
     private void UpdateField(bool changed)
     {
@@ -117,20 +133,35 @@ public partial class EditorWindow : Window
         };
         DescriptorText.Text = $"{f.Width} × {f.Height}   ·   {spec.Format}   ·   {spec.Domain.Name}\n{spec.Semantic}" +
             (spec.Derived is { } q ? $"\n{q.Levels} levels from {q.Minimum}, step {q.Step}" : "");
-        Bake.IsEnabled = spec.Derived is { } dep && _doc.Fields.First(t => t.Spec.Id == dep.Source).Editable;
+        Replace.IsEnabled = _doc.Fields.Any(t => _doc.CanReplace(f,t));
+        var scaleField = f;
+        while (scaleField.Spec.Derived is { } dep)
+            scaleField = _doc.Fields.First(t => t.Spec.Id == dep.Source);
+        var anchor = _doc.Fields.FirstOrDefault(t => scaleField.Spec.RunId != null &&
+            t.Spec.RunId == scaleField.Spec.RunId && t.Spec.Semantic == "core.elevation") ?? scaleField;
+        Spacing.Text = Math.Abs(anchor.Spec.Domain.Dx).ToString("G",CultureInfo.InvariantCulture);
+        Granularity.Text = anchor.Spec.Domain.Granularity.ToString("G",CultureInfo.InvariantCulture);
         Map.Lines = GridLines.IsChecked == true;
         Map.Display(f);
         DrawSurface();
     }
     private void DrawSurface()
     {
-        if (!_ready || _updating || ViewMode.SelectedIndex == 0 || Layers.SelectedItem == null) return;
+        if (!_ready || _updating || ViewMode.SelectedIndex == 0 || _active == null) return;
         if (HeightField.SelectedItem is Field height)
             Surface.Display(_doc,height,Active,Material.SelectedIndex,Relief.Value,Map.Selection);
+        else Surface.Clear();
     }
-    private void LayerChanged(object sender,SelectionChangedEventArgs e)
+    private void LayerChanged(object sender,RoutedPropertyChangedEventArgs<object> e)
     {
-        if (_ready && !_updating && Layers.SelectedItem != null) Run(() => UpdateField(true));
+        if (!_ready || _updating || e.NewValue is not TreeViewItem item) return;
+        if (item.Tag is Field f)
+        {
+            _active = f;
+            Run(() => UpdateField(true));
+        }
+        else if (item.Tag is Scalar scalar)
+            Status.Text = $"{scalar.Name} = {scalar.Text}   ·   {scalar.Type}   ·   scalar";
     }
     private void LayoutChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -181,21 +212,18 @@ public partial class EditorWindow : Window
         if (w < 2 || h < 2 || (long)w*h > 16777216) throw new ArgumentException("Use at least 2 × 2 and up to 16 million samples.");
         if (MayLeave()) LoadDocument(FieldDocument.NewHeight(w,h),null);
     });
-    private static FieldDocument ReadDocument(string file) => Path.GetExtension(file).Equals(".ter",StringComparison.OrdinalIgnoreCase)
-        ? TerrainProfile.Import(File.ReadAllBytes(file)) : ProjectStore.Load(file);
-
     private void OpenClick(object sender,RoutedEventArgs e) => Run(() =>
     {
-        var dlg = new OpenFileDialog { Filter = Maps };
+        var dlg = new OpenFileDialog { Filter = Projects };
         if (dlg.ShowDialog(this) != true || !MayLeave()) return;
-        var doc = ReadDocument(dlg.FileName);
-        LoadDocument(doc,Path.GetExtension(dlg.FileName).Equals(".ter",StringComparison.OrdinalIgnoreCase) ? null : dlg.FileName);
+        var doc = ProjectStore.Load(dlg.FileName);
+        LoadDocument(doc,dlg.FileName);
     });
     private void ReferenceClick(object sender,RoutedEventArgs e) => Run(() =>
     {
-        var dlg = new OpenFileDialog { Filter = Maps };
+        var dlg = new OpenFileDialog { Filter = Projects };
         if (dlg.ShowDialog(this) != true) return;
-        var source = ReadDocument(dlg.FileName);
+        var source = ProjectStore.Load(dlg.FileName);
         using var edit = _doc.Begin("Import reference");
         foreach (var f in source.Fields)
         {
@@ -223,19 +251,9 @@ public partial class EditorWindow : Window
     }
     private void SaveClick(object sender,RoutedEventArgs e) => Run(() => Save(false));
     private void SaveAsClick(object sender,RoutedEventArgs e) => Run(() => Save(true));
-    private void ExportClick(object sender,RoutedEventArgs e) => Run(() =>
-    {
-        var dlg = new SaveFileDialog { Filter = "Battlezone terrain|*.ter", FileName = "Edited.ter" };
-        if (dlg.ShowDialog(this) != true) return;
-        var result = TerrainProfile.Export(_doc);
-        var temp = dlg.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllBytes(temp,result);
-        File.Move(temp,dlg.FileName,true);
-        Status.Text = "Exported native fields to " + dlg.FileName;
-    });
     private void TexturesClick(object sender,RoutedEventArgs e) => Run(() =>
     {
-        if (!_doc.HasTerrain) throw new InvalidOperationException("Open a TER map first.");
+        if (!_doc.HasTerrain) throw new InvalidOperationException("Import a TER map first.");
         var dlg = new OpenFolderDialog { Title = "Choose the folder with 0.png through 15.png" };
         if (dlg.ShowDialog(this) != true) return;
         int count = Surface.Textures.Load(dlg.FolderName);
@@ -250,34 +268,12 @@ public partial class EditorWindow : Window
         edit.Commit();
         Refresh(f);
     });
-    private void QuantizeClick(object sender,RoutedEventArgs e) => Run(() =>
-    {
-        using var edit = _doc.Begin("Quantize");
-        var f = edit.Quantize(Active,int.Parse(Levels.Text),double.Parse(Minimum.Text,CultureInfo.InvariantCulture),
-            double.Parse(Step.Text,CultureInfo.InvariantCulture));
-        edit.Commit();
-        ViewMode.SelectedIndex = 1;
-        Material.SelectedIndex = 1;
-        Refresh(Active,f);
-        Status.Text = "Edit the source in 2D. The 3D preview updates after each stroke.";
-    });
-    private void BakeClick(object sender,RoutedEventArgs e) => Run(() =>
-    {
-        var source = _doc.Fields.First(f => f.Spec.Id == Active.Spec.Derived!.Source);
-        var values = source.Snapshot();
-        for (int y = 0; y < source.Height; y++)
-            for (int x = 0; x < source.Width; x++)
-                values.SetValue(Samples.ConvertNumber(source.ElementType,Active.Number(x,y)),y,x);
-        using var edit = _doc.Begin("Bake preview");
-        edit.Replace(source,values);
-        edit.Commit();
-        Refresh(source,source);
-    });
-
     private (int X,int Y)? Pick(object sender,MouseEventArgs e) => sender == Map
         ? Map.Pick(e.GetPosition(Map)) : Surface.Pick(e.GetPosition(Surface),Active);
     private void Down(object sender,MouseButtonEventArgs e)
     {
+        if (_active == null || e.MiddleButton == MouseButtonState.Pressed) return;
+        ((FrameworkElement)sender).Focus();
         if (e.RightButton == MouseButtonState.Pressed || _start != null || Pick(sender,e) is not { } p) return;
         try
         {
@@ -289,7 +285,7 @@ public partial class EditorWindow : Window
                 Status.Text = $"Sampled {Value.Text}";
                 return;
             }
-            if (Mode == BrushMode.Workflow) { Evaluate(false,p); return; }
+            if (Mode == BrushMode.Workflow) { Stamp(p); return; }
             if (Mode != BrushMode.Select)
             {
                 object value = Mode switch {
@@ -307,7 +303,7 @@ public partial class EditorWindow : Window
     }
     private void Move(object sender,MouseEventArgs e)
     {
-        if (Pick(sender,e) is not { } p) return;
+        if (_active == null || Pick(sender,e) is not { } p) return;
         var (wx,wz) = Active.Spec.Domain.World(p.X,p.Y);
         Map.CursorCell = (p.X,p.Y,Size);
         Map.InvalidateVisual();
@@ -394,64 +390,30 @@ public partial class EditorWindow : Window
             Parameters.Children.Add(new TextBlock { Text = $"{global.Name} · {global.DataType.Name}", Margin = new Thickness(4) });
             Parameters.Children.Add(box);
         }
-        Status.Text = "Result targets the active field. Other outputs bind by name, path or ID.";
+        Status.Text = "Workflow loaded. Review its inputs before running.";
     }
-    private void FilterClick(object sender,RoutedEventArgs e) => Evaluate(false,null);
-    private void ResultsClick(object sender,RoutedEventArgs e) => Evaluate(true,null);
     private void CancelClick(object sender,RoutedEventArgs e) => _cancel?.Cancel();
-    private void ExportGraphClick(object sender,RoutedEventArgs e) => Evaluate(false,null,true);
-    private async void Evaluate(bool add,(int X,int Y)? p,bool export = false)
+    private void ReadParameters()
     {
-        if (_cancel != null) return;
-        using var cts = new CancellationTokenSource();
-        _cancel = cts;
-        try
+        foreach (var (variable,box) in _parameters)
+            if (variable.Value != null || box.Text.Length != 0)
+                variable.Value = WorkflowPlan.Parse(variable.DataType,box.Text);
+    }
+    private void Stamp((int X,int Y) p)
+    {
+        RunJob(async token =>
         {
-            if (_graph == null) throw new InvalidOperationException("Load a workflow or take a graph snapshot first.");
-            foreach (var (variable,box) in _parameters)
-            {
-                if (variable.Value == null && box.Text == "") continue;
-                variable.Value = variable.DataType.IsEnum ? Enum.Parse(variable.DataType,box.Text,true) :
-                    ValueConvert.Change(box.Text,variable.DataType);
-            }
-            Area? region = null;
-            (int X,int Y,int Radius)? dab = null;
-            if (p.HasValue)
-            {
-                int halo = int.Parse(Halo.Text);
-                if (halo is < 0 or > 4096) throw new ArgumentException("Use padding from 0 to 4096.");
-                region = Area.Around(p.Value.X,p.Value.Y,Size+halo,Active);
-                dab = (p.Value.X,p.Value.Y,Size);
-            }
-            Bar.IsEnabled = Workspace.IsEnabled = false;
-            CancelRun.Visibility = Visibility.Visible;
-            Status.Text = "Running workflow…";
-            if (export)
-            {
-                var file = await FieldWorkflows.ExportAsync(_doc,Active,_graph,cts.Token);
-                cts.Token.ThrowIfCancellationRequested();
-                var ext = file.Extension.All(char.IsAsciiLetterOrDigit) ? file.Extension : "bin";
-                var save = new SaveFileDialog { FileName = $"Output.{ext}", Filter = $"Workflow output|*.{ext}" };
-                if (save.ShowDialog(this) == true)
-                {
-                    File.WriteAllBytes(save.FileName,file.Data);
-                    Status.Text = $"Exported {file.Name} to {save.FileName}";
-                }
-                return;
-            }
-            var output = await FieldWorkflows.EvaluateAsync(_doc,Active,_graph,region,cts.Token);
-            cts.Token.ThrowIfCancellationRequested();
-            var result = output.Apply(add,add ? null : Map.Selection,dab);
-            Refresh(add ? result : Active);
-            Status.Text = $"Applied {output.Outputs.Count} output(s) in one edit.";
-        }
-        catch (OperationCanceledException) { Status.Text = "Workflow canceled."; }
-        catch (Exception ex) { Report(ex); }
-        finally
-        {
-            Bar.IsEnabled = Workspace.IsEnabled = true;
-            CancelRun.Visibility = Visibility.Collapsed;
-            _cancel = null;
-        }
+            if (_graph == null || _graph.Category is not (WorkflowCategory.Tool or WorkflowCategory.General))
+                throw new InvalidOperationException("Select a Tool or General workflow for stamping.");
+            ReadParameters();
+            int halo = int.Parse(Halo.Text);
+            if (halo is < 0 or > 4096) throw new ArgumentException("Use padding from 0 to 4096.");
+            var region=Area.Around(p.X,p.Y,Size+halo,Active);
+            var result=await FieldWorkflows.EvaluateAsync(_doc,Active,_graph,region,token);
+            token.ThrowIfCancellationRequested();
+            result.Apply(false,Map.Selection,(p.X,p.Y,Size));
+            Refresh();
+            Status.Text="Applied workflow brush.";
+        });
     }
 }

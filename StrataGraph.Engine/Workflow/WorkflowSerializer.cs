@@ -20,6 +20,7 @@ public static class WorkflowSerializer
 
     private sealed class WorkflowDoc
     {
+        public WorkflowCategory Category { get; set; }
         public string Format { get; set; } = FormatId;
         public string? Name { get; set; }
         public List<GlobalDoc> Globals { get; set; } = new();
@@ -59,7 +60,7 @@ public static class WorkflowSerializer
     public static string Serialize(Graph graph)
     {
         if (graph is null) throw new ArgumentNullException(nameof(graph));
-        var doc = new WorkflowDoc { Name = graph.Name };
+        var doc = new WorkflowDoc { Name = graph.Name, Category = graph.Category };
 
         foreach (var global in graph.Globals)
             doc.Globals.Add(new GlobalDoc
@@ -129,7 +130,7 @@ public static class WorkflowSerializer
         if (!string.Equals(doc.Format, FormatId, StringComparison.Ordinal))
             throw new InvalidWorkflowException($"Unsupported workflow format '{doc.Format}' (expected '{FormatId}').");
 
-        var graph = new Graph { Name = doc.Name };
+        var graph = new Graph { Name = doc.Name, Category = doc.Category };
 
         foreach (var globalDoc in doc.Globals)
         {

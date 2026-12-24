@@ -8,8 +8,35 @@ public sealed class FieldDocument
     private int _cursor;
     private long _state, _saved, _next;
     internal Edit? Active;
-    internal byte[]? OriginalTer;
-    public bool HasTerrain => OriginalTer != null;
+    internal readonly List<DocumentRun> Jobs = [];
+    public IReadOnlyList<DocumentRun> Runs => Jobs.AsReadOnly();
+    public DocumentRun? RunOf(Field field) => Jobs.FirstOrDefault(job => job.Id == field.Spec.RunId);
+    public bool HasTerrain => Jobs.Any(job => job.Terrain);
+    public string UniqueRun(string label)
+    {
+        string title = label;
+        for (int i=2; Jobs.Any(j => j.Title == title) || Items.Any(f => f.Spec.Group == title); i++)
+            title = $"{label} ({i})";
+        return title;
+    }
+    public bool CanReplace(Field source, Field target) => source != target && source.Editable && target.Editable &&
+        Items.Contains(source) && Items.Contains(target) && source.Width == target.Width && source.Height == target.Height &&
+        (source.ElementType == target.ElementType || (source.Numeric && target.Numeric));
+    public void ReplaceFrom(Field source, Field target)
+    {
+        if (!CanReplace(source,target)) throw new InvalidOperationException("Select compatible, editable fields of equal dimensions.");
+        using var edit = Begin($"Replace {target.Path} from {source.Path}");
+        Array data = source.Data;
+        if (source.ElementType != target.ElementType)
+        {
+            data = Array.CreateInstance(target.ElementType,source.Height,source.Width);
+            for (int y=0; y<source.Height; y++)
+                for (int x=0; x<source.Width; x++)
+                    data.SetValue(Samples.ConvertNumber(target.ElementType,source.Number(x,y)),y,x);
+        }
+        edit.Replace(target,data);
+        edit.Commit();
+    }
     public IReadOnlyList<Field> Fields => Items.AsReadOnly();
     public bool Dirty => _state != _saved;
     public bool CanUndo => _cursor > 0;
@@ -91,10 +118,53 @@ public sealed class Edit : IDisposable
     private readonly FieldDocument _doc;
     private readonly Dictionary<(Field field, int x, int y), Array> _tiles = [];
     private readonly List<Field> _added = [];
+    private readonly List<DocumentRun> _runs = [];
+    private readonly Dictionary<Field,Domain> _domains = [];
+    private readonly Dictionary<Guid,DocumentRun> _metadata = [];
+    public void SetScale(Field source, double spacing, double granularity)
+    {
+        Check();
+        if (!_doc.Items.Contains(source) || !double.IsFinite(spacing) || spacing <= 0 ||
+            !double.IsFinite(granularity) || granularity <= 0) throw new ArgumentException("Enter positive finite scale values.");
+        var root = source;
+        while (root.Spec.Derived is { } q) root = _doc.Items.First(t => t.Spec.Id == q.Source);
+        var group = root.Spec.RunId is Guid id ? _doc.Items.Where(f => f.Spec.RunId == id).ToList() : [root];
+        var anchor = group.FirstOrDefault(f => f.Spec.Semantic == "core.elevation") ?? root;
+        var factor = spacing/Math.Abs(anchor.Spec.Domain.Dx);
+        foreach (var field in _doc.Items)
+        {
+            if (field.Spec.Derived is { } derived && group.Any(t => t.Spec.Id == derived.Source))
+                group.Add(field);
+            if (!group.Contains(field)) continue;
+            var d = field.Spec.Domain;
+            var next = d with { X=d.X*factor, Z=d.Z*factor, Dx=d.Dx*factor, Dz=d.Dz*factor, Granularity=granularity };
+            if (!double.IsFinite(next.X+next.Z+next.Dx+next.Dz) || next.Dx == 0 || next.Dz == 0)
+                throw new ArgumentException("Scale is outside the supported range.");
+            _domains.TryAdd(field,d);
+            field.Spec = field.Spec with { Domain=next };
+        }
+        if (_doc.RunOf(root) is { } job)
+        {
+            var values = job.Scalars.Select(s => s.Name switch
+            {
+                "spacing" => Scalar.From("spacing",spacing),
+                "granularity" => Scalar.From("granularity",granularity),
+                _ => s
+            }).ToArray();
+            _metadata.TryAdd(job.Id,job);
+            _doc.Jobs[_doc.Jobs.IndexOf(job)] = job with { Scalars=values };
+        }
+    }
+    internal void AddRun(DocumentRun run)
+    {
+        Check();
+        _doc.Jobs.Add(run);
+        _runs.Add(run);
+    }
     internal long Before { get; }
     internal long After { get; set; }
     public string Label { get; }
-    internal bool Modified => _added.Count + _tiles.Count > 0;
+    internal bool Modified => _added.Count + _tiles.Count + _runs.Count + _domains.Count > 0;
     internal Edit(FieldDocument doc, string label, long before) => (_doc, Label, Before) = (doc, label, before);
 
     private void Check()
@@ -104,15 +174,15 @@ public sealed class Edit : IDisposable
     public Field Add(string group, string name, object data, Domain? domain = null, string semantic = "core.field",
         bool reference = false) => AddOwned(group, name, Samples.Copy(data), domain ?? new Domain("Samples"), semantic, reference);
     internal Field AddOwned(string group, string name, Array data, Domain domain, string semantic,
-        bool reference = false, string? slot = null) => Attach(new Field(new Descriptor(Guid.NewGuid(), group, name,
+        bool reference = false, string? slot = null, Guid? runId = null) => Attach(new Field(new Descriptor(Guid.NewGuid(), group, name,
             semantic, domain, data.GetLength(1), data.GetLength(0), Samples.Codec(data.GetType().GetElementType()!).Name,
-            reference, null, slot), data));
-    public Field Quantize(Field source, int levels, double minimum, double step)
+            reference, null, slot, runId), data));
+    public Field Quantize(Field source, int levels, double minimum, double step, DocumentRun? run = null, string? name = null)
     {
         Check();
         if (!_doc.Items.Contains(source)) throw new ArgumentException("Missing source.");
         return Attach(new Field(source.Spec with {
-            Id = Guid.NewGuid(), Group = "Preview", Name = _doc.Unique("Preview", $"{source.Spec.Name} · {levels} levels"),
+            Id = Guid.NewGuid(), RunId = run?.Id, Group = run?.Title ?? "Preview", Name = name ?? _doc.Unique("Preview", $"{source.Spec.Name} · {levels} levels"),
             Format = "f64", Derived = new(source.Spec.Id, levels, minimum, step), TerSlot = null, Reference = false
         }, null, source));
     }
@@ -172,6 +242,17 @@ public sealed class Edit : IDisposable
     }
     private void Swap()
     {
+        foreach (var id in _metadata.Keys.ToArray())
+        {
+            int i = _doc.Jobs.FindIndex(job => job.Id == id);
+            (_doc.Jobs[i],_metadata[id]) = (_metadata[id],_doc.Jobs[i]);
+        }
+        foreach (var field in _domains.Keys.ToArray())
+        {
+            var current = field.Spec.Domain;
+            field.Spec = field.Spec with { Domain=_domains[field] };
+            _domains[field] = current;
+        }
         foreach (var key in _tiles.Keys.ToArray())
         {
             var (field,x,y) = key;
@@ -186,10 +267,12 @@ public sealed class Edit : IDisposable
     internal void Reverse()
     {
         Swap();
+        _doc.Jobs.RemoveRange(_doc.Jobs.Count-_runs.Count,_runs.Count);
         _doc.Items.RemoveRange(_doc.Items.Count - _added.Count, _added.Count);
     }
     internal void Replay()
     {
+        _doc.Jobs.AddRange(_runs);
         _doc.Items.AddRange(_added);
         Swap();
     }

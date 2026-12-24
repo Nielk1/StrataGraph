@@ -1,0 +1,57 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Noise preview",
+  "Category": "General",
+  "Globals": [],
+  "Nodes": [
+    {
+      "Id": "source",
+      "Type": "document.field",
+      "X": 325,
+      "Y": 40,
+      "Params": {
+        "field": "@active"
+      }
+    },
+    {
+      "Id": "render",
+      "Type": "rasterize.float32",
+      "X": 615,
+      "Y": 40
+    },
+    {
+      "Id": "result",
+      "Type": "meta.output",
+      "X": 905,
+      "Y": 40,
+      "Params": {
+        "name": "Height"
+      }
+    },
+    {
+      "Id": "fallback",
+      "Type": "noise.perlin2d",
+      "X": 30,
+      "Y": 55,
+      "Params": {
+        "seed": "5",
+        "width": "128",
+        "height": "128"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "source.value",
+      "To": "render.value"
+    },
+    {
+      "From": "render.image",
+      "To": "result.value"
+    },
+    {
+      "From": "fallback.field",
+      "To": "source.fallback"
+    }
+  ]
+}

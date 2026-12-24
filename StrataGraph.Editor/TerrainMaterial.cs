@@ -35,9 +35,9 @@ internal sealed class TerrainMaterial
     }
 
     private static readonly double[] Factors = [1,1.5,2,4,8,.25,.5,.75];
-    public Func<double,double,int> CreateSampler(FieldDocument doc)
+    public Func<double,double,int> CreateSampler(FieldDocument doc,Guid runId)
     {
-        var slots = doc.Fields.Where(f => f.Spec.TerSlot != null).ToDictionary(f => f.Spec.TerSlot!);
+        var slots = doc.Fields.Where(f => f.Spec.TerSlot != null && f.Spec.RunId == runId).ToDictionary(f => f.Spec.TerSlot!);
         var height = slots.GetValueOrDefault("height32") ?? slots["height16"];
         var cluster = slots["layer0"].Spec.Domain;
         var layers = Enumerable.Range(0,4).Select(i => (
@@ -78,9 +78,9 @@ internal sealed class TerrainMaterial
                     }
                     if (mode is UVMode.WallLock or UVMode.Triplanar)
                     {
-                        double z = height.Number(x,y);
-                        double dx = Math.Abs(height.Number(Math.Min(height.Width-1,x+1),y)-z);
-                        double dy = Math.Abs(height.Number(x,Math.Min(height.Height-1,y+1))-z);
+                        double z = height.Spec.Domain.Elevation(height.Number(x,y));
+                        double dx = Math.Abs((height.Spec.Domain.Elevation(height.Number(Math.Min(height.Width-1,x+1),y))-z)/height.Spec.Domain.Dx);
+                        double dy = Math.Abs((height.Spec.Domain.Elevation(height.Number(x,Math.Min(height.Height-1,y+1)))-z)/height.Spec.Domain.Dz);
                         int side = Palette.Mix(Sample(u,-z*factor),Sample(v,-z*factor),dx/Math.Max(.00001,dx+dy));
                         color = mode == UVMode.WallLock ? side : Palette.Mix(color,side,(dx+dy)/(1+dx+dy));
                     }

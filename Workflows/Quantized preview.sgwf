@@ -1,0 +1,66 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Quantized preview",
+  "Category": "Derived",
+  "Globals": [
+    {
+      "Name": "Levels",
+      "Type": "Int32",
+      "Value": "10"
+    },
+    {
+      "Name": "Minimum",
+      "Type": "Single",
+      "Value": "0"
+    },
+    {
+      "Name": "Step",
+      "Type": "Single",
+      "Value": "10"
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "active",
+      "Type": "document.field",
+      "X": 40,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "field": "@active"
+      }
+    },
+    {
+      "Id": "quant",
+      "Type": "field.quantize",
+      "X": 350,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "levels": "$Levels",
+        "minimum": "$Minimum",
+        "step": "$Step"
+      }
+    },
+    {
+      "Id": "result",
+      "Type": "meta.output",
+      "X": 660,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "name": "Quantized"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "active.value",
+      "To": "quant.source"
+    },
+    {
+      "From": "quant.result",
+      "To": "result.value"
+    }
+  ]
+}

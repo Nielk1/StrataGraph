@@ -7,7 +7,7 @@
              d:DesignHeight="600" d:DesignWidth="800"
              FontFamily="Segoe UI" FontSize="12" Foreground="White"
              SnapsToDevicePixels="True">
-    <Grid x:Name="clip" ClipToBounds="True" Background="#FF1E1E1E"
+    <Grid x:Name="clip" ClipToBounds="True" Background="#10161E"
           MouseWheel="OnMouseWheel"
           MouseLeftButtonDown="OnBackgroundMouseDown"
           MouseMove="OnBackgroundMouseMove"

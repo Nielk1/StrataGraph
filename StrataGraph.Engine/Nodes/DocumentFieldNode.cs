@@ -7,14 +7,15 @@ namespace StrataGraph.Engine.Nodes;
 public sealed class DocumentFieldNode(NodeType type) : Node(type)
 {
     private object? _bound;
-    public void Bind(object value) => _bound = value;
+    private bool _hasBinding;
+    public void Bind(object? value) { _hasBinding = true; _bound = value; }
     public override object? GetContentFingerprint() => _bound;
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         object? value = _bound;
-        if (value is null && !ctx.TryGetInput("fallback", out value))
+        if (!_hasBinding && !ctx.TryGetInput("fallback", out value))
             throw new NodeConfigurationException(this, "Run from the field editor or connect a fallback field.");
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(new Dictionary<string, object?> { ["value"] = value });
     }

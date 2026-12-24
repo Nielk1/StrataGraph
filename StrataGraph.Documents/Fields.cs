@@ -6,8 +6,9 @@ using RGB = StrataGraph.Engine.Types.Vector3D<byte>;
 namespace StrataGraph.Documents;
 
 /// <summary>Origin is sample [0,0]. Signed spacing allows a top-first array in a Z-up map.</summary>
-public sealed record Domain(string Name, double X = 0, double Z = 0, double Dx = 1, double Dz = 1)
+public sealed record Domain(string Name, double X = 0, double Z = 0, double Dx = 1, double Dz = 1, double Granularity = 1)
 {
+    public double Elevation(double sample) => sample * Granularity;
     public (double X, double Z) World(int x, int y) => (X + x * Dx, Z + y * Dz);
     public (int X, int Y) Nearest(double x, double z) =>
         ((int)Math.Floor((x - X) / Dx + .5), (int)Math.Floor((z - Z) / Dz + .5));
@@ -15,12 +16,11 @@ public sealed record Domain(string Name, double X = 0, double Z = 0, double Dx =
 
 public sealed record Quantization(Guid Source, int Levels, double Minimum, double Step)
 {
-    public double Map(double value) => Minimum + Step * Math.Clamp(
-        Math.Round((value - Minimum) / Step, MidpointRounding.AwayFromZero), 0, Levels - 1);
+    public double Map(double value) => Engine.Nodes.QuantizedGrid.Map(value,Levels,Minimum,Step);
 }
 
 public sealed record Descriptor(Guid Id, string Group, string Name, string Semantic, Domain Domain,
-    int Width, int Height, string Format, bool Reference = false, Quantization? Derived = null, string? TerSlot = null);
+    int Width, int Height, string Format, bool Reference = false, Quantization? Derived = null, string? TerSlot = null, Guid? RunId = null);
 
 public sealed class Field
 {
@@ -35,7 +35,7 @@ public sealed class Field
         _source = source;
         var d = spec.Domain;
         if (spec.Id == Guid.Empty || string.IsNullOrWhiteSpace(spec.Name) || string.IsNullOrWhiteSpace(spec.Group)
-            || spec.Width <= 0 || spec.Height <= 0 || d is null || d.Dx == 0 || d.Dz == 0
+            || spec.Width <= 0 || spec.Height <= 0 || d is null || d.Dx == 0 || d.Dz == 0 || !double.IsFinite(d.Granularity) || d.Granularity <= 0
             || !double.IsFinite(d.X + d.Z + d.Dx + d.Dz))
             throw new InvalidDataException("Invalid field descriptor.");
         if (spec.Derived is { } q)
@@ -49,7 +49,7 @@ public sealed class Field
                  data.GetType().GetElementType() != ElementType) throw new InvalidDataException("Invalid field layout.");
     }
 
-    public Descriptor Spec { get; }
+    public Descriptor Spec { get; internal set; }
     public int Width => Spec.Width;
     public int Height => Spec.Height;
     public Type ElementType { get; }

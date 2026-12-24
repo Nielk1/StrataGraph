@@ -16,4 +16,8 @@
     <InternalsVisibleTo Include="StrataGraph.Engine.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\Workflows\*.sgwf" Link="Workflows\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

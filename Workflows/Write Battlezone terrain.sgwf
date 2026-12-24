@@ -1,0 +1,446 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Write Battlezone terrain",
+  "Category": "Exporter",
+  "Globals": [
+    {
+      "Name": "version",
+      "Type": "Int32",
+      "Value": "6"
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "save",
+      "Type": "battlezone.ter.serialize",
+      "X": 710,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "version": "$version"
+      }
+    },
+    {
+      "Id": "output",
+      "Type": "meta.output",
+      "X": 1030,
+      "Y": 50,
+      "Width": 245,
+      "Params": {
+        "name": "Terrain"
+      }
+    },
+    {
+      "Id": "inheight16",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 20,
+      "Width": 245,
+      "Params": {
+        "field": "height16"
+      }
+    },
+    {
+      "Id": "inheight32",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 114,
+      "Width": 245,
+      "Params": {
+        "field": "height32"
+      }
+    },
+    {
+      "Id": "innormal",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 208,
+      "Width": 245,
+      "Params": {
+        "field": "normal"
+      }
+    },
+    {
+      "Id": "inlayer0",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 302,
+      "Width": 245,
+      "Params": {
+        "field": "layer0"
+      }
+    },
+    {
+      "Id": "inlayer1",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 396,
+      "Width": 245,
+      "Params": {
+        "field": "layer1"
+      }
+    },
+    {
+      "Id": "inlayer2",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 490,
+      "Width": 245,
+      "Params": {
+        "field": "layer2"
+      }
+    },
+    {
+      "Id": "inlayer3",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 584,
+      "Width": 245,
+      "Params": {
+        "field": "layer3"
+      }
+    },
+    {
+      "Id": "incolor",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 678,
+      "Width": 245,
+      "Params": {
+        "field": "color"
+      }
+    },
+    {
+      "Id": "inalpha1",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 772,
+      "Width": 245,
+      "Params": {
+        "field": "alpha1"
+      }
+    },
+    {
+      "Id": "inalpha2",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 866,
+      "Width": 245,
+      "Params": {
+        "field": "alpha2"
+      }
+    },
+    {
+      "Id": "inalpha3",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 960,
+      "Width": 245,
+      "Params": {
+        "field": "alpha3"
+      }
+    },
+    {
+      "Id": "incliff",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 1054,
+      "Width": 245,
+      "Params": {
+        "field": "cliff"
+      }
+    },
+    {
+      "Id": "inwater",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 1148,
+      "Width": 245,
+      "Params": {
+        "field": "water"
+      }
+    },
+    {
+      "Id": "inbuilding",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 1242,
+      "Width": 245,
+      "Params": {
+        "field": "building"
+      }
+    },
+    {
+      "Id": "inlava",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 1336,
+      "Width": 245,
+      "Params": {
+        "field": "lava"
+      }
+    },
+    {
+      "Id": "insloped",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 1430,
+      "Width": 245,
+      "Params": {
+        "field": "sloped"
+      }
+    },
+    {
+      "Id": "inuvMode0",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 1524,
+      "Width": 245,
+      "Params": {
+        "field": "uvMode0"
+      }
+    },
+    {
+      "Id": "inuvMode1",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 1618,
+      "Width": 245,
+      "Params": {
+        "field": "uvMode1"
+      }
+    },
+    {
+      "Id": "inuvMode2",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 1712,
+      "Width": 245,
+      "Params": {
+        "field": "uvMode2"
+      }
+    },
+    {
+      "Id": "inuvMode3",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 1806,
+      "Width": 245,
+      "Params": {
+        "field": "uvMode3"
+      }
+    },
+    {
+      "Id": "insymmetry0",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 1900,
+      "Width": 245,
+      "Params": {
+        "field": "symmetry0"
+      }
+    },
+    {
+      "Id": "insymmetry1",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 1994,
+      "Width": 245,
+      "Params": {
+        "field": "symmetry1"
+      }
+    },
+    {
+      "Id": "insymmetry2",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 2088,
+      "Width": 245,
+      "Params": {
+        "field": "symmetry2"
+      }
+    },
+    {
+      "Id": "insymmetry3",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 2182,
+      "Width": 245,
+      "Params": {
+        "field": "symmetry3"
+      }
+    },
+    {
+      "Id": "inscale0",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 2276,
+      "Width": 245,
+      "Params": {
+        "field": "scale0"
+      }
+    },
+    {
+      "Id": "inscale1",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 2370,
+      "Width": 245,
+      "Params": {
+        "field": "scale1"
+      }
+    },
+    {
+      "Id": "inscale2",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 2464,
+      "Width": 245,
+      "Params": {
+        "field": "scale2"
+      }
+    },
+    {
+      "Id": "inscale3",
+      "Type": "document.field",
+      "X": 340,
+      "Y": 2558,
+      "Width": 245,
+      "Params": {
+        "field": "scale3"
+      }
+    },
+    {
+      "Id": "intemplate",
+      "Type": "document.field",
+      "X": 30,
+      "Y": 2652,
+      "Width": 245,
+      "Params": {
+        "field": "@template"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "save.data",
+      "To": "output.value"
+    },
+    {
+      "From": "inheight16.value",
+      "To": "save.height16"
+    },
+    {
+      "From": "inheight32.value",
+      "To": "save.height32"
+    },
+    {
+      "From": "innormal.value",
+      "To": "save.normal"
+    },
+    {
+      "From": "inlayer0.value",
+      "To": "save.layer0"
+    },
+    {
+      "From": "inlayer1.value",
+      "To": "save.layer1"
+    },
+    {
+      "From": "inlayer2.value",
+      "To": "save.layer2"
+    },
+    {
+      "From": "inlayer3.value",
+      "To": "save.layer3"
+    },
+    {
+      "From": "incolor.value",
+      "To": "save.color"
+    },
+    {
+      "From": "inalpha1.value",
+      "To": "save.alpha1"
+    },
+    {
+      "From": "inalpha2.value",
+      "To": "save.alpha2"
+    },
+    {
+      "From": "inalpha3.value",
+      "To": "save.alpha3"
+    },
+    {
+      "From": "incliff.value",
+      "To": "save.cliff"
+    },
+    {
+      "From": "inwater.value",
+      "To": "save.water"
+    },
+    {
+      "From": "inbuilding.value",
+      "To": "save.building"
+    },
+    {
+      "From": "inlava.value",
+      "To": "save.lava"
+    },
+    {
+      "From": "insloped.value",
+      "To": "save.sloped"
+    },
+    {
+      "From": "inuvMode0.value",
+      "To": "save.uvMode0"
+    },
+    {
+      "From": "inuvMode1.value",
+      "To": "save.uvMode1"
+    },
+    {
+      "From": "inuvMode2.value",
+      "To": "save.uvMode2"
+    },
+    {
+      "From": "inuvMode3.value",
+      "To": "save.uvMode3"
+    },
+    {
+      "From": "insymmetry0.value",
+      "To": "save.symmetry0"
+    },
+    {
+      "From": "insymmetry1.value",
+      "To": "save.symmetry1"
+    },
+    {
+      "From": "insymmetry2.value",
+      "To": "save.symmetry2"
+    },
+    {
+      "From": "insymmetry3.value",
+      "To": "save.symmetry3"
+    },
+    {
+      "From": "inscale0.value",
+      "To": "save.scale0"
+    },
+    {
+      "From": "inscale1.value",
+      "To": "save.scale1"
+    },
+    {
+      "From": "inscale2.value",
+      "To": "save.scale2"
+    },
+    {
+      "From": "inscale3.value",
+      "To": "save.scale3"
+    },
+    {
+      "From": "intemplate.value",
+      "To": "save.template"
+    }
+  ]
+}

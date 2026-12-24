@@ -1,0 +1,534 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Battlezone terrain",
+  "Category": "Importer",
+  "Globals": [
+    {
+      "Name": "Terrain",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "Filter": "Battlezone terrain|*.ter|All files|*.*"
+      }
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "ter",
+      "Type": "battlezone.ter.import",
+      "X": 40,
+      "Y": 30,
+      "Width": 245,
+      "Params": {
+        "path": "$Terrain"
+      }
+    },
+    {
+      "Id": "outheight16",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 30,
+      "Width": 245,
+      "Params": {
+        "name": "height16"
+      }
+    },
+    {
+      "Id": "outheight32",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 125,
+      "Width": 245,
+      "Params": {
+        "name": "height32"
+      }
+    },
+    {
+      "Id": "outnormal",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 220,
+      "Width": 245,
+      "Params": {
+        "name": "normal"
+      }
+    },
+    {
+      "Id": "outlayer0",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 315,
+      "Width": 245,
+      "Params": {
+        "name": "layer0"
+      }
+    },
+    {
+      "Id": "outlayer1",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 410,
+      "Width": 245,
+      "Params": {
+        "name": "layer1"
+      }
+    },
+    {
+      "Id": "outlayer2",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 505,
+      "Width": 245,
+      "Params": {
+        "name": "layer2"
+      }
+    },
+    {
+      "Id": "outlayer3",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 600,
+      "Width": 245,
+      "Params": {
+        "name": "layer3"
+      }
+    },
+    {
+      "Id": "outcolor",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 695,
+      "Width": 245,
+      "Params": {
+        "name": "color"
+      }
+    },
+    {
+      "Id": "outalpha1",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 790,
+      "Width": 245,
+      "Params": {
+        "name": "alpha1"
+      }
+    },
+    {
+      "Id": "outalpha2",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 885,
+      "Width": 245,
+      "Params": {
+        "name": "alpha2"
+      }
+    },
+    {
+      "Id": "outalpha3",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 980,
+      "Width": 245,
+      "Params": {
+        "name": "alpha3"
+      }
+    },
+    {
+      "Id": "outcliff",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 1075,
+      "Width": 245,
+      "Params": {
+        "name": "cliff"
+      }
+    },
+    {
+      "Id": "outwater",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 1170,
+      "Width": 245,
+      "Params": {
+        "name": "water"
+      }
+    },
+    {
+      "Id": "outbuilding",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 1265,
+      "Width": 245,
+      "Params": {
+        "name": "building"
+      }
+    },
+    {
+      "Id": "outlava",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 1360,
+      "Width": 245,
+      "Params": {
+        "name": "lava"
+      }
+    },
+    {
+      "Id": "outsloped",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 1455,
+      "Width": 245,
+      "Params": {
+        "name": "sloped"
+      }
+    },
+    {
+      "Id": "outuvMode0",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 1550,
+      "Width": 245,
+      "Params": {
+        "name": "uvMode0"
+      }
+    },
+    {
+      "Id": "outuvMode1",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 1645,
+      "Width": 245,
+      "Params": {
+        "name": "uvMode1"
+      }
+    },
+    {
+      "Id": "outuvMode2",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 1740,
+      "Width": 245,
+      "Params": {
+        "name": "uvMode2"
+      }
+    },
+    {
+      "Id": "outuvMode3",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 1835,
+      "Width": 245,
+      "Params": {
+        "name": "uvMode3"
+      }
+    },
+    {
+      "Id": "outsymmetry0",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 1930,
+      "Width": 245,
+      "Params": {
+        "name": "symmetry0"
+      }
+    },
+    {
+      "Id": "outsymmetry1",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 2025,
+      "Width": 245,
+      "Params": {
+        "name": "symmetry1"
+      }
+    },
+    {
+      "Id": "outsymmetry2",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 2120,
+      "Width": 245,
+      "Params": {
+        "name": "symmetry2"
+      }
+    },
+    {
+      "Id": "outsymmetry3",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 2215,
+      "Width": 245,
+      "Params": {
+        "name": "symmetry3"
+      }
+    },
+    {
+      "Id": "outscale0",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 2310,
+      "Width": 245,
+      "Params": {
+        "name": "scale0"
+      }
+    },
+    {
+      "Id": "outscale1",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 2405,
+      "Width": 245,
+      "Params": {
+        "name": "scale1"
+      }
+    },
+    {
+      "Id": "outscale2",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 2500,
+      "Width": 245,
+      "Params": {
+        "name": "scale2"
+      }
+    },
+    {
+      "Id": "outscale3",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 2595,
+      "Width": 245,
+      "Params": {
+        "name": "scale3"
+      }
+    },
+    {
+      "Id": "outtemplate",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 2690,
+      "Width": 245,
+      "Params": {
+        "name": "template"
+      }
+    },
+    {
+      "Id": "outversion",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 2785,
+      "Width": 245,
+      "Params": {
+        "name": "version"
+      }
+    },
+    {
+      "Id": "outwidth",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 2880,
+      "Width": 245,
+      "Params": {
+        "name": "width"
+      }
+    },
+    {
+      "Id": "outheight",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 2975,
+      "Width": 245,
+      "Params": {
+        "name": "height"
+      }
+    },
+    {
+      "Id": "outgridMinX",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 3070,
+      "Width": 245,
+      "Params": {
+        "name": "gridMinX"
+      }
+    },
+    {
+      "Id": "outgridMaxZ",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 3165,
+      "Width": 245,
+      "Params": {
+        "name": "gridMaxZ"
+      }
+    },
+    {
+      "Id": "outspacing",
+      "Type": "meta.output",
+      "X": 420,
+      "Y": 3260,
+      "Width": 245,
+      "Params": {
+        "name": "spacing"
+      }
+    },
+    {
+      "Id": "outgranularity",
+      "Type": "meta.output",
+      "X": 730,
+      "Y": 3355,
+      "Width": 245,
+      "Params": {
+        "name": "granularity"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "ter.height16",
+      "To": "outheight16.value"
+    },
+    {
+      "From": "ter.height32",
+      "To": "outheight32.value"
+    },
+    {
+      "From": "ter.normal",
+      "To": "outnormal.value"
+    },
+    {
+      "From": "ter.layer0",
+      "To": "outlayer0.value"
+    },
+    {
+      "From": "ter.layer1",
+      "To": "outlayer1.value"
+    },
+    {
+      "From": "ter.layer2",
+      "To": "outlayer2.value"
+    },
+    {
+      "From": "ter.layer3",
+      "To": "outlayer3.value"
+    },
+    {
+      "From": "ter.color",
+      "To": "outcolor.value"
+    },
+    {
+      "From": "ter.alpha1",
+      "To": "outalpha1.value"
+    },
+    {
+      "From": "ter.alpha2",
+      "To": "outalpha2.value"
+    },
+    {
+      "From": "ter.alpha3",
+      "To": "outalpha3.value"
+    },
+    {
+      "From": "ter.cliff",
+      "To": "outcliff.value"
+    },
+    {
+      "From": "ter.water",
+      "To": "outwater.value"
+    },
+    {
+      "From": "ter.building",
+      "To": "outbuilding.value"
+    },
+    {
+      "From": "ter.lava",
+      "To": "outlava.value"
+    },
+    {
+      "From": "ter.sloped",
+      "To": "outsloped.value"
+    },
+    {
+      "From": "ter.uvMode0",
+      "To": "outuvMode0.value"
+    },
+    {
+      "From": "ter.uvMode1",
+      "To": "outuvMode1.value"
+    },
+    {
+      "From": "ter.uvMode2",
+      "To": "outuvMode2.value"
+    },
+    {
+      "From": "ter.uvMode3",
+      "To": "outuvMode3.value"
+    },
+    {
+      "From": "ter.symmetry0",
+      "To": "outsymmetry0.value"
+    },
+    {
+      "From": "ter.symmetry1",
+      "To": "outsymmetry1.value"
+    },
+    {
+      "From": "ter.symmetry2",
+      "To": "outsymmetry2.value"
+    },
+    {
+      "From": "ter.symmetry3",
+      "To": "outsymmetry3.value"
+    },
+    {
+      "From": "ter.scale0",
+      "To": "outscale0.value"
+    },
+    {
+      "From": "ter.scale1",
+      "To": "outscale1.value"
+    },
+    {
+      "From": "ter.scale2",
+      "To": "outscale2.value"
+    },
+    {
+      "From": "ter.scale3",
+      "To": "outscale3.value"
+    },
+    {
+      "From": "ter.template",
+      "To": "outtemplate.value"
+    },
+    {
+      "From": "ter.version",
+      "To": "outversion.value"
+    },
+    {
+      "From": "ter.width",
+      "To": "outwidth.value"
+    },
+    {
+      "From": "ter.height",
+      "To": "outheight.value"
+    },
+    {
+      "From": "ter.gridMinX",
+      "To": "outgridMinX.value"
+    },
+    {
+      "From": "ter.gridMaxZ",
+      "To": "outgridMaxZ.value"
+    },
+    {
+      "From": "ter.spacing",
+      "To": "outspacing.value"
+    },
+    {
+      "From": "ter.granularity",
+      "To": "outgranularity.value"
+    }
+  ]
+}

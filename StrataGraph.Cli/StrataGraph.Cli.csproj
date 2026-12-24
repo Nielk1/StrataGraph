@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>StrataGraph.Cli</RootNamespace>
     <AssemblyName>stratagraph</AssemblyName>
+    <AssemblyName Condition="'$(PortableBundle)' == 'true'">StrataGraph.Cli</AssemblyName>
     <Description>Command-line host for StrataGraph: runs a registered workflow, binding command-line arguments to the workflow's global inputs.</Description>
   </PropertyGroup>
 

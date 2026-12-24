@@ -9,7 +9,7 @@
         xmlns:mah="http://metro.mahapps.com/winfx/xaml/controls"
         xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
         mc:Ignorable="d"
-        Title="StrataGraph" Height="720" Width="1200" MinHeight="600" MinWidth="900">
+        Title="StrataGraph · Workflows" Background="#10161E" FontSize="13" FontFamily="Segoe UI" Height="720" Width="1200" MinHeight="600" MinWidth="900">
     <mah:MetroWindow.InputBindings>
         <KeyBinding Key="Delete" Command="{Binding DeleteSelectedCommand}" />
         <KeyBinding Key="Back" Command="{Binding DeleteSelectedCommand}" />
@@ -18,46 +18,14 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <vm:NodeMatchToVisibilityConverter x:Key="NodeMatchToVis" />
 
-        <!-- Cohesive dark control theme (MahApps Dark.Blue aware) so standard WPF controls
-             don't fall back to the default light "black-on-white" chrome in the dark window. -->
-        <Style TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.ThemeForeground}" />
-            <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.Gray2}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource MahApps.Brushes.Gray4}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,4" />
-            <Setter Property="SnapsToDevicePixels" Value="True" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
-                            <ContentPresenter Margin="{TemplateBinding Padding}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              RecognizesAccessKey="True" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource MahApps.Brushes.Accent}" />
-                                <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource MahApps.Brushes.Accent}" />
-                                <Setter Property="Foreground" Value="#FFFFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource MahApps.Brushes.Accent2}" />
-                                <Setter Property="Foreground" Value="#FFFFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
+        <SolidColorBrush x:Key="MahApps.Brushes.ThemeBackground" Color="#1B2430"/>
+        <SolidColorBrush x:Key="MahApps.Brushes.ThemeForeground" Color="#E7EEF7"/>
+        <SolidColorBrush x:Key="MahApps.Brushes.Gray2" Color="#2D3C4F"/>
+        <SolidColorBrush x:Key="MahApps.Brushes.Gray3" Color="#A5B9CE"/>
+        <SolidColorBrush x:Key="MahApps.Brushes.Gray4" Color="#445267"/>
+        <SolidColorBrush x:Key="MahApps.Brushes.Accent" Color="#116660"/>
+        <SolidColorBrush x:Key="MahApps.Brushes.Accent2" Color="#185477"/>
+        <Style TargetType="Button" BasedOn="{StaticResource StrataButton}"/>
         <Style TargetType="ListBox">
             <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.ThemeBackground}" />
             <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.ThemeForeground}" />
@@ -93,7 +61,7 @@
 
         <Style TargetType="TextBox">
             <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.ThemeForeground}" />
-            <Setter Property="Background" Value="#FF252526" />
+            <Setter Property="Background" Value="#111A25" />
             <Setter Property="BorderBrush" Value="{DynamicResource MahApps.Brushes.Gray4}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CaretBrush" Value="{DynamicResource MahApps.Brushes.ThemeForeground}" />
@@ -198,7 +166,7 @@
 
         <Style x:Key="ParamComboBox" TargetType="ComboBox">
             <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.ThemeForeground}" />
-            <Setter Property="Background" Value="#FF252526" />
+            <Setter Property="Background" Value="#111A25" />
             <Setter Property="BorderBrush" Value="{DynamicResource MahApps.Brushes.Gray4}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="MinHeight" Value="28" />
@@ -254,7 +222,7 @@
         <!-- Button face of the [Flags] checkbox-dropdown (its popup is declared inline in the row). -->
         <Style x:Key="ParamComboToggle" TargetType="ToggleButton">
             <Setter Property="Foreground" Value="{DynamicResource MahApps.Brushes.ThemeForeground}" />
-            <Setter Property="Background" Value="#FF252526" />
+            <Setter Property="Background" Value="#111A25" />
             <Setter Property="BorderBrush" Value="{DynamicResource MahApps.Brushes.Gray4}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="6,3" />
@@ -394,18 +362,19 @@
         <!-- Toolbar -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource MahApps.Brushes.ThemeBackground}" Padding="8">
             <StackPanel Orientation="Horizontal">
+                <TextBlock Text="STRATA  /  GRAPH" Foreground="#82D4D1" VerticalAlignment="Center" FontWeight="Bold" Margin="8,0,22,0"/>
                 <Button Content="New" Padding="10,4" Margin="0,0,6,0" Command="{Binding NewCommand}" />
                 <Button Content="Open…" Padding="10,4" Margin="0,0,6,0" Command="{Binding OpenCommand}" />
                 <Button Content="Save" Padding="10,4" Margin="0,0,6,0" Command="{Binding SaveCommand}" />
                 <Button Content="Save as…" Padding="10,4" Margin="0,0,16,0" Command="{Binding SaveAsCommand}" />
                 <Separator Margin="0,4,10,4" />
                 <Button Content="Field editor…" Click="OpenFieldEditor" Margin="0,0,12,0" Padding="10,4" />
-                <Button Content="▶ Run" Padding="12,4" Command="{Binding RunCommand}" />
+                <Button Content="▶ Run" Background="#116660" Padding="12,4" Command="{Binding RunCommand}" />
             </StackPanel>
         </Border>
 
         <!-- Status bar -->
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource MahApps.Brushes.ThemeBackground}" Padding="10,5">
+        <Border DockPanel.Dock="Bottom" Background="#202D3E" Padding="12,6">
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" />
         </Border>
 
@@ -424,7 +393,7 @@
                 <TabControl.Resources>
                     <Style TargetType="TabItem">
                         <Setter Property="Foreground" Value="#FFFFFFFF" />
-                        <Setter Property="Background" Value="{DynamicResource MahApps.Brushes.Accent}" />
+                        <Setter Property="Background" Value="#2D3C4F" />
                         <Setter Property="Width" Value="56" />
                         <Setter Property="Height" Value="52" />
                         <Setter Property="Margin" Value="0,0,0,2" />
@@ -442,7 +411,8 @@
                                             <Setter Property="Opacity" Value="0.85" />
                                         </Trigger>
                                         <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="bd" Property="BorderBrush" Value="#FFFFFFFF" />
+                                            <Setter TargetName="bd" Property="BorderBrush" Value="#82D4D1" />
+                                            <Setter TargetName="bd" Property="Background" Value="#116660" />
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -557,10 +527,11 @@
                 </TabItem>
 
                 <!-- Tab 3: Workflows -->
-                <TabItem ToolTip="Workflows — current file, save / load, and the shared registry">
+                <TabItem ToolTip="Workflows — current file, save / load, and the local registry">
                     <TabItem.Header>
                         <iconPacks:PackIconMaterial Kind="FolderMultiple" Width="26" Height="26" Margin="0,10" />
                     </TabItem.Header>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="6">
                         <TextBlock Text="Current workflow" Opacity="0.6" Margin="0,0,0,2" />
                         <TextBlock Text="{Binding FilePath, TargetNullValue='(unsaved)'}" TextWrapping="Wrap" Margin="0,0,0,12" />
@@ -571,13 +542,16 @@
                             <Button Content="Save as…" Padding="8,3" Margin="0,0,6,6" Command="{Binding SaveAsCommand}" />
                         </WrapPanel>
                         <TextBlock Opacity="0.6" TextWrapping="Wrap" Margin="0,4,0,6"
-                                   Text="Saved workflows live in a general registry folder, referenced by name — no file dialogs needed. Later tools (the CLI runner) resolve names here first." />
+                                   Text="Registry beside the program • Workflows/" />
+                        <TextBlock Text="Current workflow category" Foreground="#82D4D1"/>
+                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category, Mode=TwoWay}" Margin="0,4,0,12"/>
                         <ListBox ItemsSource="{Binding SavedWorkflows}"
                                  SelectedItem="{Binding SelectedSavedWorkflow}"
                                  Height="160" Margin="0,0,0,6">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
+                                        <TextBlock Text="{Binding Category}" Foreground="#82D4D1" FontSize="11"/>
                                         <TextBlock Text="{Binding Name}" FontWeight="Bold" />
                                         <TextBlock Text="{Binding Description}" Opacity="0.7" FontSize="11"
                                                    Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
@@ -595,6 +569,7 @@
                                     Command="{Binding BoxSelectedWorkflowAsNodeCommand}" CommandParameter="{Binding SelectedSavedWorkflow}" />
                         </WrapPanel>
                     </StackPanel>
+                    </ScrollViewer>
                 </TabItem>
                 <!-- Tab 4: Selected node (its inputs) -->
                 <TabItem ToolTip="Selected — the selected node's inputs">

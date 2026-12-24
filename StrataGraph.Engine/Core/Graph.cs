@@ -1,8 +1,12 @@
 namespace StrataGraph.Engine.Core;
 
-/// <summary>A set of nodes and typed connections between them (a workflow).</summary>
+/// <summary>Category used by the local registry and workflow pickers.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<WorkflowCategory>))]
+public enum WorkflowCategory { General, Importer, Exporter, Tool, Derived }
+
 public sealed class Graph
 {
+    public WorkflowCategory Category { get; set; }
     public string? Name { get; set; }
     public List<GlobalVariable> Globals { get; } = new();
     public List<Node> Nodes { get; } = new();
@@ -205,7 +209,7 @@ public sealed class Graph
     /// </summary>
     public Graph Clone()
     {
-        var clone = new Graph { Name = Name };
+        var clone = new Graph { Name = Name, Category = Category };
         foreach (var global in Globals)
             clone.Globals.Add(new GlobalVariable
             {

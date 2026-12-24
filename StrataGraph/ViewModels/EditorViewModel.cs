@@ -229,6 +229,7 @@ public class EditorViewModel : INotifyPropertyChanged
     {
         _observable.PropertyChanged -= OnObservablePropertyChanged;
         _graph = graph;
+        OnPropertyChanged(nameof(Category));
         _observable = new ObservableGraph(graph);
         _observable.PropertyChanged += OnObservablePropertyChanged;
         _evaluator = new GraphEvaluator(graph);
@@ -301,12 +302,18 @@ public class EditorViewModel : INotifyPropertyChanged
     // ── Workflow registry (name-keyed pool, no file dialogs) ──────────────
 
     /// <summary>Re-lists the registry folder into <see cref="SavedWorkflows"/>.</summary>
+    public IEnumerable<WorkflowCategory> Categories => Enum.GetValues<WorkflowCategory>();
+    public WorkflowCategory Category
+    {
+        get => _graph.Category;
+        set { _graph.Category = value; OnPropertyChanged(); }
+    }
     public void RefreshRegistry()
     {
         try
         {
             _savedWorkflows.Clear();
-            foreach (var workflow in WorkflowRegistryStore.List())
+            foreach (var workflow in WorkflowRegistryStore.List().OrderBy(w => w.Category))
                 _savedWorkflows.Add(workflow);
         }
         catch (Exception ex)
@@ -329,7 +336,11 @@ public class EditorViewModel : INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(name)) return;   // cancelled
         try
         {
-            WorkflowRegistryStore.Save(name, _graph);
+            var existing = _savedWorkflows.FirstOrDefault(w => string.Equals(w.Key, WorkflowRegistryStore.KeyFor(name),StringComparison.OrdinalIgnoreCase));
+            if (existing != null && MessageBox.Show($"Replace {existing.Category} workflow '{existing.Name}'?",
+                "Save workflow",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            _graph.Name = name;
+            WorkflowRegistryStore.Save(name, _graph, existing?.Description);
             RefreshRegistry();
             SelectedSavedWorkflow = _savedWorkflows.FirstOrDefault(w =>
                 string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -401,6 +412,7 @@ public class EditorViewModel : INotifyPropertyChanged
         if (entry is null) return;
         try
         {
+            if (MessageBox.Show($"Delete '{entry.Name}' from the local registry?", "Delete workflow", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             if (WorkflowRegistryStore.Delete(entry.Name))
             {
                 RefreshRegistry();

@@ -14,7 +14,32 @@ public sealed class SurfaceView : Border
     private readonly Viewport3D _viewport = new();
     private readonly PerspectiveCamera _camera = new() { FieldOfView = 48, NearPlaneDistance = .01, FarPlaneDistance = 100 };
     private double _yaw = -.52, _pitch = .79, _distance = 2;
-    private Point? _orbit;
+    private Point? _orbit, _pan;
+    private Vector3D _center;
+    private Vector3D Right => new(Math.Cos(_yaw),0,-Math.Sin(_yaw));
+    private Vector3D Forward => new(-Math.Sin(_yaw),0,-Math.Cos(_yaw));
+    public void Navigate(double lateral,double forward,double yaw,double pitch)
+    {
+        _center += (Right*lateral+Forward*forward)*_distance;
+        _yaw += yaw;
+        _pitch = Math.Clamp(_pitch+pitch,.04,1.55);
+        UpdateCamera();
+    }
+    public void Clear() { _viewport.Children.Clear(); _height = null; _mesh = null; }
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.ChangedButton != MouseButton.Middle || IsMouseCaptured) return;
+        Focus();
+        _pan = e.GetPosition(this);
+        CaptureMouse();
+        e.Handled = true;
+    }
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.ChangedButton == MouseButton.Middle && _pan != null) ReleaseMouseCapture();
+    }
     private Field? _height;
     private MeshGeometry3D? _mesh;
     internal TerrainMaterial Textures { get; } = new();
@@ -32,24 +57,35 @@ public sealed class SurfaceView : Border
     {
         var d = _distance * Math.Max(1,ActualWidth/Math.Max(ActualHeight,1)*.73);
         var eye = new Vector3D(Math.Sin(_yaw)*Math.Cos(_pitch),Math.Sin(_pitch),Math.Cos(_yaw)*Math.Cos(_pitch))*d;
-        _camera.Position = (Point3D)eye;
+        _camera.Position = (Point3D)(eye+_center);
         _camera.LookDirection = -eye;
         _camera.UpDirection = new Vector3D(0,1,0);
     }
-    public void Fit() { _yaw = -.52; _pitch = .79; _distance = 2; UpdateCamera(); }
+    public void Fit() { _center = default; _yaw = -.52; _pitch = .79; _distance = 2; UpdateCamera(); }
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
     {
         if (e.LeftButton == MouseButtonState.Pressed) return;
-        _orbit = e.GetPosition(this);
+        Focus();
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) _pan = e.GetPosition(this);
+        else _orbit = e.GetPosition(this);
         CaptureMouse();
     }
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
     {
-        if (_orbit != null) ReleaseMouseCapture();
+        if (_orbit != null || _pan != null) ReleaseMouseCapture();
     }
-    protected override void OnLostMouseCapture(MouseEventArgs e) => _orbit = null;
+    protected override void OnLostMouseCapture(MouseEventArgs e) => _orbit = _pan = null;
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (_pan is { } anchor)
+        {
+            var delta = e.GetPosition(this)-anchor;
+            _pan = e.GetPosition(this);
+            double unit = 2*Math.Tan(_camera.FieldOfView*Math.PI/360)*_camera.LookDirection.Length/Math.Max(1,ActualWidth);
+            _center += unit*(-delta.X*Right + delta.Y/Math.Max(.08,Math.Sin(_pitch))*Forward);
+            UpdateCamera();
+            return;
+        }
         if (_orbit is not { } p) return;
         var diff = e.GetPosition(this)-p;
         _yaw -= diff.X*.009;
@@ -91,7 +127,9 @@ public sealed class SurfaceView : Border
             {
                 double u = (double)x/(w-1), v = (double)y/(h-1);
                 double value = height.Number((int)Math.Round(u*(height.Width-1)),(int)Math.Round(v*(height.Height-1)));
-                double level = double.IsFinite(value) ? (value-range.Min)/range.Span-.5 : 0;
+                // One common world-to-scene scale for all three axes. Changing the height range
+                // only recenters the mesh, never changes the grade of an existing slope.
+                double level = double.IsFinite(value) ? d.Elevation(value-range.Min-range.Span*.5)/scale : 0;
                 mesh.Positions.Add(new Point3D((u-.5)*sizeX/scale,level*relief,(v-.5)*sizeZ/scale));
                 mesh.TextureCoordinates.Add(new Point(u,v));
                 if (x == 0 || y == 0) continue;
@@ -101,14 +139,18 @@ public sealed class SurfaceView : Border
             }
         mesh.Freeze();
         _mesh = mesh;
+        var source = height;
+        while (source.Spec.Derived is { } q) source = doc.Fields.First(f => f.Spec.Id == q.Source);
+        var terrain = doc.RunOf(source) is { Terrain:true } origin ? origin :
+            doc.RunOf(active) is { Terrain:true } current ? current : doc.Runs.FirstOrDefault(r => r.Terrain);
         var paint = mode switch
         {
             1 => height,
-            3 => doc.Fields.FirstOrDefault(f => f.Spec.TerSlot == "color") ?? active,
+            3 => doc.Fields.FirstOrDefault(f => f.Spec.TerSlot == "color" && f.Spec.RunId == terrain?.Id) ?? active,
             _ => active
         };
         var paintRange = paint == height ? range : Palette.Range(paint);
-        var sampleMaterial = mode == 2 && doc.HasTerrain ? Textures.CreateSampler(doc) : null;
+        var sampleMaterial = mode == 2 && terrain != null ? Textures.CreateSampler(doc,terrain.Id) : null;
         int tw = Math.Clamp(height.Width,256,768), th = Math.Clamp(height.Height,256,768);
         var pixels = new int[tw*th];
         for (int y = 0; y < th; y++)

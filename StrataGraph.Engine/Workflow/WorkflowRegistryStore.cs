@@ -7,7 +7,7 @@ using StrataGraph.Engine.Core;
 namespace StrataGraph.Engine.Workflow;
 
 /// <summary>One workflow available in the shared registry folder (name + optional description).</summary>
-public sealed record RegisteredWorkflow(string Name, string? Description, string FilePath)
+public sealed record RegisteredWorkflow(string Name, string? Description, string FilePath, WorkflowCategory Category = WorkflowCategory.General)
 {
     /// <summary>The registry key this workflow is saved under (its file name without extension).</summary>
     public string Key => Path.GetFileNameWithoutExtension(FilePath);
@@ -16,48 +16,19 @@ public sealed record RegisteredWorkflow(string Name, string? Description, string
     public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
 }
 
-/// <summary>
-/// A general location where saved workflows are pooled by <b>name</b>, so they can be referenced later
-/// by name (instead of a full filepath) — by this editor's Workflows tab and, later, by the CLI runner.
-/// Each registry entry is a pair of files in the registry folder:
-/// <c>&lt;name&gt;.sgwf</c> (the workflow, serialized with <see cref="WorkflowSerializer"/>) and an optional
-/// <c>&lt;name&gt;.meta.json</c> carrying a friendly display name and description. The folder is
-/// <c>%ProgramData%\StrataGraph\Workflows</c>, falling back to a per-user location when ProgramData
-/// is not writable (e.g. locked-down machines).
-/// </summary>
+/// <summary>Portable workflow pool shared by executables in the same directory.</summary>
 public static class WorkflowRegistryStore
 {
     public const string WorkflowExtension = ".sgwf";
     public const string MetaExtension = ".meta.json";
 
-    /// <summary>The registry folder, creating it on first use. Falls back to a per-user location.</summary>
     public static string GetRegistryDirectory()
     {
-        var forced = _registryDirectoryOverride;
-        if (forced is not null)
-        {
-            Directory.CreateDirectory(forced);
-            return forced;
-        }
-        var preferred = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "StrataGraph", "Workflows");
-        try
-        {
-            Directory.CreateDirectory(preferred);
-            return preferred;
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-        {
-            var fallback = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "StrataGraph", "Workflows");
-            Directory.CreateDirectory(fallback);
-            return fallback;
-        }
+        var dir = _registryDirectoryOverride ?? Path.Combine(AppContext.BaseDirectory, "Workflows");
+        if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+        return dir;
     }
 
-    // Test seam: when set, the registry folder is this directory instead of the program-data location.
     private static string? _registryDirectoryOverride;
 
     /// <summary>Points the registry at a specific directory (tests only); null restores the default location.</summary>
@@ -68,7 +39,7 @@ public static class WorkflowRegistryStore
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         var trimmed = name.Trim();
-        foreach (var c in Path.GetInvalidFileNameChars()) trimmed = trimmed.Replace(c, '_');
+        foreach (var c in Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*")) trimmed = trimmed.Replace(c, '_');
         return trimmed.Length == 0 ? null : trimmed;
     }
 
@@ -133,14 +104,27 @@ public static class WorkflowRegistryStore
     }
 
     /// <summary>Lists the registry contents: every <c>*.sgwf</c> file, with its meta description when present.</summary>
-    public static IReadOnlyList<RegisteredWorkflow> List()
+    public static IReadOnlyList<RegisteredWorkflow> List(WorkflowCategory? category = null)
     {
         var dir = GetRegistryDirectory();
         var result = new List<RegisteredWorkflow>();
         foreach (var file in Directory.EnumerateFiles(dir, "*" + WorkflowExtension))
         {
             var key = Path.GetFileNameWithoutExtension(file);
-            result.Add(new RegisteredWorkflow(key, DescriptionFor(key, file), file));
+            var kind = WorkflowCategory.General;
+            try
+            {
+                using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(file));
+                if (json.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                    json.RootElement.TryGetProperty("Category", out var property))
+                    Enum.TryParse(property.ToString(), true, out kind);
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                // Keep invalid entries visible for repair without blocking all other workflows.
+            }
+            if (category == null || category == kind)
+                result.Add(new RegisteredWorkflow(key, DescriptionFor(key, file), file, kind));
         }
         return result
             .OrderBy(w => w.Name, StringComparer.OrdinalIgnoreCase)

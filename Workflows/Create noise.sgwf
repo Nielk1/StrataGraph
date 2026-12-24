@@ -1,0 +1,52 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Create noise",
+  "Category": "Importer",
+  "Globals": [
+    {
+      "Name": "Width",
+      "Type": "Int32",
+      "Value": "256"
+    },
+    {
+      "Name": "Height",
+      "Type": "Int32",
+      "Value": "256"
+    },
+    {
+      "Name": "Seed",
+      "Type": "Int32",
+      "Value": "4"
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "noise",
+      "Type": "noise.perlin2d",
+      "X": 20,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "width": "$Width",
+        "height": "$Height",
+        "seed": "$Seed"
+      }
+    },
+    {
+      "Id": "output",
+      "Type": "meta.output",
+      "X": 400,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "name": "Height"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "noise.field",
+      "To": "output.value"
+    }
+  ]
+}

@@ -14,6 +14,8 @@ Supported Game Formats:
     * Version 5 (BZCC)
     * Version 6 (BZCC)
 
-## Field editor
+## Field editor and portable workflows
 
-Use **Field editor...** on the graph toolbar or start **StrataGraph.Editor** directly. The [editor guide](EDITOR.md) covers the sample map, filters, workflow brushes, project storage and current limitations.
+Open **Field editor…** from the workflow toolbar or launch **StrataGraph.Editor**. Choose **Import… → Battlezone terrain** and select `Samples/Valley.ter`. Use **Open…** for saved field projects. See the [editor guide](EDITOR.md) for grouped imports, derived fields, map navigation, scale, export bindings and workflow authoring.
+
+With the .NET 10 SDK installed on Windows, run `./publish-portable.ps1` in PowerShell to publish both editors and the CLI to a fresh folder with one shared `Workflows` registry. The bundle requires the x64 .NET 10 Desktop Runtime.

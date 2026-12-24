@@ -1,87 +1,104 @@
-# StrataGraph Field Editor
+# StrataGraph 0.2 · Field editor and workflows
 
-The WPF editor opens independently or from **Field editor…** in the node graph toolbar. The Windows x64 preview requires the .NET 10 Desktop Runtime. Extract it before running **StrataGraph.Editor.exe**. Keep the DLLs beside the executable.
+Extract the Windows x64 ZIP to a writable folder. Install the **.NET 10 Desktop Runtime for Windows x64**. Keep the executables, libraries and `Workflows` directory together.
 
-## Try a map in five minutes
-
-1. Open **Samples/Valley.ter**, a synthetic 192 × 128 V6 map. It has four material slots, three masks, water flags and a 12 × 8 cluster grid. It contains no game assets.
-2. Select **Terrain/height32**, choose **Raise**, set the amount to 5 and paint in either pane. The raster updates while dragging. Release to update the mesh and record one undo step. Use **Ctrl+Z** and **Ctrl+Y** to undo and redo.
-3. Set levels to 10, minimum to 0 and step to 10. Click **Add live preview**. The top view still edits floating point values. The lower view now shows the nearest of 0, 10, …, 90. Edit the source again. Select the preview in the field list and use **Bake preview into source** only if you want to commit that quantization. Bake is undoable.
-4. Select **Clusters/layer0**, enable **Grid** and switch **3D appearance** to **TER material IDs + alpha**. Set the radius to zero and paint an index from 0 through 15. Try the UV, symmetry and scale grids. **Load TER textures…** accepts a directory of numbered PNGs from 0.png to 15.png. Missing images use colors keyed to material ID. Textures are session settings.
-5. Reselect **Terrain/height32**, choose **Select** and drag a rectangle. Load **Samples/Raise.sgwf**, adjust Amount and click **Apply as filter**. Only the selection changes. Clear the selection, choose **Workflow**, set the radius to 6 and click once to stamp the same graph locally.
-6. Load **Samples/RenderHeight.sgwf** on the height field and click **Export workflow file…** to create a PNG. The same graph runs in the graph window with its Perlin fallback.
-7. Save as a field project. Close, reopen and use **Export TER…** to write a separate map. This export uses the native TER bindings. Reference fields, copies and previews are independent unless you explicitly bake or write their results into native fields.
-
-## Working in the editor
-
-- Use the mouse wheel to zoom and right drag to pan the raster or orbit the terrain. **Fit** resets both views. The splitter resizes the panes. Shift-click reads the sample into the value control. Esc cancels a stroke or a running workflow.
-- Paint sets an exact value. RGB accepts #RRGGBB. Raise and Lower adjust a sample once per stroke. Smooth averages available neighbors in a 3 × 3 window from the pre-stroke field. Brush radii are in active-field samples. Selections clip edits and reset on field changes.
-- The active field controls editing in both views. **3D height** independently chooses the elevation source. For example, edit an alpha mask with the original heights as geometry. **Active field** drapes the raster over that geometry.
-- **Add reference…** imports a read-only snapshot of another project or TER. Set the 3D height to its elevation and leave the target active in 2D to compare. Sampling uses each field's signed domain transform. The editor assumes compatible world units. It does not infer a registration between unrelated games.
-- **New** creates a Float32 height grid. For a new map without an imported TER, use a serialization workflow to produce a game file. Direct TER export needs an original map.
-
-## Connecting workflows
-
-Use **Inputs → Document Field** in the graph editor. Set its field key to `@active`, a unique short name, a qualified path such as `Terrain/height32`, or a persistent field GUID from the manifest. The field key can be pinned to a string global. Supply a wire on **fallback** for independent graph or CLI execution.
-
-Connect results to named **Output** nodes. In the editor, choose **Use graph** to take a snapshot from the graph window or **Load .sgwf…** to load a saved built-in workflow. Refresh the snapshot after graph changes. The parameter boxes edit the snapshot's globals with invariant numeric formatting. Only run trusted workflows. Saved workflows with custom registered subgraphs need the graph host to resolve those nodes.
-
-| Action | Contract |
+| Program | Use |
 | --- | --- |
-| Apply as filter | Output named Result or @active targets the active field. Other names select fields by key. Outputs must match target type and dimensions. One transaction covers all writes. |
-| Add outputs as fields | Each named 2D output becomes a new editable field under Results. Different resolutions cover the active field's footprint. Check the inherited semantic when crossing data types. |
-| Workflow tool | Click to run on a clipped square plus padding. Only the circle inside the selection is committed. Inputs must use the same grid. Return the entire padded array. Global normalization and other nonlocal filters belong in full-field mode. |
-| Export workflow file | Return one named ImageMap8 or ISavable. The editor encodes PNG or writes the supplied payload. The file dialog chooses the destination. |
+| StrataGraph.Editor.exe | Edit field projects, run workflows and inspect terrain. |
+| StrataGraph.exe | Design workflows. **Field editor…** opens the field editor with access to a snapshot of the current graph. |
+| StrataGraph.Cli.exe | Run named workflows from scripts. This executable has a distinct name in the combined bundle to avoid a filename collision with the graph editor on Windows. |
 
-The editor clones the graph, disconnects bound fallback branches, keeps the named outputs and their upstream nodes and runs the existing WorkflowRunner. This keeps unrelated graph sinks out of the edit. Use top-level Document Field nodes. Direct save nodes on a filter path are rejected. Snapshot creation and committing occur on the document thread. Evaluation runs on a worker and a revision check rejects stale changes.
+## Try the sample
 
-## Project format and implementation
+1. Start **StrataGraph.Editor.exe**. Use **Import… → Battlezone terrain**, set the group name to **Valley** and browse to **Samples/Valley.ter**. The synthetic map contains no game assets. **Open…** loads saved `.sgproj` projects.
+2. Expand **Valley → Values**. The sample reports version 6, width 192, height 128 and spacing 2. Click a value to see its type in the status bar. The last selected grid remains the editing target.
+3. Select **Valley → Terrain → height32**. Choose **Raise**, set the amount to 5 and drag on the map. Release to rebuild the mesh and record a single undo step. **Ctrl+Z** and **Ctrl+Y** undo and redo.
+4. Choose **Create field… → Quantized preview**. Keep the default ten levels, minimum 0 and step 10. The upper pane keeps the editable source. The lower pane shows heights rounded to 0, 10, …, 90. Paint the source again to see the preview update.
+5. To commit the result, select **Quantized [live]**, click **Duplicate as editable field**, then **Replace another field…**. Choose **Valley/Terrain/height32** and review the type conversion. The target keeps its ID, location, world scale and export bindings. Undo restores its previous samples. The editable copy remains in **Working**.
+6. Select the original height again. **Create field… → Raise copy** makes an independent editable result in a new group. It can be used for replacement directly. **Choose registered tool… → Raise brush** applies a local edit to the active field on each click.
+7. Use **Export… → Write Battlezone terrain**. Select **Valley** under **Auto-fill from group**. Review the version and assignments, then choose a new destination. To inspect the result, import that file into a second group and optionally check **Add as read-only reference**.
+8. Save the project. Keep `Map.sgproj` and its sibling `Map.sgproj.data` folder together. Reopen the manifest to recover the groups, values, original map bytes, editable samples and live quantization links.
 
-Keep **Map.sgproj** and **Map.sgproj.data/** together. Copy both when moving a project. Use Save As when renaming. The v1 JSON manifest lists IDs, types, roles, signed sample spacing, origin, dimensions, TER bindings and quantization dependencies. The sidecar contains a generation directory of little-endian, row-major uncompressed blobs, plus the original TER if present. Derived fields rebuild lazily. Save publishes the new generation by replacing the manifest last. Undo history, selections, cameras, loaded graphs and texture folders are session-local.
+## Navigation and editing
 
-| Project | Responsibility |
+| Gesture | Effect |
 | --- | --- |
-| StrataGraph.Engine | Document Field node, existing graph runner and shared TER import conversion |
-| StrataGraph.Documents | Typed fields, brush logic, domain transforms, project I/O, TER adapter, workflow bridge and history |
-| StrataGraph.Editor | WPF application, raster and grid canvas, terrain viewport, material preview and tool interactions |
-| StrataGraph.Documents.Tests | Headless regression tests and generated TER fixtures |
+| Wheel | Zoom the view under the pointer. |
+| Right drag | Pan in 2D or orbit in 3D. |
+| Middle drag or Shift + right drag | Pan the 3D camera and its pivot across the map. |
+| WASD + arrows | Enable the checkbox, then use WASD to pan relative to the camera and the arrows to turn and tilt. Keyboard navigation pauses while typing. Right-click the view to return focus. |
+| Fit | Reset both cameras. |
+| Shift + left click | Sample the active grid. |
+| Esc | Cancel the current stroke or request workflow cancellation. |
 
-The document owns its arrays. Read an element as field[x,y], use Read&lt;T&gt;() for the engine's [y,x] plug interface, or take a Snapshot for isolated work. Edits capture 32 × 32 tiles on first write, support multiple fields and roll back on disposal without Commit. History retains up to 64 edits. Derived fields currently implement uniform quantization. The source revision invalidates their caches.
+**3D height** selects the mesh source independently of the active field. For example, keep **height32** as the mesh, select **Clusters/layer0**, enable **Grid** and set the brush radius to zero. Paint indices from 0 to 15. **TER material IDs + alpha** uses texture assignments and masks. **Load TER textures…** accepts a folder of numbered PNGs from 0.png through 15.png. Missing images use a palette. **Active field** displays the selected raster on the terrain.
 
-TER import uses the bundled BZMapTools and the graph's top-first conversion. Native heights remain signed Int16 or Float32. Export starts from the original source, masks individual flags and texture slots, and preserves the source bounds. V6 uses the supplied codec's high two bits for UV mode, middle three for symmetry and low three for scale. Unchanged exports return the original bytes. Modified maps are reserialized, with additional handling for legacy spare bytes. Check a copy in-game before replacing a production map. Height edits do not regenerate cached normals, slopes or flags automatically.
+Paint sets a value, including RGB colors in `#RRGGBB` form. Raise and Lower adjust each sample once per stroke. Smooth uses a pre-stroke neighborhood. A rectangular selection clips brush edits. Full-field creation uses the entire input. Replacing a field requires two different editable fields of equal dimensions. Numeric conversions round and clamp where needed. Other element types must match.
 
-## Build and verification
+## World scale
 
-On Windows with the .NET 10 SDK, open StrataGraph.sln or run these commands from the solution directory.
+| Source | Horizontal meters per vertex interval | Meters per height unit |
+| --- | ---: | ---: |
+| Generic fields | 1 | 1 |
+| BZ2 TER versions 0–3 | 8 | 1 |
+| BZCC TER versions 4–6 | 2 | 1 |
+
+**World scale** edits project metadata. Enter positive values for **Spacing (m)** and **m / height unit**, then **Apply scale to group**. For example, a height difference of 40 at 0.25 m per unit gives 10 m of relief. The group preserves the relative alignment of vertex and cluster grids. The two TER defaults both yield a 32 m cluster pitch. Live previews follow their source. Independent snapshots keep the scale they had at creation.
+
+At vertical exaggeration 1, the mesh uses a common scale across all three axes. Changing the exaggeration slider affects only the view. Neither setting rewrites raw samples. The editor does not read or write TRN files yet. Enter any TRN overrides manually and keep the matching TRN with the game map.
+
+## Local registry and CLI
+
+Each host resolves `Workflows` relative to its executable. The combined package shares one folder. Separate Visual Studio output folders each have their own copy. To migrate old workflows, copy your `.sgwf` files and any matching `.meta.json` descriptions into the new folder. Keep unique filenames across categories and back up edits before updating the package. Older graphs default to **General**.
+
+In the graph editor, use the **Workflows** tab to load an entry. Set **Current workflow category**, then **Save to registry…** under a new name to keep the original. The category is serialized in the graph. Reopen the field editor's workflow picker to see changes.
+
+| Category | Bundled workflows | Contract |
+| --- | --- | --- |
+| General | Noise preview | Regular graphs and CLI automation. |
+| Importer | Battlezone terrain, Create noise | Globals supply files or parameters. Each run creates a new group. |
+| Exporter | Write Battlezone terrain, Render height PNG | Return one named image or savable file. The editor asks for the destination after evaluation. |
+| Derived | Quantized preview, Raise copy | Return named arrays or scalar values in a new group. Direct quantization of a document field stays live. Other computations produce snapshots. |
+| Tool | Raise brush | Return a padded grid matching the input. A click commits the circular footprint, clipped to the selection. |
+
+For example, run the bundled CLI from the extracted directory in PowerShell.
+
+```powershell
+.\StrataGraph.Cli.exe "Noise preview"
+.\StrataGraph.Cli.exe "Battlezone terrain" --Terrain=".\Samples\Valley.ter" --out:version --out:width --out:spacing
+```
+
+The second command returns version 6, width 192 and spacing 2 in stdout JSON. The CLI still accepts registered workflows by name. Graphs that need document fields require appropriate fallback branches to run outside the editor.
+
+## Authoring a workflow
+
+- Expose one global per file or parameter. File-path editors get individual browse controls. Optional paths may be left blank. The graph must handle the empty value before reading that file. The supplied TER importer currently takes one file.
+- Use **Document Field** with `@active`, a field name, a qualified path or a field GUID. Give each user-selectable role a distinct key. A fallback connection supplies data when running independently. Editor bindings override that connection. An unassigned editor input supplies null.
+- Use named **Output** nodes with unique names. A 2D result becomes a field. A simple rank-zero value becomes a typed entry under **Values**. Null outputs are skipped. The built-in TER importer also returns a hidden `template` for the original file. A matching exporter reads it through `@template`.
+- Export auto-fill looks for a unique matching name in the chosen group. Matching scalar names initialize globals such as `version`. Switching groups resets the suggested bindings. Review the assignments afterward. Fields from another group may be selected explicitly. The serializer checks required height inputs and dimensions. Use **height16** for BZ2 and **height32** for BZCC.
+- With the same version and dimensions, the TER exporter retains source bounds and preserves unassigned optional inputs from the template. Changing version or dimensions creates a fresh map. Convert the fields and cluster resolution before changing format. Replacing a field copies samples by index, without resampling.
+- **Load .sgwf…** loads a graph from disk. **Use graph** takes a snapshot from the workflow window. Refresh the snapshot after editing the graph. Use top-level Document Field nodes, named outputs and trusted workflows. Standalone graph loading uses the standard node registry. Custom boxed nodes may require the graph host.
+
+## Implementation and limits
+
+The engine runs the same graph format in each host. The document layer owns the arrays, per-run IDs, scalars, template bytes and undo history. A workflow plan clones the graph, snapshots bound inputs and evaluates the dependencies of named outputs. Direct save nodes on that path are rejected. Creation commits as one edit if the revision still matches. Undo history, cameras, selections and texture folders are session-local.
+
+The v2 project manifest references little-endian row-major uncompressed blobs in a generation folder. Live quantization stores its recipe. Each imported TER has its own original file. Save publishes the manifest last. V1 projects are upgraded when loaded and written as v2 on the next save. Use **Save as…** for a separate copy if you need to keep using the older editor.
+
+The WPF mesh samples up to 193 points per axis. Picking maps back to the full grid. The CPU material preview samples up to 768 pixels per axis and approximates game UV modes. Large operations can pause the UI. The editor does not regenerate cached terrain normals, slopes or flags after height edits. Check exported copies in-game before replacing production maps.
+
+## Build and test
+
+With the .NET 10 SDK on Windows, run the following in the source directory.
 
 ```powershell
 dotnet build StrataGraph.sln -c Release
 dotnet test StrataGraph.Documents.Tests -c Release
-dotnet run --project StrataGraph.Editor
-dotnet run --project StrataGraph
+dotnet test StrataGraph.Cli.Tests -c Release
+dotnet test StrataGraph.Engine.Tests -c Release
+.\publish-portable.ps1 -Destination .\artifacts\win-x64
 ```
 
-The original engine tests also expect test/workflow.sgwf, test/TERR 3/river.ter and test/TERR 5/hotshot.ter outside the supplied source archive. The new tests use generated maps and the included rectangular sample.
+The publish script uses an empty destination so it cannot overwrite a custom registry. The ordinary CLI project build retains the original `stratagraph` assembly name.
 
-## Scope of this implementation
-
-This is a first working slice. The WPF surface uses a mesh capped at 193 samples per axis and a CPU-generated material preview capped at 768 pixels per axis. Picking maps back to the full field. Vertical relief is normalized for display. Blending, anti-tiling, triplanar mapping and wall projection are illustrative. They have not been calibrated against the game shaders. The bundled reader also leaves the draft outer compression flag unsupported.
-
-Large maps can pause the UI during loading, saving, full-field refresh and mesh rebuilding. Smooth takes a whole-field snapshot. Workflow brushes currently stamp once per click. The profile is implemented in C# for TER. General profile discovery, persistent workflow-derived fields, object editing, comparison overlays, automatic normal regeneration and GPU shaders remain future work.
-
-## Verification for this build
-
-Cross-built on Linux with the .NET 10.0.100 SDK and Windows desktop targeting enabled. The full nine-project Release solution built with zero errors. Existing nullable and test analyzer warnings remain. The standalone Windows x64 app was published as a framework-dependent GUI executable. WPF interaction and game rendering were not run on Windows.
-
-| Suite | Passed | Failed |
-| --- | ---: | ---: |
-| Documents | 14 | 0 |
-| CLI | 33 | 0 |
-| Engine | 287 | 17 |
-| Original engine baseline from the supplied ZIP | 287 | 17 |
-
-The failing engine test names matched the baseline exactly. Sixteen failures require the three omitted fixtures. One filename test expects Windows-invalid punctuation to be stripped on Linux. No original tests were disabled. The two palette test files now expect the added Document Field node.
-
-Headless checks cover generated TER versions 0–6, grid bounds, spare bits, vertical orientation, V6 settings, project persistence, corrupt blob rejection, transactions, rollback, stale workflow results, masked stamps, PNG and fallback execution. The rectangular Valley sample is tested through import, a selected-area graph edit, save, reopen, export and reimport.
-
-For Windows smoke testing, follow the seven steps above, then check that a 3D click lands on the same sample as a 2D click, an interrupted stroke rolls back, and closing a dirty project prompts for a save. Check the material preview against the game before using it for UV decisions.
+The Release solution was cross-built on Linux with Windows targeting. All 27 document tests and 33 CLI tests passed. The engine suite passed 288 of 304 tests. The other 16 require omitted fixtures at `test/TERR 3/river.ter`, `test/TERR 5/hotshot.ter` and `test/workflow.sgwf`. Tests include generated TER versions 0–6, legacy project loading, live preview replacement, scalar-only projects, optional inputs and multi-map export. The Windows GUI and in-game rendering still need interactive verification.

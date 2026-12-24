@@ -18,7 +18,7 @@ public class NodeDiscoveryTests
             "AndNodeType", "CoalesceNodeType", "DocumentFieldNodeType", "EqualNodeType", "GreaterNodeType", "GreaterOrEqualNodeType",
             "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType", "LessNodeType", "LessOrEqualNodeType",
             "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "PerlinNodeType", "SaveFileNodeType", "SaveImageNodeType", "StandardInputStreamNodeType", "StreamHasContentNodeType", "StreamSaveNodeType", "StringPreviewNodeType",
+            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "PerlinNodeType", "QuantizeNodeType", "SaveFileNodeType", "SaveImageNodeType", "StandardInputStreamNodeType", "StreamHasContentNodeType", "StreamSaveNodeType", "StringPreviewNodeType",
             "TerImportNodeType", "TerSerializeNodeType", "TextNodeType",
             "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType", "XorNodeType",
         }, names);
@@ -37,7 +37,7 @@ public class NodeDiscoveryTests
     public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
     {
         var registry = StandardNodes.Create();
-        // 31 discovered singletons (including Document Field) (the original 16 + the 9 rank-agnostic logic/comparison nodes: And, Or,
+        // 32 discovered singletons (including Document Field and Quantize) (the original 16 + the 9 rank-agnostic logic/comparison nodes: And, Or,
         // Xor, Equal, Not Equal, Less Than, Less Than Or Equal, Greater Than, Greater Than Or Equal
         // + the Output node that designates a workflow's named outputs + the generic Save File node
         // + the 3 stream nodes: Standard In, Stream Has Content, Stream Save)
@@ -52,7 +52,7 @@ public class NodeDiscoveryTests
         // + 42 math nodes (7 operations x 6 element types in use: Add/Subtract/Multiply/Divide/Modulo/
         //   Negate/Absolute, each Any-in -> typed-out)
         // + 1 Perlin noise source (noise.perlin2d)
-        Assert.Equal(31 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42 + 1, registry.Count);
+        Assert.Equal(32 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42 + 1, registry.Count);
     }
 
     [Fact]

@@ -50,9 +50,24 @@ public sealed class TerImportNode : Node
 
         var task = Task.Run(() =>
         {
-            var ter = stream is not null ? TerFileBase.Read(stream) : TerFileBase.Read(data!);
+            if (stream != null)
+            {
+                using var buffer = new MemoryStream();
+                stream.CopyTo(buffer);
+                data = buffer.ToArray();
+            }
+            var ter = TerFileBase.Read(data!);
             cancellation.ThrowIfCancellationRequested();
-            return BuildOutputs(ter);
+            var outputs = new Dictionary<string, object?>(BuildOutputs(ter))
+            {
+                ["template"] = new TerContent(data!, (int)ter.Version),
+                ["version"] = (int)ter.Version,
+                ["width"] = ter.Width, ["height"] = ter.Height,
+                ["gridMinX"] = (int)ter.GridMinX, ["gridMaxZ"] = (int)ter.GridMaxZ,
+                ["spacing"] = ter.Version < 4 ? 8f : 2f,
+                ["granularity"] = 1f
+            };
+            return (IReadOnlyDictionary<string,object?>)outputs;
         }, cancellation);
 
         return new ValueTask<IReadOnlyDictionary<string, object?>>(task);
@@ -167,6 +182,10 @@ public sealed class TerImportNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
+        new PortSpec("template", typeof(TerContent), "Original bytes for same-version export."),
+        new PortSpec("version", typeof(int)), new PortSpec("width", typeof(int)), new PortSpec("height", typeof(int)),
+        new PortSpec("gridMinX", typeof(int)), new PortSpec("gridMaxZ", typeof(int)),
+        new PortSpec("spacing", typeof(float)), new PortSpec("granularity", typeof(float)),
         new PortSpec("height16", typeof(IPlugField2D<Int16>), "BZ2 vertex heights (Int16, null for BZCC files)."),
         new PortSpec("height32", typeof(IPlugField2D<float>), "BZCC vertex heights (Float32, null for BZ2 files)."),
         new PortSpec("normal", typeof(IPlugField2D<byte>), "BZ2 vertex normals (UInt8, null for BZCC files)."),

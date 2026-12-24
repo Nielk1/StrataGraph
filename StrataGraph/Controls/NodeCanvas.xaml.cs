@@ -43,20 +43,20 @@ public partial class NodeCanvas : UserControl
     private const double MaxNodeHeight = 480;  // beyond this the comment scrolls instead of the note growing
     private const double GripHeight = 8;       // height of the bottom-edge resize handle (Text Notes)
 
-    private static readonly Brush NormalBrush = new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3E));
-    private static readonly Brush SelectedBrush = new SolidColorBrush(Color.FromRgb(0x2F, 0xA0, 0xFF));
-    private static readonly Brush NodeBackground = new SolidColorBrush(Color.FromRgb(0x2D, 0x2D, 0x30));
-    private static readonly Brush HeaderBrush = new SolidColorBrush(Color.FromRgb(0x90, 0xC8, 0xFF));
-    private static readonly Brush InputPinBrush = new SolidColorBrush(Color.FromRgb(0x3E, 0xB0, 0x6E));
+    private static readonly Brush NormalBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x52, 0x67));
+    private static readonly Brush SelectedBrush = new SolidColorBrush(Color.FromRgb(0x57, 0xC9, 0xBF));
+    private static readonly Brush NodeBackground = new SolidColorBrush(Color.FromRgb(0x1B, 0x24, 0x30));
+    private static readonly Brush HeaderBrush = new SolidColorBrush(Color.FromRgb(0x82, 0xD4, 0xD1));
+    private static readonly Brush InputPinBrush = new SolidColorBrush(Color.FromRgb(0x63, 0xD3, 0xAF));
     private static readonly Brush OutputPinBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x9A, 0x30));
-    private static readonly Brush ConnectionBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x92));
+    private static readonly Brush ConnectionBrush = new SolidColorBrush(Color.FromRgb(0x93, 0xA9, 0xBF));
     private static readonly Brush ConnectionDraggingBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x3D));
     private static readonly Brush ConnectPreviewBrush = new SolidColorBrush(Color.FromRgb(0x40, 0xC0, 0x40));
     private static readonly Brush DottedDividerBrush = new SolidColorBrush(Color.FromRgb(0x86, 0x86, 0x96));
 
     // Last-run status colours: a *tame* tint of the node body plus a small header dot. The node's
     // selection ring is a separate element (the outer shell's border), so the two never conflict.
-    private static readonly Brush SuccessBackground = new SolidColorBrush(Color.FromRgb(0x30, 0x42, 0x30));
+    private static readonly Brush SuccessBackground = new SolidColorBrush(Color.FromRgb(0x1C, 0x39, 0x3B));
     private static readonly Brush NulledBackground = new SolidColorBrush(Color.FromRgb(0x2E, 0x3A, 0x52));
     private static readonly Brush FailedBackground = new SolidColorBrush(Color.FromRgb(0x52, 0x31, 0x31));
     private static readonly Brush SuccessDot = new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50));
@@ -571,8 +571,8 @@ public partial class NodeCanvas : UserControl
 
         var box = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x28)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x5E)),
+            Background = new SolidColorBrush(Color.FromRgb(0x11, 0x1A, 0x25)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x52, 0x67)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
             Margin = new Thickness(8, 4, 8, 4),
@@ -601,7 +601,7 @@ public partial class NodeCanvas : UserControl
             TextWrapping = TextWrapping.Wrap,
             AcceptsReturn = true,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x28)),
+            Background = new SolidColorBrush(Color.FromRgb(0x11, 0x1A, 0x25)),
             Foreground = Brushes.White,
             BorderThickness = new Thickness(0),
             FontFamily = new FontFamily("Consolas"),
@@ -611,8 +611,8 @@ public partial class NodeCanvas : UserControl
 
         var box = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x28)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x5E)),
+            Background = new SolidColorBrush(Color.FromRgb(0x11, 0x1A, 0x25)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x52, 0x67)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(3),
             Margin = new Thickness(8, 4, 8, 4),
@@ -642,9 +642,9 @@ public partial class NodeCanvas : UserControl
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalAlignment = VerticalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0x25, 0x25, 0x28)),
+            Background = new SolidColorBrush(Color.FromRgb(0x11, 0x1A, 0x25)),
             Foreground = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x5E)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x52, 0x67)),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(6, 4, 6, 4),
             Margin = new Thickness(8, 4, 8, 4),
@@ -759,7 +759,7 @@ public partial class NodeCanvas : UserControl
 
     private static FrameworkElement BuildPortLabel(ObservablePort port, HorizontalAlignment alignment, Thickness margin)
     {
-        var muted = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x92));
+        var muted = new SolidColorBrush(Color.FromRgb(0x93, 0xA9, 0xBF));
         var tip = $"{port.Name} : {port.DisplayType}";
         var name = new TextBlock
         {

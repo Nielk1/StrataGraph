@@ -90,13 +90,21 @@ public sealed class TerSerializeNode : Node
         if (hasAlpha3 && (alpha3!.GetLength(0) != rows || alpha3.GetLength(1) != cols))
             throw new NodeConfigurationException(this, $"'alpha3' grid {alpha3.GetLength(1)}x{alpha3.GetLength(0)} does not match the height grid {cols}x{rows}.");
 
-        TerFileBase ter = isBz2
+        if (rows % clusterSize != 0 || cols % clusterSize != 0 || (version == 0 && rows != cols))
+            throw new NodeConfigurationException(this, "TER dimensions must be whole clusters. V0 maps must be square.");
+        var template = ctx.TryGetInput<TerContent>("template", out var source) && source.Version == version
+            ? TerFileBase.Read(source.Bytes) : null;
+        if (template != null && (template.Width != cols || template.Height != rows)) template = null;
+        if (template == null && (rows > short.MaxValue || cols > short.MaxValue))
+            throw new NodeConfigurationException(this, "New map dimensions exceed signed TER bounds.");
+        TerFileBase ter = template ?? (isBz2
             ? new BZ2TerFile((uint)version, 0, 0, (short)cols, (short)rows)
-            : new BZCCTerFile((uint)version, 0, 0, (short)cols, (short)rows);
+            : new BZCCTerFile((uint)version, 0, 0, (short)cols, (short)rows));
 
         var writeTask = Task.Run(() =>
         {
             cancellation.ThrowIfCancellationRequested();
+            var baseline = template?.WriteToBytes();
             if (ter is BZ2TerFile bz2)
             {
                 CopyUnflip(h16!, bz2.HeightMap);
@@ -107,15 +115,17 @@ public sealed class TerSerializeNode : Node
                 CopyUnflip(h32!, bzcc.HeightMap);
             }
             // Tile indices -> per-cluster info words (v0-2 stores them as nibbles in the legacy
-            // tile block; v3+ writes the word). Visibility/owner/build bits are left zero.
+            // tile block; v3+ writes the word). Keep visibility, owner and build bits when a matching template exists.
             for (int y = 0; y < tileRows; y++)
                 for (int x = 0; x < tileCols; x++)
                 {
-                    uint word = 0;
-                    if (tileLayers[0] is { } t0) word |= (uint)t0[y, x];
-                    if (tileLayers[1] is { } t1) word |= (uint)t1[y, x] << 4;
-                    if (tileLayers[2] is { } t2) word |= (uint)t2[y, x] << 8;
-                    if (tileLayers[3] is { } t3) word |= (uint)t3[y, x] << 12;
+                    uint word = ter.Info[tileRows - 1 - y, x];
+                    for (int layer = 0; layer < tileLayers.Length; layer++)
+                    {
+                        if (tileLayers[layer] is not { } tile) continue;
+                        int shift = 4 * layer;
+                        word = (word & ~(0xfu << shift)) | ((uint)tile[y,x] << shift);
+                    }
                     ter.Info[tileRows - 1 - y, x] = word;
                 }
             if (hasColor)
@@ -124,7 +134,7 @@ public sealed class TerSerializeNode : Node
                     for (int x = 0; x < cols; x++)
                         ter.ColorMap[rows - 1 - y, x] = new Color24(color![y, x].X, color[y, x].Y, color[y, x].Z);
             }
-            else
+            else if (template == null)
             {
                 // A fresh TerFileBase has null Color24 elements; the writer dereferences them, so default to black.
                 var black = new Color24(0, 0, 0);
@@ -135,13 +145,16 @@ public sealed class TerSerializeNode : Node
             if (hasAlpha1) CopyUnflip(alpha1!, ter.Alpha[0]);
             if (hasAlpha2) CopyUnflip(alpha2!, ter.Alpha[1]);
             if (hasAlpha3) CopyUnflip(alpha3!, ter.Alpha[2]);
-            // Cell flags -> per-vertex CellType byte (OR of the provided flag maps).
+            // Only replace explicitly supplied bits. An unassigned input keeps its template value.
             if (hasCliff || hasWater || hasBuilding || hasLava || hasSloped)
             {
+                var mask = (hasCliff ? CellType.Cliff : 0) | (hasWater ? CellType.Water : 0)
+                    | (hasBuilding ? CellType.Building : 0) | (hasLava ? CellType.Lava : 0)
+                    | (hasSloped ? CellType.Sloped : 0);
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < cols; x++)
                     {
-                        byte cellValue = 0;
+                        byte cellValue = (byte)(ter.Cell[rows - 1 - y, x] & ~mask);
                         if (hasCliff && cliff![y, x]) cellValue |= (byte)CellType.Cliff;
                         if (hasWater && water![y, x]) cellValue |= (byte)CellType.Water;
                         if (hasBuilding && building![y, x]) cellValue |= (byte)CellType.Building;
@@ -159,17 +172,45 @@ public sealed class TerSerializeNode : Node
                 for (int y = 0; y < tileRows; y++)
                     for (int x = 0; x < tileCols; x++)
                     {
-                        byte config = 0;
-                        if (uvModes[layer] is { } uv) config |= (byte)((byte)uv[y, x] << 6);
-                        if (symmetries[layer] is { } sym) config |= (byte)((byte)sym[y, x] << 3);
-                        if (scales[layer] is { } sc) config |= (byte)sc[y, x];
+                        byte config = ter.LayerConfig[layer][tileRows - 1 - y, x];
+                        if (uvModes[layer] is { } uv) config = (byte)((config & 0x3f) | ((byte)uv[y, x] << 6));
+                        if (symmetries[layer] is { } sym) config = (byte)((config & 0xc7) | ((byte)sym[y, x] << 3));
+                        if (scales[layer] is { } sc) config = (byte)((config & 0xf8) | (byte)sc[y, x]);
                         ter.LayerConfig[layer][tileRows - 1 - y, x] = config;
                     }
             }
-            return ter.WriteToBytes();
+            return baseline == null ? ter.WriteToBytes() : Preserve(ter, source.Bytes, baseline);
         }, cancellation);
 
         return CompleteAsync(writeTask, version);
+    }
+
+    private static byte[] Preserve(TerFileBase ter, byte[] original, byte[] baseline)
+    {
+        var bytes = ter.WriteToBytes();
+        if (bytes.AsSpan().SequenceEqual(baseline)) return (byte[])original.Clone();
+        if (ter.Version < 3)
+        {
+            // Legacy clusters have fixed offsets. Keep unused alpha, build bytes, high tile
+            // nibbles and untouched duplicate edge samples exactly as supplied.
+            int start = ter.Version == 0 ? 0 : 16;
+            int stride = ter.Version switch { 0 => 254, 1 => 279, _ => 280 };
+            if (bytes.Length != original.Length) throw new InvalidDataException("Unexpected legacy TER length.");
+            for (int i = start; i < bytes.Length; i++)
+            {
+                int offset = (i-start) % stride;
+                if (offset is >= 250 and <= 253) bytes[i] |= (byte)(original[i] & 0xf0);
+                else if (offset < 50)
+                {
+                    int pair = i - (offset & 1);
+                    if (bytes.AsSpan(pair,2).SequenceEqual(baseline.AsSpan(pair,2)))
+                        original.AsSpan(pair,2).CopyTo(bytes.AsSpan(pair,2));
+                    i++;
+                }
+                else if (baseline[i] == bytes[i]) bytes[i] = original[i];
+            }
+        }
+        return bytes;
     }
 
     private static async ValueTask<IReadOnlyDictionary<string, object?>> CompleteAsync(Task<byte[]> writeTask, int version)
@@ -240,6 +281,7 @@ public sealed class TerSerializeNodeType : NodeType
         new PortSpec("scale1", typeof(TileScale[,]), "Tiling scale of layer 1 (v6 only; cluster space)."),
         new PortSpec("scale2", typeof(TileScale[,]), "Tiling scale of layer 2 (v6 only; cluster space)."),
         new PortSpec("scale3", typeof(TileScale[,]), "Tiling scale of layer 3 (v6 only; cluster space)."),
+        new PortSpec("template", typeof(TerContent), "Optional original TER with matching dimensions and version."),
         new PortSpec("version", typeof(int), 3, new NumberEditor(), "TER version: 0-3 = BZ2, 4-6 = BZCC."),
     };
 
