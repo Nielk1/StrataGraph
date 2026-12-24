@@ -18,6 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\StrataGraph.Editor\StrataGraph.Editor.csproj" />
     <ProjectReference Include="..\Deps\BZMapTools\BZMapTools\BZMapTools.csproj" />
     <ProjectReference Include="..\StrataGraph.Engine\StrataGraph.Engine.csproj" />
   </ItemGroup>

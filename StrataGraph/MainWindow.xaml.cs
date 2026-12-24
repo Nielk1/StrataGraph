@@ -24,6 +24,20 @@ namespace StrataGraph
         // The single full-size string preview window (created on demand, then reused — the old system's behavior).
         private StringPreviewWindow? _stringPreviewWindow;
 
+        private Editor.EditorWindow? _fields;
+
+        private void OpenFieldEditor(object sender, RoutedEventArgs args)
+        {
+            if (_fields is null)
+            {
+                _fields = new Editor.EditorWindow(() => ViewModel.Observable.Graph.Clone());
+                _fields.Closed += (_, _) => _fields = null;
+                _fields.Show();
+            }
+            if (_fields.WindowState == WindowState.Minimized) _fields.WindowState = WindowState.Normal;
+            _fields.Activate();
+        }
+
         public MainWindow()
         {
             ViewModel = new EditorViewModel();

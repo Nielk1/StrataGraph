@@ -1,0 +1,141 @@
+<Window x:Class="StrataGraph.Editor.EditorWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:StrataGraph.Editor"
+ Title="StrataGraph · Field editor" Width="1370" Height="850" MinWidth="1000" MinHeight="670"
+ Background="#10161E" Foreground="#E7EEF7" FontFamily="Segoe UI" FontSize="13"
+ WindowStartupLocation="CenterScreen" PreviewKeyDown="KeyPressed" Closing="WindowClosing">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Panel" Color="#1B2430"/>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="2"/>
+   <Setter Property="Foreground" Value="#E4EFF9"/><Setter Property="Background" Value="#2D3C4F"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="4">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#33638A"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#185477"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".42"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Padding" Value="5,4"/><Setter Property="Margin" Value="2"/>
+   <Setter Property="Foreground" Value="#EDF5FF"/><Setter Property="Background" Value="#111A25"/>
+   <Setter Property="CaretBrush" Value="White"/><Setter Property="BorderBrush" Value="#445267"/>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="Margin" Value="2"/><Setter Property="Padding" Value="6,4"/>
+   <Setter Property="MaxDropDownHeight" Value="350"/>
+  </Style>
+  <Style x:Key="Section" TargetType="TextBlock">
+   <Setter Property="Margin" Value="3,17,3,6"/><Setter Property="FontSize" Value="11"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#82D4D1"/>
+  </Style>
+  <Style x:Key="Note" TargetType="TextBlock">
+   <Setter Property="Margin" Value="3,4"/><Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="Foreground" Value="#A5B9CE"/><Setter Property="FontSize" Value="12"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Padding="10,8" Background="{StaticResource Panel}">
+   <StackPanel Orientation="Horizontal" x:Name="Bar">
+    <TextBlock Text="STRATA  /  FIELD" Foreground="#82D4D1" FontWeight="Bold" Margin="6,0,22,0" VerticalAlignment="Center"/>
+    <Button Content="New" Click="NewClick"/><Button Content="Open…" Click="OpenClick" ToolTip="Open a project or import a TER"/>
+    <Button Content="Save" Click="SaveClick"/><Button Content="Save as…" Click="SaveAsClick"/>
+    <Button Content="Add reference…" Margin="16,2,2,2" Click="ReferenceClick"/>
+    <Button Content="Export TER…" Click="ExportClick" x:Name="Export" Background="#116660"/>
+    <Button Content="Undo" Margin="16,2,2,2" Click="UndoClick" x:Name="Undo"/>
+    <Button Content="Redo" Click="RedoClick" x:Name="Redo"/>
+   </StackPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Background="#202D3E" Padding="12,6">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Content="Cancel" x:Name="CancelRun" Visibility="Collapsed" Click="CancelClick"/>
+    <TextBlock DockPanel.Dock="Right" x:Name="Probe" FontFamily="Consolas" Foreground="#8DE0D8" VerticalAlignment="Center"/>
+    <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
+  <Grid x:Name="Workspace" Margin="0,1,0,1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="234"/><ColumnDefinition/><ColumnDefinition Width="256"/></Grid.ColumnDefinitions>
+   <Border Background="{StaticResource Panel}" Padding="10">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Section}" Text="DOCUMENT FIELDS" Margin="4,6,4,12"/>
+     <StackPanel DockPanel.Dock="Bottom">
+      <TextBlock Style="{StaticResource Note}" x:Name="DescriptorText"/>
+      <Button Content="Duplicate as editable field" Click="DuplicateClick"/>
+      <Button x:Name="Bake" Content="Bake preview into source" Click="BakeClick"/>
+      <TextBlock Style="{StaticResource Section}" Text="QUANTIZED PREVIEW"/>
+      <UniformGrid Columns="3">
+       <TextBlock Style="{StaticResource Note}" Text="Levels"/><TextBlock Style="{StaticResource Note}" Text="Min"/><TextBlock Style="{StaticResource Note}" Text="Step"/>
+       <TextBox x:Name="Levels" Text="10"/><TextBox x:Name="Minimum" Text="0"/><TextBox x:Name="Step" Text="10"/>
+      </UniformGrid>
+      <Button Content="Add live preview" Click="QuantizeClick"/>
+     </StackPanel>
+     <ListBox x:Name="Layers" Background="#121A24" BorderThickness="0" Foreground="#E0ECF9"
+       ScrollViewer.HorizontalScrollBarVisibility="Auto" SelectionChanged="LayerChanged">
+      <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="#E0ECF9" Margin="5,5"/></DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+    </DockPanel>
+   </Border>
+   <DockPanel Grid.Column="1" Margin="8,6">
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+     <ComboBox Name="ViewMode" SelectedIndex="1" SelectionChanged="LayoutChanged" Width="102">
+      <ComboBoxItem Content="2D"/><ComboBoxItem Content="Split"/><ComboBoxItem Content="3D"/>
+     </ComboBox>
+     <Button Click="FitClick" Content="Fit"/>
+     <CheckBox Name="GridLines" Foreground="#CCDBEE" VerticalAlignment="Center" Margin="10,0" Content="Grid" Click="GridClick"/>
+     <TextBlock Text="3D height" VerticalAlignment="Center" Margin="8,0,5,0"/>
+     <ComboBox Name="HeightField" Width="180" SelectionChanged="SurfaceChanged"/>
+    </WrapPanel>
+    <TextBlock DockPanel.Dock="Bottom" Text="Wheel to zoom   ·   Right drag to pan or orbit   ·   Shift-click to sample   ·   Esc to cancel" Style="{StaticResource Note}"/>
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition x:Name="MapRow"/><RowDefinition x:Name="Gap" Height="6"/><RowDefinition x:Name="MeshRow"/></Grid.RowDefinitions>
+     <Border Background="#090E14" ClipToBounds="True"><local:MapCanvas x:Name="Map"/></Border>
+     <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" Background="#29394C" ResizeDirection="Rows"/>
+     <Border Grid.Row="2" Background="#131D29" ClipToBounds="True"><local:SurfaceView x:Name="Surface"/></Border>
+    </Grid>
+   </DockPanel>
+   <Border Grid.Column="2" Background="{StaticResource Panel}" Padding="10">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel>
+      <TextBlock Style="{StaticResource Section}" Text="TOOL" Margin="4,6,4,8"/>
+      <ComboBox x:Name="Tool" SelectedIndex="0"/>
+      <TextBlock Style="{StaticResource Note}" Text="Value or amount"/>
+      <TextBox x:Name="Value" Text="20"/>
+      <ComboBox x:Name="Choices" Visibility="Collapsed"/>
+      <TextBlock Style="{StaticResource Note}" x:Name="ValueHelp"/>
+      <DockPanel Margin="4,4"><TextBlock Text="Radius in samples"/><TextBlock Text="{Binding ElementName=Radius, Path=Value}" HorizontalAlignment="Right"/></DockPanel>
+      <Slider x:Name="Radius" Minimum="0" Maximum="48" Value="4" TickFrequency="1" IsSnapToTickEnabled="True"/>
+      <Button Content="Clear selection" Click="ClearClick"/>
+      <TextBlock Style="{StaticResource Section}" Text="3D APPEARANCE"/>
+      <ComboBox Name="Material" SelectedIndex="0" SelectionChanged="SurfaceChanged">
+       <ComboBoxItem Content="Active field"/>
+       <ComboBoxItem Content="Elevation ramp"/>
+       <ComboBoxItem Content="TER material IDs + alpha"/>
+       <ComboBoxItem Content="TER vertex color"/>
+      </ComboBox>
+      <Button Click="TexturesClick" Content="Load TER textures…" ToolTip="Folder of 0.png through 15.png for material preview"/>
+      <TextBlock Style="{StaticResource Note}" Text="Vertical relief"/>
+      <Slider x:Name="Relief" Minimum="0.01" Maximum=".75" Value=".23" ValueChanged="ReliefChanged"/>
+      <TextBlock Style="{StaticResource Section}" Text="WORKFLOW"/>
+      <UniformGrid Columns="2">
+       <Button Content="Load .sgwf…" Click="LoadGraphClick"/>
+       <Button Content="Use graph" Name="UseGraph" Click="GraphClick" ToolTip="Take a snapshot of the other window’s current graph"/>
+      </UniformGrid>
+      <TextBlock x:Name="GraphName" Style="{StaticResource Note}" Text="Load a workflow with named field outputs."/>
+      <StackPanel Name="Parameters"/>
+      <Button Click="FilterClick" Content="Apply as filter" Background="#116660"/>
+      <Button Click="ResultsClick" Content="Add outputs as fields"/>
+      <Button Click="ExportGraphClick" Content="Export workflow file…"/>
+      <DockPanel><TextBlock Style="{StaticResource Note}" Text="Brush padding" VerticalAlignment="Center"/><TextBox x:Name="Halo" Text="0" Width="55" HorizontalAlignment="Right"/></DockPanel>
+      <TextBlock Style="{StaticResource Note}" Text="Workflow tool applies one circular stamp per click. Padding adds context around the stamp."/>
+     </StackPanel>
+    </ScrollViewer>
+   </Border>
+  </Grid>
+ </DockPanel>
+</Window>

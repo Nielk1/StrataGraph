@@ -58,7 +58,7 @@ public sealed class TerImportNode : Node
         return new ValueTask<IReadOnlyDictionary<string, object?>>(task);
     }
 
-    private static IReadOnlyDictionary<string, object?> BuildOutputs(TerFileBase ter)
+    public static IReadOnlyDictionary<string, object?> BuildOutputs(TerFileBase ter)
     {
         var outputs = new Dictionary<string, object?>(StringComparer.Ordinal)
         {

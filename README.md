@@ -13,3 +13,7 @@ Supported Game Formats:
     * Version 4 (BZCC)
     * Version 5 (BZCC)
     * Version 6 (BZCC)
+
+## Field editor
+
+Use **Field editor...** on the graph toolbar or start **StrataGraph.Editor** directly. The [editor guide](EDITOR.md) covers the sample map, filters, workflow brushes, project storage and current limitations.
