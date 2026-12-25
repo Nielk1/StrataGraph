@@ -95,6 +95,7 @@ public sealed class SurfaceView : Border
     }
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
+        Focus();
         _distance = Math.Clamp(_distance*Math.Pow(.86,e.Delta/120d),.18,8);
         UpdateCamera();
     }
@@ -139,8 +140,7 @@ public sealed class SurfaceView : Border
             }
         mesh.Freeze();
         _mesh = mesh;
-        var source = height;
-        while (source.Spec.Derived is { } q) source = doc.Fields.First(f => f.Spec.Id == q.Source);
+        var source = height.Root;
         var terrain = doc.RunOf(source) is { Terrain:true } origin ? origin :
             doc.RunOf(active) is { Terrain:true } current ? current : doc.Runs.FirstOrDefault(r => r.Terrain);
         var paint = mode switch

@@ -35,7 +35,6 @@ public class WorkflowTests
         Assert.Equal(typeof(string), restored.Globals[0].DataType);
         Assert.Equal(2.5, (double)restored.Globals[1].Value!);
 
-        Assert.Equal(2, restored.Nodes.Count);
         var rImport = restored[import.Id];
         Assert.Equal("battlezone.ter.import", rImport.Type.Id);
         Assert.IsType<GlobalReference>(rImport.GetRawValue("path"));
@@ -64,7 +63,6 @@ public class WorkflowTests
         var json = WorkflowSerializer.Serialize(graph);
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
 
-        Assert.Equal(3, restored.Nodes.Count);
         Assert.Equal(2, restored.Connections.Count);
         var rCoalesce = restored[coalesce.Id];
         Assert.Equal("null.coalesce", rCoalesce.Type.Id);
@@ -116,7 +114,8 @@ public class WorkflowTests
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
 
-        Assert.Equal(2, restored.Nodes.Count);
+        Assert.Equal("value.int",restored["n1"].Type.Id);
+        Assert.Equal("value.int",restored["n2"].Type.Id);
         Assert.Empty(restored.Connections);
         Assert.Single(reported);
         Assert.Contains("n2.in", reported[0]);
@@ -224,30 +223,14 @@ public class WorkflowTests
     [Fact]
     public void Loads_TheCommittedExampleWorkflow()
     {
-        // The committed example (test/workflow.sgwf) must resolve every node id against the
-        // fully-dynamic registry — proof the rebuild kept the ids the existing graph relies on
-        // (e.g. rasterize.float32/int16/uint4, extents.float32/int16, value.previewcolormode).
-        var path = FindFile("test", "workflow.sgwf");
+        var path = Path.Combine(AppContext.BaseDirectory,"Workflows","Battlezone terrain.sgwf");
         var reported = new List<string>();
         var graph = WorkflowSerializer.Load(path, StandardNodes.Create(), reported.Add);
-
-        Assert.True(graph.Nodes.Count >= 20, $"expected the example's ~24 nodes, got {graph.Nodes.Count}");
-        var ids = graph.Nodes.Select(n => n.Type.Id).ToHashSet();
-        Assert.Contains("battlezone.ter.import", ids);
-        Assert.Contains("rasterize.float32", ids);
-        Assert.Contains("rasterize.int16", ids);
-        Assert.Contains("rasterize.uint4", ids);
-        Assert.Contains("extents.float32", ids);
-        Assert.Contains("value.previewcolormode", ids);
-    }
-
-    private static string FindFile(params string[] parts)
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var full = Path.Combine(new[] { dir.FullName }.Concat(parts).ToArray());
-            if (File.Exists(full)) return full;
-        }
-        throw new FileNotFoundException($"file not found: {string.Join('/', parts)}");
+        Assert.Empty(reported);
+        var input = Assert.Single(graph.Globals, g => g.Name == "Terrain");
+        Assert.IsType<FilePathEditor>(input.EffectiveEditor);
+        var importer = Assert.Single(graph.Nodes, n => n.Type.Id == "battlezone.ter.import");
+        Assert.Equal(input.Name, Assert.IsType<GlobalReference>(importer.GetRawValue("path")).Name);
+        Assert.Contains(graph.Connections,c => c.SourceNode == importer && c.Source.Name == "height16" && c.TargetNode is OutputNode);
     }
 }

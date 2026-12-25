@@ -1,0 +1,52 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Create flat height",
+  "Category": "Importer",
+  "Globals": [
+    {
+      "Name": "Width",
+      "Type": "Int32",
+      "Value": "256"
+    },
+    {
+      "Name": "Height",
+      "Type": "Int32",
+      "Value": "256"
+    },
+    {
+      "Name": "Elevation",
+      "Type": "Single",
+      "Value": "0"
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "flat",
+      "Type": "field.flat",
+      "X": 20,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "width": "$Width",
+        "height": "$Height",
+        "value": "$Elevation"
+      }
+    },
+    {
+      "Id": "output",
+      "Type": "meta.output",
+      "X": 400,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "name": "Height"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "flat.field",
+      "To": "output.value"
+    }
+  ]
+}

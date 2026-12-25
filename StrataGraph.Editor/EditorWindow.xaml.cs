@@ -75,7 +75,7 @@ public partial class EditorWindow : Window
         _updating = true;
         Material.SelectedIndex = 0;
         Refresh(doc.Fields.FirstOrDefault(),doc.Fields.FirstOrDefault());
-        Status.Text = doc.Fields.Count == 0 ? "Import a map, open a project or create a height field." : "Choose a field and paint in either view.";
+        Status.Text = doc.Fields.Count == 0 ? "Use Import to add fields, or open a saved project." : "Choose a field and paint in either view.";
     }
     private void Refresh(Field? active = null, Field? surface = null)
     {
@@ -86,6 +86,8 @@ public partial class EditorWindow : Window
         var fields = _doc.Fields.ToArray();
         _active = active != null && fields.Contains(active) ? active : fields.FirstOrDefault();
         BuildTree();
+        DeleteButton.IsEnabled = Layers.SelectedItem != null;
+        PropertiesButton.Visibility = Visibility.Collapsed;
         var candidates = fields.Where(f => f.Numeric && f.Width > 1 && f.Height > 1).ToArray();
         HeightField.ItemsSource = candidates;
         HeightField.SelectedItem = surface != null && candidates.Contains(surface) ? surface : candidates.FirstOrDefault();
@@ -98,7 +100,7 @@ public partial class EditorWindow : Window
         {
             Surface.Clear();
             Replace.IsEnabled = false;
-            DescriptorText.Text = "Use Import or New to add fields.";
+            DescriptorText.Text = "Use Import to add fields or values.";
             Probe.Text = "";
             Map.Selection = null;
         }
@@ -134,9 +136,8 @@ public partial class EditorWindow : Window
         DescriptorText.Text = $"{f.Width} × {f.Height}   ·   {spec.Format}   ·   {spec.Domain.Name}\n{spec.Semantic}" +
             (spec.Derived is { } q ? $"\n{q.Levels} levels from {q.Minimum}, step {q.Step}" : "");
         Replace.IsEnabled = _doc.Fields.Any(t => _doc.CanReplace(f,t));
-        var scaleField = f;
-        while (scaleField.Spec.Derived is { } dep)
-            scaleField = _doc.Fields.First(t => t.Spec.Id == dep.Source);
+        PropertiesButton.Visibility = f.Live && f.Parameters.Length>0 ? Visibility.Visible : Visibility.Collapsed;
+        var scaleField = f.Root;
         var anchor = _doc.Fields.FirstOrDefault(t => scaleField.Spec.RunId != null &&
             t.Spec.RunId == scaleField.Spec.RunId && t.Spec.Semantic == "core.elevation") ?? scaleField;
         Spacing.Text = Math.Abs(anchor.Spec.Domain.Dx).ToString("G",CultureInfo.InvariantCulture);
@@ -155,12 +156,14 @@ public partial class EditorWindow : Window
     private void LayerChanged(object sender,RoutedPropertyChangedEventArgs<object> e)
     {
         if (!_ready || _updating || e.NewValue is not TreeViewItem item) return;
+        DeleteButton.IsEnabled = true;
+        PropertiesButton.Visibility = Visibility.Collapsed;
         if (item.Tag is Field f)
         {
             _active = f;
             Run(() => UpdateField(true));
         }
-        else if (item.Tag is Scalar scalar)
+        else if (item.Tag is ValueRow { Value: var scalar })
             Status.Text = $"{scalar.Name} = {scalar.Text}   ·   {scalar.Type}   ·   scalar";
     }
     private void LayoutChanged(object sender,SelectionChangedEventArgs e)
@@ -195,22 +198,7 @@ public partial class EditorWindow : Window
     }
     private void NewClick(object sender,RoutedEventArgs e) => Run(() =>
     {
-        var width = new TextBox { Text = "256" };
-        var height = new TextBox { Text = "256" };
-        var panel = new StackPanel { Margin = new Thickness(18) };
-        var ok = new Button { Content = "Create", IsDefault = true, Margin = new Thickness(0,12,0,0) };
-        panel.Children.Add(new TextBlock { Text = "Width in samples" });
-        panel.Children.Add(width);
-        panel.Children.Add(new TextBlock { Text = "Height in samples" });
-        panel.Children.Add(height);
-        panel.Children.Add(ok);
-        var dialog = new Window { Owner = this, Title = "New float height field", Width = 290, SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
-        ok.Click += (_,_) => dialog.DialogResult = true;
-        if (dialog.ShowDialog() != true) return;
-        int w = int.Parse(width.Text), h = int.Parse(height.Text);
-        if (w < 2 || h < 2 || (long)w*h > 16777216) throw new ArgumentException("Use at least 2 × 2 and up to 16 million samples.");
-        if (MayLeave()) LoadDocument(FieldDocument.NewHeight(w,h),null);
+        if (MayLeave()) LoadDocument(new FieldDocument(),null);
     });
     private void OpenClick(object sender,RoutedEventArgs e) => Run(() =>
     {
@@ -358,6 +346,20 @@ public partial class EditorWindow : Window
     }
     private void KeyPressed(object sender,KeyEventArgs e)
     {
+        // Consume navigation keys in the tunnel phase before WPF moves focus to a neighbouring control.
+        if (CanNavigate && e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.W or Key.A or Key.S or Key.D)
+        {
+            if (!e.IsRepeat && e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+                Navigate();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Delete && Layers.IsKeyboardFocusWithin && _cancel == null && _start == null)
+        {
+            DeleteClick(this,e);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape) { CancelStroke(); _cancel?.Cancel(); e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.Control || _cancel != null || _start != null) return;
         if (Keyboard.FocusedElement is TextBox && e.Key is Key.Z or Key.Y) return;

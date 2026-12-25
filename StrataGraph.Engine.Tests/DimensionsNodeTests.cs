@@ -40,11 +40,11 @@ public class DimensionsNodeTests
     [Fact]
     public void Registry_RegistersADimensionsNodeForEachArrayRankInUse()
     {
-        // The built-in nodes use 2-D arrays (T[,]) but no concrete 1-D arrays, so the default registry
-        // registers exactly one Dimensions node: dimensions2.
         var registry = StandardNodes.Create();
-        Assert.True(registry.Contains("dimensions2"), "missing Dimensions[,] (dimensions2)");
-        Assert.False(registry.Contains("dimensions1"), "dimensions1 should not be registered (no 1-D arrays in the built-ins)");
+        var ranks = registry.All.SelectMany(t=>t.Inputs.Concat(t.Outputs))
+            .Select(p=>p.DataType).Where(t=>t.IsArray).Select(t=>t.GetArrayRank()).Distinct();
+        foreach (var rank in ranks)
+            Assert.True(registry.Contains($"dimensions{rank}"), $"No dimension reader for rank {rank}.");
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class DimensionsNodeTests
     {
         var d1 = new DimensionsNodeType("dimensions1", 1);
         var d2 = new DimensionsNodeType("dimensions2", 2);
-        Assert.Equal(1, d1.Outputs.Count);
+        Assert.Single(d1.Outputs);
         Assert.Equal(typeof(int), d1.Outputs[0].DataType);
         Assert.Equal(2, d2.Outputs.Count);
         Assert.Equal(typeof(int), d2.Outputs[0].DataType);
@@ -117,12 +117,12 @@ public class DimensionsNodeTests
     }
 
     [Fact]
-    public void Null_Input_Yields_NullOutputs()
+    public async Task Null_Input_Yields_NullOutputs()
     {
         var graph = new Graph();
         var node = graph.AddNode(new DimensionsNodeType("test.dimensions2", 2).Create());
         var evaluator = new GraphEvaluator(graph);
-        evaluator.PullNodeAsync(node).GetAwaiter().GetResult();
+        await evaluator.PullNodeAsync(node);
         Assert.Null(evaluator.TryGetOutput(node, "dim0"));
         Assert.Null(evaluator.TryGetOutput(node, "dim1"));
     }

@@ -157,7 +157,8 @@ public sealed class DocumentTests : IDisposable
         Assert.Equal(128,Assert.IsType<ImageMap8>(standalone.Outputs["Height"]).W);
         var file = await FieldWorkflows.ExportAsync(doc,f,graph);
         Assert.Equal(67,System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(file.Data.AsSpan(16,4)));
-        Assert.Equal(4,graph.Nodes.Count);
+        var after = await StrataGraph.Engine.Evaluation.WorkflowRunner.RunAsync(graph);
+        Assert.Equal(128,Assert.IsType<ImageMap8>(after.Outputs["Height"]).W);
         Assert.Equal("png", file.Extension);
         Assert.Equal(new byte[] { 137,80,78,71 }, file.Data[..4]);
     }

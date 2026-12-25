@@ -70,7 +70,7 @@ public class EditorViewModel : INotifyPropertyChanged
         MoveGlobalUpCommand = new RelayCommand(p => MoveGlobal(p as GlobalEntry, -1), p => p is GlobalEntry);
         MoveGlobalDownCommand = new RelayCommand(p => MoveGlobal(p as GlobalEntry, +1), p => p is GlobalEntry);
         TogglePinCommand = new RelayCommand(p => TogglePinParameter(p as ParameterEditor), p => p is ParameterEditor);
-        BrowsePathCommand = new RelayCommand(p => BrowsePath(p as ParameterEditor), p => p is ParameterEditor);
+        BrowsePathCommand = new RelayCommand(BrowsePath, p => p is ParameterEditor or GlobalEntry);
         ApplyOneCommand = new RelayCommand(p => ApplyOne(p as ParameterEditor), p => p is ParameterEditor);
         ApplyValueHostCommand = new RelayCommand(p => ApplyValueHost(p as IValueEditorHost), p => p is IValueEditorHost);
         RefreshRegistryCommand = new RelayCommand(_ => RefreshRegistry());
@@ -852,7 +852,21 @@ public class EditorViewModel : INotifyPropertyChanged
     {
         _globals.Clear();
         foreach (var g in _graph.Globals)
+        {
+            // Older graphs may have kept the editor only on the file pin.
+            if (g.DataType == typeof(string) && g.Editor == null)
+            {
+                var pickers = (from node in _graph.Nodes
+                               from slot in node.Type.Inputs
+                               where slot.Editor is FilePathEditor &&
+                                   node.GetRawValue(slot.Name) is GlobalReference pin &&
+                                   string.Equals(pin.Name,g.Name,StringComparison.OrdinalIgnoreCase)
+                               select (FilePathEditor)slot.Editor!)
+                    .DistinctBy(e=>(e.IsDirectory,e.IsSave,e.Filter)).ToArray();
+                if (pickers.Length == 1) g.Editor = pickers[0];
+            }
             _globals.Add(new GlobalEntry(g));
+        }
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -970,7 +984,7 @@ public class EditorViewModel : INotifyPropertyChanged
         var existing = _graph.Globals.FirstOrDefault(g => string.Equals(g.Name, trimmed, StringComparison.OrdinalIgnoreCase));
         if (existing is null)
         {
-            existing = new GlobalVariable { Name = trimmed, DataType = type, Value = initial };
+            existing = new GlobalVariable { Name = trimmed, DataType = type, Value = initial, Editor = spec?.Editor };
             _graph.Globals.Add(existing);
             _globals.Add(new GlobalEntry(existing));
         }
@@ -1010,24 +1024,40 @@ public class EditorViewModel : INotifyPropertyChanged
         return string.Empty;
     }
 
-    private void BrowsePath(ParameterEditor? pe)
+    private void BrowsePath(object? item)
     {
-        if (pe is null || _observable.SelectedNode is not { } sel) return;
-        var node = sel.Node;
-        string? path;
-        if (pe.IsSave)
+        var editor = item switch
         {
-            var dlg = new SaveFileDialog { Title = "Choose output file" };
-            if (dlg.ShowDialog() != true) return;
-            path = dlg.FileName;
+            GlobalEntry global => global.Variable.EffectiveEditor as FilePathEditor,
+            ParameterEditor parameter => parameter.Editor as FilePathEditor,
+            _ => null
+        };
+        if (editor == null) return;
+        string path;
+        if (editor.IsDirectory)
+        {
+            var folder = new OpenFolderDialog();
+            if (folder.ShowDialog() != true) return;
+            path = folder.FolderName;
         }
         else
         {
-            var dlg = new OpenFileDialog { Title = "Choose file" };
-            if (dlg.ShowDialog() != true) return;
-            path = dlg.FileName;
+            FileDialog picker = editor.IsSave ? new SaveFileDialog() : new OpenFileDialog();
+            picker.Filter = string.IsNullOrWhiteSpace(editor.Filter) ? "All files|*.*" : editor.Filter;
+            if (picker.ShowDialog() != true) return;
+            path = picker.FileName;
         }
 
+        if (item is GlobalEntry selected)
+        {
+            selected.Text = path;
+            Status = $"'{selected.Name}' set to {path}.";
+            UpdateSelection();
+            CommandManager.InvalidateRequerySuggested();
+            return;
+        }
+        if (item is not ParameterEditor pe || _observable.SelectedNode is not { } sel) return;
+        var node = sel.Node;
         var raw = node.GetRawValue(pe.ParamName);
         if (raw is GlobalReference { } gr)
         {

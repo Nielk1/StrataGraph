@@ -1,4 +1,4 @@
-# StrataGraph 0.2 · Field editor and workflows
+# StrataGraph 0.3 · Field editor and workflows
 
 Extract the Windows x64 ZIP to a writable folder. Install the **.NET 10 Desktop Runtime for Windows x64**. Keep the executables, libraries and `Workflows` directory together.
 
@@ -7,6 +7,14 @@ Extract the Windows x64 ZIP to a writable folder. Install the **.NET 10 Desktop 
 | StrataGraph.Editor.exe | Edit field projects, run workflows and inspect terrain. |
 | StrataGraph.exe | Design workflows. **Field editor…** opens the field editor with access to a snapshot of the current graph. |
 | StrataGraph.Cli.exe | Run named workflows from scripts. This executable has a distinct name in the combined bundle to avoid a filename collision with the graph editor on Windows. |
+
+## What's new
+
+**New** starts an empty project. Use **Import… → Create flat height** to choose width, height and starting elevation. You can add a new grid to any open project. A blank project can also be saved and reopened.
+
+For a quick live-field demonstration, use **Import… → Battlezone terrain with preview** and choose **Samples/Valley.ter**. Expand the group and select **Quantized [live] → Edit settings…**. Set the step to 5. Re-select **Terrain → height32** to paint the source, leaving **Quantized** selected as the 3D height. The mesh follows the source and settings. The ordinary **Battlezone terrain** importer remains available without a preview.
+
+**Delete…** and the Delete key in the field tree work on an individual grid, scalar, subgroup or entire run. The confirmation counts affected entries and identifies dependent live fields, even in another group. Cancel to keep them, or duplicate a live field first to preserve an independent copy. Undo restores the original objects, order, settings and links. Deleting an optional TER field leaves its original data in the run's export template. To clear that data in an export, paint the desired values before exporting. Deleting the entire run removes its template from the project. Source files on disk are untouched.
 
 ## Try the sample
 
@@ -40,8 +48,10 @@ Paint sets a value, including RGB colors in `#RRGGBB` form. Raise and Lower adju
 | Source | Horizontal meters per vertex interval | Meters per height unit |
 | --- | ---: | ---: |
 | Generic fields | 1 | 1 |
-| BZ2 TER versions 0–3 | 8 | 1 |
+| BZ2 TER versions 0–3 | 8 | 0.1 |
 | BZCC TER versions 4–6 | 2 | 1 |
+
+The default for newly imported integer TER heights is 0.1 m per unit. A height of 120 represents 12 m. V2 projects keep their previously saved calibration. For a v2 map still using the old default, set **m / height unit** to **0.1** and apply it once.
 
 **World scale** edits project metadata. Enter positive values for **Spacing (m)** and **m / height unit**, then **Apply scale to group**. For example, a height difference of 40 at 0.25 m per unit gives 10 m of relief. The group preserves the relative alignment of vertex and cluster grids. The two TER defaults both yield a 32 m cluster pitch. Live previews follow their source. Independent snapshots keep the scale they had at creation.
 
@@ -56,9 +66,9 @@ In the graph editor, use the **Workflows** tab to load an entry. Set **Current w
 | Category | Bundled workflows | Contract |
 | --- | --- | --- |
 | General | Noise preview | Regular graphs and CLI automation. |
-| Importer | Battlezone terrain, Create noise | Globals supply files or parameters. Each run creates a new group. |
+| Importer | Battlezone terrain, Battlezone terrain with preview, Create flat height, Create noise, Create noise with live offset | Globals supply files or parameters. Each run creates a new group. |
 | Exporter | Write Battlezone terrain, Render height PNG | Return one named image or savable file. The editor asks for the destination after evaluation. |
-| Derived | Quantized preview, Raise copy | Return named arrays or scalar values in a new group. Direct quantization of a document field stays live. Other computations produce snapshots. |
+| Derived | Quantized preview, Raise copy | Return named arrays or scalar values in a new group. Direct quantization and supported output chains stay live. Independent array results are editable snapshots. |
 | Tool | Raise brush | Return a padded grid matching the input. A click commits the circular footprint, clipped to the selection. |
 
 For example, run the bundled CLI from the extracted directory in PowerShell.
@@ -69,6 +79,14 @@ For example, run the bundled CLI from the extracted directory in PowerShell.
 ```
 
 The second command returns version 6, width 192 and spacing 2 in stdout JSON. The CLI still accepts registered workflows by name. Graphs that need document fields require appropriate fallback branches to run outside the editor.
+
+## Building a live field in a workflow
+
+Use **StrataGraph.exe → Workflows** and load **Create noise with live offset**. Its first named **Output**, Height, creates an editable grid. The output plug on Height feeds a Float32 Add node. The other operand is a float value pinned to Amount. A second named **Output**, Result, collects the sum. When imported, Result becomes a read-only child of the same group. It tracks Height through its persistent ID. Select Result and choose **Edit settings…** to change Amount independently for this instance. Width, height and seed are import-only settings. Pin parameters inside the calculation to expose them in its settings dialog. The graph editor's Globals tab now uses **Browse…** for file or folder globals.
+
+You can branch from one output or combine several same-size grids and chain the results. Each named 2D output forms a boundary. To get two independent editable results, wire each result from its upstream calculation without feeding the first named Output into the second. **Duplicate as editable field** takes a fixed snapshot with no runtime settings or source dependencies. Choosing **Add as read-only reference** imports frozen snapshots.
+
+The document saves a compact recipe for direct quantization. More general chains retain the calculation between output boundaries and the globals used by that calculation. Supported operations include math, comparison, logic, conversion, null handling, extents, quantization, value, vector and packing nodes. Results must keep their sample type and the first source's 2D dimensions. Use pinned simple globals for parameters, and feed each grid through a named Output before combining it. File access, streams, boxed workflows and plugin nodes are excluded from saved live calculations. The importer can still use files upstream of a named Output. Live updates use whole-grid evaluation and can take time for large maps.
 
 ## Authoring a workflow
 
@@ -83,7 +101,7 @@ The second command returns version 6, width 192 and spacing 2 in stdout JSON. Th
 
 The engine runs the same graph format in each host. The document layer owns the arrays, per-run IDs, scalars, template bytes and undo history. A workflow plan clones the graph, snapshots bound inputs and evaluates the dependencies of named outputs. Direct save nodes on that path are rejected. Creation commits as one edit if the revision still matches. Undo history, cameras, selections and texture folders are session-local.
 
-The v2 project manifest references little-endian row-major uncompressed blobs in a generation folder. Live quantization stores its recipe. Each imported TER has its own original file. Save publishes the manifest last. V1 projects are upgraded when loaded and written as v2 on the next save. Use **Save as…** for a separate copy if you need to keep using the older editor.
+The v3 project manifest references little-endian row-major uncompressed blobs in a generation folder. Live quantization stores its recipe. Each imported TER has its own original file. Save publishes the manifest last. V1 and v2 projects open in this build and are written as v3 on the next save. Use **Save as…** for a separate copy if you need to keep using the older editor.
 
 The WPF mesh samples up to 193 points per axis. Picking maps back to the full grid. The CPU material preview samples up to 768 pixels per axis and approximates game UV modes. Large operations can pause the UI. The editor does not regenerate cached terrain normals, slopes or flags after height edits. Check exported copies in-game before replacing production maps.
 
@@ -101,4 +119,6 @@ dotnet test StrataGraph.Engine.Tests -c Release
 
 The publish script uses an empty destination so it cannot overwrite a custom registry. The ordinary CLI project build retains the original `stratagraph` assembly name.
 
-The Release solution was cross-built on Linux with Windows targeting. All 27 document tests and 33 CLI tests passed. The engine suite passed 288 of 304 tests. The other 16 require omitted fixtures at `test/TERR 3/river.ter`, `test/TERR 5/hotshot.ter` and `test/workflow.sgwf`. Tests include generated TER versions 0–6, legacy project loading, live preview replacement, scalar-only projects, optional inputs and multi-map export. The Windows GUI and in-game rendering still need interactive verification.
+The engine tests generate deterministic integer and floating-point TER maps. Workflow tests load the shipped graphs. Discovery tests cover constructibility, stable IDs, plugin isolation and port behavior without fixing the size of the palette. Document tests exercise graph dependency chains, deleting and restoring dependents, frozen copies, live settings, scalar-only projects, blank projects and multi-map export.
+
+The Windows x64 applications were cross-built on Linux. For Windows smoke testing, verify the selected row stays readable when focus leaves the field tree. Enable navigation, click the 3D view and hold an arrow key. Confirm the camera moves and the tree selection stays put. Tab to a text box to check caret movement. In the workflow editor load Battlezone terrain, open Globals and verify the Terrain picker filters TER files. Check Up, Down and Remove with more than one global.

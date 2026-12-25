@@ -36,7 +36,7 @@ public sealed class WorkflowPlanTests : IDisposable
                 Assert.Equal(kind,g.Category);
                 var copy=WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(g),StandardNodes.Create());
                 Assert.Equal(kind,copy.Clone().Category);
-                Assert.Equal(g.Nodes.Count,copy.Nodes.Count);
+                Assert.Equal(g.Nodes.Select(n=>(n.Id,n.Type.Id)),copy.Nodes.Select(n=>(n.Id,n.Type.Id)));
             }
         }
         Assert.Equal(WorkflowCategory.General,FieldWorkflows.Load(Path.Combine(AppContext.BaseDirectory,"Raise.sgwf")).Category);
@@ -137,7 +137,7 @@ public sealed class WorkflowPlanTests : IDisposable
         var height=doc.Find(v<4?"height16":"height32");
         var cluster=doc.Find("layer0");
         Assert.Equal(v<4?8:2,height.Spec.Domain.Dx);
-        Assert.Equal(1,height.Spec.Domain.Granularity);
+        Assert.Equal(v < 4 ? 0.1 : 1,height.Spec.Domain.Granularity);
         Assert.Equal(32,cluster.Spec.Domain.Dx);
         Assert.Equal(File.ReadAllBytes(path),TerrainProfile.Export(doc));
         using(var change=doc.Begin("scale"))

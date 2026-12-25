@@ -1,0 +1,93 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Create noise with live offset",
+  "Category": "Importer",
+  "Globals": [
+    {
+      "Name": "Width",
+      "Type": "Int32",
+      "Value": "256"
+    },
+    {
+      "Name": "Height",
+      "Type": "Int32",
+      "Value": "256"
+    },
+    {
+      "Name": "Seed",
+      "Type": "Int32",
+      "Value": "4"
+    },
+    {
+      "Name": "Amount",
+      "Type": "Single",
+      "Value": "0.25"
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "noise",
+      "Type": "noise.perlin2d",
+      "X": 20,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "width": "$Width",
+        "height": "$Height",
+        "seed": "$Seed"
+      }
+    },
+    {
+      "Id": "output",
+      "Type": "meta.output",
+      "X": 400,
+      "Y": 40,
+      "Width": 245,
+      "Params": {
+        "name": "Height"
+      }
+    },
+    {
+      "Id": "amount",
+      "Type": "value.float",
+      "X": 680,
+      "Y": 210,
+      "Params": {
+        "value": "$Amount"
+      }
+    },
+    {
+      "Id": "add",
+      "Type": "math.add.float32",
+      "X": 970,
+      "Y": 80
+    },
+    {
+      "Id": "result",
+      "Type": "meta.output",
+      "X": 1260,
+      "Y": 80,
+      "Params": {
+        "name": "Result"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "From": "noise.field",
+      "To": "output.value"
+    },
+    {
+      "From": "output.value",
+      "To": "add.a"
+    },
+    {
+      "From": "amount.value",
+      "To": "add.b"
+    },
+    {
+      "From": "add.value",
+      "To": "result.value"
+    }
+  ]
+}

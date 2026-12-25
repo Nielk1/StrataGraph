@@ -7,7 +7,7 @@ using Xunit;
 
 namespace StrataGraph.Engine.Tests;
 
-public class TerImportExportTests : IDisposable
+public class TerImportExportTests(TerrainFixtures maps) : IClassFixture<TerrainFixtures>, IDisposable
 {
     private readonly string _tempDir = Directory.CreateTempSubdirectory("bzter-tests-").FullName;
 
@@ -16,17 +16,7 @@ public class TerImportExportTests : IDisposable
         try { Directory.Delete(_tempDir, true); } catch { /* best effort */ }
     }
 
-    private static string FindTestFile(params string[] relativeParts)
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "test");
-            var full = Path.Combine(new[] { candidate }.Concat(relativeParts).ToArray());
-            if (File.Exists(full))
-                return full;
-        }
-        throw new FileNotFoundException($"test file not found: {string.Join('/', relativeParts)}");
-    }
+    private readonly TerrainFixtures _maps = maps;
 
     /// <summary>Materializes a pulled <see cref="IPlugField2D{T}"/> into a native <c>T[,]</c> so array-style assertions work unchanged.</summary>
     private static T[,] AsArray<T>(IPlugField2D<T> field)
@@ -51,7 +41,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Import_BZ2_ExposesHeightsAndLayers()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var (graph, import) = MakeImportGraph(file);
         var evaluator = new GraphEvaluator(graph);
 
@@ -76,7 +66,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Import_BZCC_ExposesFloatHeights()
     {
-        var file = FindTestFile("TERR 5", "hotshot.ter");
+        var file = _maps.Floating;
         var (graph, import) = MakeImportGraph(file);
         var evaluator = new GraphEvaluator(graph);
 
@@ -102,8 +92,8 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Import_Recomputes_WhenFileChanges()
     {
-        var original = FindTestFile("TERR 3", "river.ter");
-        var variant = FindTestFile("TERR 3", "st_dunes.ter");
+        var original = _maps.Integer;
+        var variant = _maps.OtherSize;
         var target = Path.Combine(_tempDir, "map.ter");
         File.Copy(original, target);
 
@@ -122,7 +112,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Import_Extents_EndToEnd()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
@@ -143,7 +133,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Export_BZ2_RoundTrip_PreservesData()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var outPath = Path.Combine(_tempDir, "out-bz2.ter");
 
         var graph = new Graph();
@@ -199,7 +189,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Export_BZ2_To_BZCC_ConvertsHeights()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var outPath = Path.Combine(_tempDir, "out-bzcc.ter");
 
         var graph = new Graph();
@@ -239,7 +229,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Upsample_TesselateMode_ChangesResult()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var registry = StandardNodes.Create();
 
         async Task<float[,]> Run(TerrainMath.UpsampleMode mode)
@@ -268,7 +258,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Upsample_InvalidSrcClusterSize_Throws()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
@@ -295,7 +285,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Export_BZCC_To_BZ2_RoundsTrip()
     {
-        var file = FindTestFile("TERR 5", "hotshot.ter");
+        var file = _maps.Floating;
         var outPath = Path.Combine(_tempDir, "out-bz2.ter");
 
         var graph = new Graph();
@@ -328,8 +318,8 @@ public class TerImportExportTests : IDisposable
     public async Task Export_MismatchedLayerGrid_Throws()
     {
         // An info grid from a different-resolution map cannot be written to the upsampled file.
-        var file = FindTestFile("TERR 3", "river.ter");
-        var other = FindTestFile("TERR 3", "st_dunes.ter");
+        var file = _maps.Integer;
+        var other = _maps.OtherSize;
         var outPath = Path.Combine(_tempDir, "out-bad.ter");
 
         var graph = new Graph();
@@ -423,7 +413,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Import_BelowV6_LayerConfigIsNull()
     {
-        var file = FindTestFile("TERR 5", "hotshot.ter");
+        var file = _maps.Floating;
         var (graph, import) = MakeImportGraph(file);
         var evaluator = new GraphEvaluator(graph);
 
@@ -496,7 +486,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Export_CellFlags_Version0_Throws()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var outPath = Path.Combine(_tempDir, "v0-out.ter");
 
         var graph = new Graph();
@@ -517,7 +507,7 @@ public class TerImportExportTests : IDisposable
     [Fact]
     public async Task Rasterize_ProducesImage()
     {
-        var file = FindTestFile("TERR 3", "river.ter");
+        var file = _maps.Integer;
         var graph = new Graph();
         var registry = StandardNodes.Create();
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
@@ -617,8 +607,8 @@ public class TerImportExportTests : IDisposable
         TerrainMath.UpsampleCluster(region, srcCluster, 16, TerrainMath.UpsampleMode.Smooth, expected);
         for (int z = 0; z < 16; z++)
             for (int x = 0; x < 16; x++)
-                Assert.True(Math.Abs(expected[z * 16 + x] - upsampled[ty * 16 + z, tx * 16 + x]) <= 2f,
-                    $"height at ({x},{z}) differs by more than 2: expected {expected[z * 16 + x]}, actual {upsampled[ty * 16 + z, tx * 16 + x]}");
+                Assert.True(Math.Abs(expected[z * 16 + x] - upsampled[upsampled.GetLength(0) - 1 - (ty * 16 + z), tx * 16 + x]) <= 2f,
+                    $"height at ({x},{z}) differs by more than 2: expected {expected[z * 16 + x]}, actual {upsampled[upsampled.GetLength(0) - 1 - (ty * 16 + z), tx * 16 + x]}");
     }
 
     private static void AssertGridsEqual<T>(T[,] a, T[,] b)

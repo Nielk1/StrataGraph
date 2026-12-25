@@ -292,7 +292,7 @@ public class BitPackTests
     public void ParseBitStringPattern_SingleField()
     {
         var (widths, total) = BitPack.ParseBitStringPattern("u8", 8);
-        Assert.Equal(1, widths.Count);
+        Assert.Single(widths);
         Assert.Equal(8, total);
         Assert.Equal(8, widths[0]);
     }

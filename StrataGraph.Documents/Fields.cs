@@ -20,25 +20,38 @@ public sealed record Quantization(Guid Source, int Levels, double Minimum, doubl
 }
 
 public sealed record Descriptor(Guid Id, string Group, string Name, string Semantic, Domain Domain,
-    int Width, int Height, string Format, bool Reference = false, Quantization? Derived = null, string? TerSlot = null, Guid? RunId = null);
+    int Width, int Height, string Format, bool Reference = false, Quantization? Derived = null, string? TerSlot = null, Guid? RunId = null, LiveRecipe? Recipe = null);
 
 public sealed class Field
 {
     private Array? _data;
-    private readonly Field? _source;
+    public IReadOnlyList<Field> Sources { get; }
+    public bool Live => Sources.Count != 0;
+    public Field Root => Live ? Sources[0].Root : this;
+    public Scalar[] Parameters => Spec.Derived is { } q ?
+        [Scalar.From("Levels",q.Levels),Scalar.From("Minimum",q.Minimum),Scalar.From("Step",q.Step)] :
+        Spec.Recipe?.Parameters() ?? [];
+
     private long _cached = -1;
-    internal Field(Descriptor spec, Array? data, Field? source = null)
+    internal Field(Descriptor spec, Array? data, Field? source = null, Field[]? inputs = null)
     {
         Spec = spec;
         ElementType = Samples.Codec(spec.Format).Type;
         _data = data;
-        _source = source;
+        Sources = inputs ?? (source == null ? [] : [source]);
         var d = spec.Domain;
         if (spec.Id == Guid.Empty || string.IsNullOrWhiteSpace(spec.Name) || string.IsNullOrWhiteSpace(spec.Group)
             || spec.Width <= 0 || spec.Height <= 0 || d is null || d.Dx == 0 || d.Dz == 0 || !double.IsFinite(d.Granularity) || d.Granularity <= 0
             || !double.IsFinite(d.X + d.Z + d.Dx + d.Dz))
             throw new InvalidDataException("Invalid field descriptor.");
-        if (spec.Derived is { } q)
+        if (spec.Recipe is { } recipe)
+        {
+            if (spec.Derived != null || Sources.Count == 0 || !Sources.Select(f=>f.Spec.Id).SequenceEqual(recipe.Sources)
+                || Sources[0].Spec.Domain != d || Sources[0].Width != Width || Sources[0].Height != Height)
+                throw new InvalidDataException("Invalid workflow field or missing source.");
+            _ = Data;
+        }
+        else if (spec.Derived is { } q)
         {
             if (source == null || source.Spec.Id != q.Source || !source.Numeric || q.Levels < 2 || q.Step <= 0
                 || !double.IsFinite(q.Minimum) || !double.IsFinite(q.Minimum + q.Step * (q.Levels - 1))
@@ -54,22 +67,48 @@ public sealed class Field
     public int Height => Spec.Height;
     public Type ElementType { get; }
     public bool Numeric => ElementType != typeof(RGB) && ElementType != typeof(bool) && !ElementType.IsEnum;
-    public bool Editable => !Spec.Reference && Spec.Derived is null;
-    internal long Stamp;
-    public long Revision => _source?.Revision ?? Stamp;
+    public bool Editable => !Spec.Reference && !Live;
+    // One change stamp is shared across the dependency DAG. Memoization avoids visiting
+    // each path again for every pixel of a displayed field.
+    private static long _clock;
+    private long _stamp, _checkedAt = -1, _revision;
+    internal void Touch() => _stamp = Interlocked.Increment(ref _clock);
+    public long Revision
+    {
+        get
+        {
+            if (!Live) return _stamp;
+            long now = Interlocked.Read(ref _clock);
+            if (_checkedAt != now)
+            {
+                _revision = _stamp;
+                foreach (var source in Sources) _revision = Math.Max(_revision,source.Revision);
+                _checkedAt = now;
+            }
+            return _revision;
+        }
+    }
     public string Path => $"{Spec.Group}/{Spec.Name}";
-    public override string ToString() => Path + (Spec.Reference ? "  [ref]" : Spec.Derived != null ? "  [fx]" : "");
+    public override string ToString() => Path + (Spec.Reference ? "  [ref]" : Live ? "  [live]" : "");
 
     internal Array Data
     {
         get
         {
-            if (_source != null && _cached != Revision)
+            if (Live && _cached != Revision && Spec.Recipe is { } recipe)
+            {
+                var data = recipe.Evaluate(Sources);
+                if (data.GetType().GetElementType()!=ElementType || data.GetLength(0)!=Height || data.GetLength(1)!=Width)
+                    throw new InvalidDataException($"Live graph changed the type or dimensions of {Path}.");
+                _data = data;
+                _cached = Revision;
+            }
+            else if (Live && _cached != Revision)
             {
                 var result = new double[Height, Width];
                 for (int y = 0; y < Height; y++)
                     for (int x = 0; x < Width; x++)
-                        result[y, x] = Spec.Derived!.Map(_source.Number(x, y));
+                        result[y, x] = Spec.Derived!.Map(Sources[0].Number(x, y));
                 _data = result;
                 _cached = Revision;
             }

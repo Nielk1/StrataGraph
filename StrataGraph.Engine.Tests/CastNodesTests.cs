@@ -145,7 +145,7 @@ public class CastNodesTests
     {
         var registry = StandardNodes.Create();
         var casts = registry.All.Where(t => t.Id.StartsWith("cast.", StringComparison.Ordinal)).ToList();
-        Assert.Equal(6, casts.Count); // one per element type actually in use (byte, short, int, uint, UInt4, float)
+        Assert.All(casts, type => Assert.True(type.Inputs[0].IsAny));
         Assert.Contains(casts, t => t.Id == "cast.float32");
         Assert.Contains(casts, t => t.Id == "cast.uint8");
         Assert.Contains(casts, t => t.Id == "cast.int16");

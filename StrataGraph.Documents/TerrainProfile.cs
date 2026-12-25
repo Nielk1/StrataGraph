@@ -16,7 +16,7 @@ public static class TerrainProfile
         {
             ["version"]=(int)ter.Version, ["width"]=ter.Width, ["height"]=ter.Height,
             ["template"]=new TerContent((byte[])bytes.Clone(),(int)ter.Version),
-            ["spacing"]=ter.Version < 4 ? 8f : 2f, ["granularity"]=1f
+            ["spacing"]=ter.Version < 4 ? 8f : 2f, ["granularity"]=ter.Version < 4 ? 0.1f : 1f
         };
         var doc = new FieldDocument();
         WorkflowPlan.Insert(doc, "Terrain", outputs, null, false, null, doc.Revision);

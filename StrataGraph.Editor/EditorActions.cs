@@ -22,7 +22,7 @@ public partial class EditorWindow
         {
             if (folders.TryGetValue(path,out var found)) return found;
             int slash = path.LastIndexOf('/');
-            var branch = new TreeViewItem { Header = path[(slash+1)..], Foreground = Brushes.LightSeaGreen,
+            var branch = new TreeViewItem { Header = path[(slash+1)..], Tag=path, Foreground = Brushes.LightSeaGreen,
                 IsExpanded = !_collapsed.Contains(path) };
             branch.Collapsed += (_,e) => { if (e.Source == branch) _collapsed.Add(path); };
             branch.Expanded += (_,e) => { if (e.Source == branch) _collapsed.Remove(path); };
@@ -35,7 +35,7 @@ public partial class EditorWindow
             Folder(job.Title);
             foreach (var scalar in job.Scalars)
             {
-                var item = new TreeViewItem { Header=scalar.ToString(),Tag=scalar,ToolTip=scalar.Type,Foreground=Brushes.LightSteelBlue };
+                var item = new TreeViewItem { Header=scalar.ToString(),Tag=new ValueRow(job.Id,scalar),ToolTip=scalar.Type,Foreground=Brushes.LightSteelBlue };
                 Folder(job.Title+"/Values").Items.Add(item);
             }
         }
@@ -44,7 +44,7 @@ public partial class EditorWindow
             string path = f.Spec.Group;
             if (_doc.RunOf(f) is { } job && path != job.Title && !path.StartsWith(job.Title+"/",StringComparison.Ordinal))
                 path = job.Title+"/"+path;
-            string suffix = f.Spec.Derived != null ? "   [live]" : f.Spec.Reference ? "   [ref]" : "";
+            string suffix = f.Live ? "   [live]" : f.Spec.Reference ? "   [ref]" : "";
             var node = new TreeViewItem { Header=f.Spec.Name+suffix,Tag=f,ToolTip=$"{f.Path}   ·   {f.Spec.Format}   {f.Width} × {f.Height}",
                 Foreground=Brushes.AliceBlue };
             Folder(path).Items.Add(node);
@@ -104,16 +104,22 @@ public partial class EditorWindow
             var run = await plan.CreateAsync(dialog.GroupTitle,dialog.Reference,token);
             var members=_doc.Fields.Where(f => f.Spec.RunId == run.Id).ToArray();
             var first = members.FirstOrDefault(f => f.Spec.Semantic == "core.elevation") ?? members.FirstOrDefault();
-            if (first?.Spec.Derived is { } q)
+            if (first is { Live:true })
             {
                 ViewMode.SelectedIndex=1;
                 Material.SelectedIndex=1;
-                Refresh(_doc.Fields.First(f => f.Spec.Id == q.Source),first);
+                Refresh(first.Root,first);
             }
             else
             {
                 if (kind == WorkflowCategory.Importer && !dialog.Reference) { Map.Fit(); Surface.Fit(); }
-                Refresh(dialog.Reference ? _active : first,dialog.Reference ? null : first);
+                var preview = members.FirstOrDefault(f=>f.Live && f.Spec.Semantic=="core.elevation");
+                if (preview != null)
+                {
+                    ViewMode.SelectedIndex=1;
+                    Material.SelectedIndex=1;
+                }
+                Refresh(dialog.Reference ? _active : first,dialog.Reference ? null : preview ?? first);
             }
             Status.Text=$"{run.Title}   ·   {members.Length} fields   ·   {run.Scalars.Length} scalar values";
         });
@@ -186,10 +192,13 @@ public partial class EditorWindow
     {
         if (Navigation.IsChecked == true) Surface.Focus();
     }
+    private bool CanNavigate => Navigation.IsChecked == true && IsActive && _cancel == null &&
+        ViewMode.SelectedIndex != 0 && Keyboard.Modifiers == ModifierKeys.None &&
+        (Map.IsKeyboardFocusWithin || Surface.IsKeyboardFocusWithin);
+
     private void Navigate()
     {
-        if (Navigation.IsChecked != true || !IsActive || _cancel != null || ViewMode.SelectedIndex == 0 ||
-            Keyboard.Modifiers != ModifierKeys.None || (!Map.IsKeyboardFocusWithin && !Surface.IsKeyboardFocusWithin)) return;
+        if (!CanNavigate) return;
         static int Held(Key key) => Keyboard.IsKeyDown(key) ? 1 : 0;
         int x=Held(Key.D)-Held(Key.A),z=Held(Key.W)-Held(Key.S);
         int yaw=Held(Key.Right)-Held(Key.Left),pitch=Held(Key.Up)-Held(Key.Down);

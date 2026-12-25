@@ -1,7 +1,7 @@
 namespace StrataGraph.Documents;
 
 /// <summary>Single-writer document. Pass snapshots to background workers, then commit on the owning thread.</summary>
-public sealed class FieldDocument
+public sealed partial class FieldDocument
 {
     internal readonly List<Field> Items = [];
     private readonly List<Edit> _history = [];
@@ -14,8 +14,10 @@ public sealed class FieldDocument
     public bool HasTerrain => Jobs.Any(job => job.Terrain);
     public string UniqueRun(string label)
     {
+        if (label.Contains('/') || string.IsNullOrWhiteSpace(label))
+            throw new ArgumentException("Enter a group name without a slash.");
         string title = label;
-        for (int i=2; Jobs.Any(j => j.Title == title) || Items.Any(f => f.Spec.Group == title); i++)
+        for (int i=2; Jobs.Any(j => j.Title == title) || Items.Any(f => f.Spec.Group == title || f.Spec.Group.StartsWith(title+"/",StringComparison.Ordinal)); i++)
             title = $"{label} ({i})";
         return title;
     }
@@ -112,7 +114,7 @@ public sealed class FieldDocument
 }
 
 /// <summary>Live writes with rollback. One shadow copy per touched tile, swapped on undo and redo.</summary>
-public sealed class Edit : IDisposable
+public sealed partial class Edit : IDisposable
 {
     private const int Tile = 32;
     private readonly FieldDocument _doc;
@@ -126,14 +128,13 @@ public sealed class Edit : IDisposable
         Check();
         if (!_doc.Items.Contains(source) || !double.IsFinite(spacing) || spacing <= 0 ||
             !double.IsFinite(granularity) || granularity <= 0) throw new ArgumentException("Enter positive finite scale values.");
-        var root = source;
-        while (root.Spec.Derived is { } q) root = _doc.Items.First(t => t.Spec.Id == q.Source);
-        var group = root.Spec.RunId is Guid id ? _doc.Items.Where(f => f.Spec.RunId == id).ToList() : [root];
+        var root = source.Root;
+        var group = root.Spec.RunId is Guid id ? _doc.Items.Where(f => f.Spec.RunId == id && !f.Live).ToList() : [root];
         var anchor = group.FirstOrDefault(f => f.Spec.Semantic == "core.elevation") ?? root;
         var factor = spacing/Math.Abs(anchor.Spec.Domain.Dx);
         foreach (var field in _doc.Items)
         {
-            if (field.Spec.Derived is { } derived && group.Any(t => t.Spec.Id == derived.Source))
+            if (field.Live && group.Contains(field.Sources[0]))
                 group.Add(field);
             if (!group.Contains(field)) continue;
             var d = field.Spec.Domain;
@@ -164,7 +165,7 @@ public sealed class Edit : IDisposable
     internal long Before { get; }
     internal long After { get; set; }
     public string Label { get; }
-    internal bool Modified => _added.Count + _tiles.Count + _runs.Count + _domains.Count > 0;
+    internal bool Modified => _removed != null || _properties.Count > 0 || _added.Count + _tiles.Count + _runs.Count + _domains.Count > 0;
     internal Edit(FieldDocument doc, string label, long before) => (_doc, Label, Before) = (doc, label, before);
 
     private void Check()
@@ -183,7 +184,7 @@ public sealed class Edit : IDisposable
         if (!_doc.Items.Contains(source)) throw new ArgumentException("Missing source.");
         return Attach(new Field(source.Spec with {
             Id = Guid.NewGuid(), RunId = run?.Id, Group = run?.Title ?? "Preview", Name = name ?? _doc.Unique("Preview", $"{source.Spec.Name} · {levels} levels"),
-            Format = "f64", Derived = new(source.Spec.Id, levels, minimum, step), TerSlot = null, Reference = false
+            Format = "f64", Recipe = null, Derived = new(source.Spec.Id, levels, minimum, step), TerSlot = null, Reference = false
         }, null, source));
     }
     private Field Attach(Field field)
@@ -208,7 +209,7 @@ public sealed class Edit : IDisposable
         if (Equals(field[x, y], value)) return;
         Capture(field, x / Tile * Tile, y / Tile * Tile);
         field.Data.SetValue(value, y, x);
-        field.Stamp++;
+        field.Touch();
     }
     public void Replace(Field field, Array replacement)
     {
@@ -221,7 +222,7 @@ public sealed class Edit : IDisposable
         for (int y = 0; y < field.Height; y += Tile)
             for (int x = 0; x < field.Width; x += Tile) Capture(field, x, y);
         Array.Copy(replacement, field.Data, replacement.Length);
-        field.Stamp++;
+        field.Touch();
     }
     private void Capture(Field field, int x, int y)
     {
@@ -242,6 +243,12 @@ public sealed class Edit : IDisposable
     }
     private void Swap()
     {
+        SwapStructure();
+        foreach (var field in _properties.Keys.ToList())
+        {
+            (field.Spec,_properties[field]) = (_properties[field],field.Spec);
+            field.Touch();
+        }
         foreach (var id in _metadata.Keys.ToArray())
         {
             int i = _doc.Jobs.FindIndex(job => job.Id == id);
@@ -261,7 +268,7 @@ public sealed class Edit : IDisposable
             Copy(field,x,y,current,false);
             Copy(field,x,y,old,true);
             _tiles[key] = current;
-            field.Stamp++;
+            field.Touch();
         }
     }
     internal void Reverse()
@@ -276,7 +283,14 @@ public sealed class Edit : IDisposable
         _doc.Items.AddRange(_added);
         Swap();
     }
-    public void Commit() { Check(); _doc.Finish(this); }
+    public void Commit()
+    {
+        Check();
+        // A failing dependent operation must roll the source edit back as well.
+        foreach (var field in _doc.Items)
+            if (field.Spec.Recipe != null) _ = field.Data;
+        _doc.Finish(this);
+    }
     public void Dispose()
     {
         if (_doc.Active != this) return;

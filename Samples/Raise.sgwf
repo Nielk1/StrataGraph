@@ -1,0 +1,16 @@
+{
+  "Format": "bzter.workflow/1",
+  "Name": "Raise working height",
+  "Globals": [ { "Name": "Amount", "Type": "Single", "Value": "5" } ],
+  "Nodes": [
+    { "Id": "source", "Type": "document.field", "X": 40, "Y": 40, "Params": { "field": "@active" } },
+    { "Id": "amount", "Type": "value.float", "X": 40, "Y": 210, "Params": { "value": "$Amount" } },
+    { "Id": "add", "Type": "math.add.float32", "X": 330, "Y": 80 },
+    { "Id": "result", "Type": "meta.output", "X": 620, "Y": 80, "Params": { "name": "Result" } }
+  ],
+  "Connections": [
+    { "From": "source.value", "To": "add.a" },
+    { "From": "amount.value", "To": "add.b" },
+    { "From": "add.value", "To": "result.value" }
+  ]
+}

@@ -141,11 +141,11 @@ public sealed class WorkflowPlan
         var outputs = await ExecuteAsync(sources,token);
         token.ThrowIfCancellationRequested();
         var basis = Graph.Category == WorkflowCategory.Importer ? null : sources.Values.FirstOrDefault() ?? _active;
-        return Insert(_doc,title,outputs,basis,reference,sources,_revision);
+        return Insert(_doc,title,outputs,basis,reference,sources,_revision,Graph);
     }
 
     internal static DocumentRun Insert(FieldDocument doc,string title,Dictionary<string,object?> outputs,Field? basis,
-        bool reference,Dictionary<object,Field>? sources,long revision)
+        bool reference,Dictionary<object,Field>? sources,long revision,Graph? graph = null)
     {
         var scalar = new List<Scalar>();
         var arrays = new Dictionary<string,object>();
@@ -165,18 +165,38 @@ public sealed class WorkflowPlan
             scalar.ToArray(),template != null) { Template=template?.Bytes };
         using var edit = doc.Begin(run.Title,revision);
         edit.AddRun(run);
-        foreach (var (key,value) in arrays)
+        var created = new Dictionary<string,Field>();
+        foreach (var key in LiveRecipe.Order(graph,arrays.Keys))
         {
+            var value = arrays[key];
             if (!reference && value is QuantizedGrid q && sources != null && sources.TryGetValue(q.Source,out var source))
             {
-                edit.Quantize(source,q.Levels,q.Minimum,q.Step,run,key);
+                created[key] = edit.Quantize(source,q.Levels,q.Minimum,q.Step,run,key);
+                continue;
+            }
+            if (!reference && graph != null && LiveRecipe.Extract(graph,key,created,outputs) is { } recipe)
+            {
+                // Keep direct quantization in the compact native form. It also exposes inline
+                // levels, minimum and step, even when the importer has no parameter pins.
+                if (value is QuantizedGrid grid && recipe.Sources.Length == 1 && LiveRecipe.HasSimpleQuantizer(graph,key))
+                {
+                    var input = created.Single(pair=>pair.Value.Spec.Id==recipe.Sources[0]);
+                    if (ReferenceEquals(arrays[input.Key],grid.Source))
+                    {
+                        created[key] = edit.Quantize(input.Value,grid.Levels,grid.Minimum,grid.Step,run,key);
+                        continue;
+                    }
+                }
+                created[key] = edit.Derive(recipe,run,key,value);
                 continue;
             }
             var data = Samples.Copy(value);
             string group = run.Title;
             string semantic = key.StartsWith("height",StringComparison.OrdinalIgnoreCase) ? "core.elevation" : "core.field";
             double spacing = Convert.ToDouble(outputs.GetValueOrDefault("spacing") ?? (ter == null ? 1 : ter.Version < 4 ? 8 : 2));
-            double granularity = Convert.ToDouble(outputs.GetValueOrDefault("granularity") ?? 1);
+            // Read the same invariant decimal shown in Values, avoiding a widened 0.10000000149.
+            double granularity = run.Value("granularity") is { } units
+                ? double.Parse(units,System.Globalization.CultureInfo.InvariantCulture) : ter?.Version < 4 ? 0.1 : 1;
             if (!(spacing > 0)) throw new InvalidDataException("Sample spacing must be positive.");
             var domain = new Domain("Samples",0,0,spacing,spacing,granularity);
             if (ter != null)
@@ -193,7 +213,7 @@ public sealed class WorkflowPlan
                 domain = d with { X=d.X+(sx-1)*d.Dx*.5,Z=d.Z+(sy-1)*d.Dz*.5,Dx=d.Dx*sx,Dz=d.Dz*sy };
                 semantic = basis.Spec.Semantic;
             }
-            edit.AddOwned(group,key,data,domain,semantic,reference,ter == null ? null : key,run.Id);
+            created[key] = edit.AddOwned(group,key,data,domain,semantic,reference,ter == null ? null : key,run.Id);
         }
         edit.Commit();
         return run;

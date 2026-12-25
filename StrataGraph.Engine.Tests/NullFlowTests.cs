@@ -12,7 +12,7 @@ namespace StrataGraph.Engine.Tests;
 /// branch that carries it (Extents, Rasterize, Image Preview) has to emit a null output instead
 /// of throwing — so a Coalesce node can select the branch that actually has data.
 /// </summary>
-public class NullFlowTests
+public class NullFlowTests(TerrainFixtures maps) : IClassFixture<TerrainFixtures>
 {
     /// <summary>A source whose "value" output is null (like TER Import's unused height output).</summary>
     private static Node NullInt16Source(Graph graph)
@@ -21,17 +21,7 @@ public class NullFlowTests
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = null })).Create());
 
-    private static string FindTestFile(params string[] relativeParts)
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "test");
-            var full = Path.Combine(new[] { candidate }.Concat(relativeParts).ToArray());
-            if (File.Exists(full))
-                return full;
-        }
-        throw new FileNotFoundException($"test file not found: {string.Join('/', relativeParts)}");
-    }
+    private readonly TerrainFixtures _maps = maps;
 
     [Fact]
     public async Task Extents_NullInput_EmitsNullMinMax_WithoutThrowing()
@@ -128,7 +118,7 @@ public class NullFlowTests
     public async Task Import_BZ2_NullFloatBranch_CoalesceYieldsInt16Image()
     {
         // BZ2 file: height16 has data, height32 is null — the null branch must not abort the run.
-        var (int16Image, floatImage, coalesced) = await RunImportPipeline(FindTestFile("TERR 3", "river.ter"));
+        var (int16Image, floatImage, coalesced) = await RunImportPipeline(_maps.Integer);
 
         Assert.NotNull(int16Image);
         Assert.Null(floatImage);
@@ -140,7 +130,7 @@ public class NullFlowTests
     public async Task Import_BZCC_NullInt16Branch_CoalesceYieldsFloatImage()
     {
         // BZCC file: height32 has data, height16 is null — mirror of the BZ2 case.
-        var (int16Image, floatImage, coalesced) = await RunImportPipeline(FindTestFile("TERR 5", "hotshot.ter"));
+        var (int16Image, floatImage, coalesced) = await RunImportPipeline(_maps.Floating);
 
         Assert.Null(int16Image);
         Assert.NotNull(floatImage);

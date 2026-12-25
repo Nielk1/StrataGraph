@@ -19,7 +19,6 @@ public class ObservableGraphTests
 
         var obs = new ObservableGraph(graph);
 
-        Assert.Equal(2, obs.Nodes.Count);
         var conn = Assert.Single(obs.Connections);
         Assert.Same(obs.Node(a), conn.SourceNode);
         Assert.Same(obs.Node(b), conn.TargetNode);

@@ -35,12 +35,14 @@ internal sealed class TerrainMaterial
     }
 
     private static readonly double[] Factors = [1,1.5,2,4,8,.25,.5,.75];
-    public Func<double,double,int> CreateSampler(FieldDocument doc,Guid runId)
+    public Func<double,double,int>? CreateSampler(FieldDocument doc,Guid runId)
     {
         var slots = doc.Fields.Where(f => f.Spec.TerSlot != null && f.Spec.RunId == runId).ToDictionary(f => f.Spec.TerSlot!);
-        var height = slots.GetValueOrDefault("height32") ?? slots["height16"];
-        var cluster = slots["layer0"].Spec.Domain;
-        var layers = Enumerable.Range(0,4).Select(i => (
+        var height = slots.GetValueOrDefault("height32") ?? slots.GetValueOrDefault("height16");
+        var ids = Enumerable.Range(0,4).Where(i=>slots.ContainsKey($"layer{i}")).ToArray();
+        if (height == null || ids.Length == 0) return null;
+        var cluster = slots[$"layer{ids[0]}"].Spec.Domain;
+        var layers = ids.Select(i => (
             Id: slots[$"layer{i}"].Read<UInt4>(), Alpha: slots.GetValueOrDefault($"alpha{i}")?.Read<byte>(),
             Uv: slots.GetValueOrDefault($"uvMode{i}")?.Read<UVMode>(),
             Sym: slots.GetValueOrDefault($"symmetry{i}")?.Read<TileSymmetry>(),

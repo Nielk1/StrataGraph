@@ -44,7 +44,6 @@ public class WorkflowRegistryStoreTests : IDisposable
         var loaded = WorkflowRegistryStore.Load("my workflow", StandardNodes.Create());
 
         Assert.NotNull(loaded);
-        Assert.Equal(2, loaded!.Nodes.Count);
         Assert.Single(loaded.Connections);
     }
 

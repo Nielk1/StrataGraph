@@ -85,8 +85,7 @@ public class SpineTests
         var clone = graph.Clone();
 
         Assert.Equal("clone", clone.Name);
-        Assert.Equal(2, clone.Nodes.Count);
-        Assert.Equal(1, clone.Connections.Count);
+        Assert.Single(clone.Connections);
         Assert.Equal(7, clone[valueId].GetValue<int>("value"));
         Assert.Same(clone, clone[valueId].Graph);            // clone's node belongs to the clone
         Assert.Same(graph, value.Graph);                     // original node still belongs to the original

@@ -65,7 +65,7 @@ public sealed class TerImportNode : Node
                 ["width"] = ter.Width, ["height"] = ter.Height,
                 ["gridMinX"] = (int)ter.GridMinX, ["gridMaxZ"] = (int)ter.GridMaxZ,
                 ["spacing"] = ter.Version < 4 ? 8f : 2f,
-                ["granularity"] = 1f
+                ["granularity"] = ter.Version < 4 ? 0.1f : 1f
             };
             return (IReadOnlyDictionary<string,object?>)outputs;
         }, cancellation);

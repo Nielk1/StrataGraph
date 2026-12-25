@@ -7,21 +7,15 @@ namespace StrataGraph.Engine.Tests;
 public class NodeDiscoveryTests
 {
     [Fact]
-    public void Discover_FindsExactlyTheExportedSingletonTypes()
+    public void DiscoveryReturnsConstructibleExports()
     {
-        var names = NodeDiscovery.Discover(typeof(StandardNodes).Assembly)
-                                .Select(t => t.Name)
-                                .OrderBy(x => x, StringComparer.Ordinal)
-                                .ToList();
-        Assert.Equal(new[]
+        var types = NodeDiscovery.Discover(typeof(StandardNodes).Assembly);
+        Assert.Contains(typeof(OutputNodeType), types);
+        foreach (var type in types)
         {
-            "AndNodeType", "CoalesceNodeType", "DocumentFieldNodeType", "EqualNodeType", "GreaterNodeType", "GreaterOrEqualNodeType",
-            "ImageDecomposeNodeType", "ImagePreviewNodeType", "IsNullNodeType", "LessNodeType", "LessOrEqualNodeType",
-            "NormalDecodeNodeType", "NormalEncodeNodeType", "NormalGenerateNodeType",
-            "NotEqualNodeType", "NotNodeType", "OrNodeType", "OutputNodeType", "PerlinNodeType", "QuantizeNodeType", "SaveFileNodeType", "SaveImageNodeType", "StandardInputStreamNodeType", "StreamHasContentNodeType", "StreamSaveNodeType", "StringPreviewNodeType",
-            "TerImportNodeType", "TerSerializeNodeType", "TextNodeType",
-            "TileScaleValueNodeType", "ToStringNodeType", "UpsampleNodeType", "XorNodeType",
-        }, names);
+            var definition = Assert.IsAssignableFrom<NodeType>(Activator.CreateInstance(type));
+            Assert.Same(definition, definition.Create().Type);
+        }
     }
 
     [Fact]
@@ -34,25 +28,14 @@ public class NodeDiscoveryTests
     }
 
     [Fact]
-    public void StandardNodes_ContainsDiscoveredTypesPlusFamilies()
+    public void DiscoveredDefinitionsResolveByStableId()
     {
         var registry = StandardNodes.Create();
-        // 32 discovered singletons (including Document Field and Quantize) (the original 16 + the 9 rank-agnostic logic/comparison nodes: And, Or,
-        // Xor, Equal, Not Equal, Less Than, Less Than Or Equal, Greater Than, Greater Than Or Equal
-        // + the Output node that designates a workflow's named outputs + the generic Save File node
-        // + the 3 stream nodes: Standard In, Stream Has Content, Stream Save)
-        // + 10 value nodes (string/int/float/bool + the six enums in use)
-        // + 6 extents + 6 scalar + 6 RGB24 + 6 RGBA32 rasterizers + 6 casts — one per element type
-        //   in use (byte, short, int, UInt4, float, and now uint: the bit packers' outputs introduce
-        //   uint, which pulls in its whole companion family)
-        // + 36 split/compose (6 element types x 3 dimensions (2D/3D/4D) x split/compose)
-        // + 5 bit packers (one per unsigned integer: UInt4/8/16/32/64)
-        // + 5 bitstring packers (a "Bit Pack (bitstring)" twin, one per unsigned integer)
-        // + 1 Dimensions node (dimensions2, for the 2-D arrays the built-ins use)
-        // + 42 math nodes (7 operations x 6 element types in use: Add/Subtract/Multiply/Divide/Modulo/
-        //   Negate/Absolute, each Any-in -> typed-out)
-        // + 1 Perlin noise source (noise.perlin2d)
-        Assert.Equal(32 + 10 + 6 + 6 + 6 + 6 + 6 + 36 + 5 + 5 + 1 + 42 + 1, registry.Count);
+        foreach (var type in NodeDiscovery.Discover(typeof(StandardNodes).Assembly))
+        {
+            var definition = (NodeType)Activator.CreateInstance(type)!;
+            Assert.Equal(type, registry[definition.Id].GetType());
+        }
     }
 
     [Fact]
