@@ -8,8 +8,10 @@ namespace StrataGraph.Editor;
 
 /// <summary>CPU preview of the four TER material slots. Optional numbered PNGs replace the ID palette.
 /// Projection and blending are illustrative, independent of the on-disk enum codec.</summary>
-internal sealed class TerrainMaterial
+internal sealed class TerrainMaterial : ISurfaceMaterial, ITextureFolder
 {
+    public string Id => "battlezone.ter";
+    public string FolderPrompt => "Choose the folder with 0.png through 15.png";
     private sealed record Tile(int W,int H,int[] Pixels)
     {
         public int At(double u, double v) => Pixels[(int)((v-Math.Floor(v))*H)%H*W+(int)((u-Math.Floor(u))*W)%W] & 0xffffff;
@@ -37,11 +39,20 @@ internal sealed class TerrainMaterial
     private static readonly double[] Factors = [1,1.5,2,4,8,.25,.5,.75];
     public Func<double,double,int>? CreateSampler(FieldDocument doc,Guid runId)
     {
-        var slots = doc.Fields.Where(f => f.Spec.TerSlot != null && f.Spec.RunId == runId).ToDictionary(f => f.Spec.TerSlot!);
+        var slots = doc.Fields.Where(f => f.Spec.Binding != null && f.Spec.RunId == runId).ToDictionary(f => f.Spec.Binding!,StringComparer.OrdinalIgnoreCase);
         var height = slots.GetValueOrDefault("height32") ?? slots.GetValueOrDefault("height16");
         var ids = Enumerable.Range(0,4).Where(i=>slots.ContainsKey($"layer{i}")).ToArray();
         if (height == null || ids.Length == 0) return null;
-        var cluster = slots[$"layer{ids[0]}"].Spec.Domain;
+        // A workflow may omit or remap any output. Reject incompatible channels before
+        // creating a sampler, so the viewport can still display the active raster.
+        var first = slots[$"layer{ids[0]}"];
+        bool Compatible<T>(string key, Field grid) => !slots.TryGetValue(key,out var channel) ||
+            channel.ElementType==typeof(T) && channel.Width==grid.Width && channel.Height==grid.Height &&
+            channel.Spec.Domain==grid.Spec.Domain;
+        if (!height.Numeric || ids.Any(i=>!Compatible<UInt4>($"layer{i}",first) ||
+            !Compatible<byte>($"alpha{i}",height) || !Compatible<UVMode>($"uvMode{i}",first) ||
+            !Compatible<TileSymmetry>($"symmetry{i}",first) || !Compatible<TileScale>($"scale{i}",first))) return null;
+        var cluster = first.Spec.Domain;
         var layers = ids.Select(i => (
             Id: slots[$"layer{i}"].Read<UInt4>(), Alpha: slots.GetValueOrDefault($"alpha{i}")?.Read<byte>(),
             Uv: slots.GetValueOrDefault($"uvMode{i}")?.Read<UVMode>(),
@@ -53,6 +64,7 @@ internal sealed class TerrainMaterial
             var (x,y) = height.Spec.Domain.Nearest(wx,wz);
             if (!height.Contains(x,y)) return 0x323A42;
             var (cx,cy) = cluster.Nearest(wx,wz);
+            if (!first.Contains(cx,cy)) return 0x323A42;
             int result = 0;
             foreach (var layer in layers)
             {

@@ -92,9 +92,9 @@ public sealed class TerSerializeNode : Node
 
         if (rows % clusterSize != 0 || cols % clusterSize != 0 || (version == 0 && rows != cols))
             throw new NodeConfigurationException(this, "TER dimensions must be whole clusters. V0 maps must be square.");
-        var template = ctx.TryGetInput<TerContent>("template", out var source) && source.Version == version
-            ? TerFileBase.Read(source.Bytes) : null;
-        if (template != null && (template.Width != cols || template.Height != rows)) template = null;
+        byte[]? original = ctx.TryGetInput<ISavable>("template", out var source) ? source.ToBytes() : null;
+        var template = original == null ? null : TerFileBase.Read(original);
+        if (template != null && (template.Version != version || template.Width != cols || template.Height != rows)) template = null;
         if (template == null && (rows > short.MaxValue || cols > short.MaxValue))
             throw new NodeConfigurationException(this, "New map dimensions exceed signed TER bounds.");
         TerFileBase ter = template ?? (isBz2
@@ -179,7 +179,7 @@ public sealed class TerSerializeNode : Node
                         ter.LayerConfig[layer][tileRows - 1 - y, x] = config;
                     }
             }
-            return baseline == null ? ter.WriteToBytes() : Preserve(ter, source.Bytes, baseline);
+            return baseline == null ? ter.WriteToBytes() : Preserve(ter, original!, baseline);
         }, cancellation);
 
         return CompleteAsync(writeTask, version);
@@ -281,7 +281,7 @@ public sealed class TerSerializeNodeType : NodeType
         new PortSpec("scale1", typeof(TileScale[,]), "Tiling scale of layer 1 (v6 only; cluster space)."),
         new PortSpec("scale2", typeof(TileScale[,]), "Tiling scale of layer 2 (v6 only; cluster space)."),
         new PortSpec("scale3", typeof(TileScale[,]), "Tiling scale of layer 3 (v6 only; cluster space)."),
-        new PortSpec("template", typeof(TerContent), "Optional original TER with matching dimensions and version."),
+        new PortSpec("template", typeof(ISavable), "Optional original TER with matching dimensions and version."),
         new PortSpec("version", typeof(int), 3, new NumberEditor(), "TER version: 0-3 = BZ2, 4-6 = BZCC."),
     };
 

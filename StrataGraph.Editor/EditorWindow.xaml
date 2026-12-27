@@ -169,10 +169,13 @@
       <ComboBox Name="Material" SelectedIndex="0" SelectionChanged="SurfaceChanged">
        <ComboBoxItem Content="Active field"/>
        <ComboBoxItem Content="Elevation ramp"/>
-       <ComboBoxItem Content="TER material IDs + alpha"/>
-       <ComboBoxItem Content="TER vertex color"/>
+       <ComboBoxItem Content="Surface material"/>
+       <ComboBoxItem Content="Vertex color"/>
       </ComboBox>
-      <Button Click="TexturesClick" Content="Load TER textures…" ToolTip="Folder of 0.png through 15.png for material preview"/>
+      <Button Name="LoadTextures" Click="TexturesClick" Content="Load material textures…"/>
+      <TextBlock Style="{StaticResource Note}" Text="Geometry of selected 3D height"/>
+      <ComboBox Name="Topology" SelectionChanged="TopologyChanged"/>
+      <TextBlock Name="GeometryNote" Style="{StaticResource Note}"/>
       <TextBlock Style="{StaticResource Note}" Text="Vertical exaggeration • 1 = world scale"/>
       <Slider x:Name="Relief" Minimum="0.1" Maximum="4" Value="1" TickFrequency=".1" IsSnapToTickEnabled="True" ValueChanged="ReliefChanged"/>
       <TextBlock Style="{StaticResource Section}" Text="WORKFLOW BRUSH"/>

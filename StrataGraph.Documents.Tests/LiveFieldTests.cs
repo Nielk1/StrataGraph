@@ -53,7 +53,7 @@ public sealed class LiveFieldTests : IDisposable
         Paint(doc,q.Root,version==3 ? (object)(short)7 : 7f);
         Assert.Equal(8d,q[0,0]);
         Assert.Equal(version==3 ? .1 : 1,q.Spec.Domain.Granularity);
-        Assert.Equal((uint)version,TerFileBase.Read(TerrainProfile.Export(doc)).Version);
+        Assert.Equal((uint)version,TerFileBase.Read(await TerrainWorkflows.Export(doc)).Version);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class LiveFieldTests : IDisposable
     [Fact]
     public async Task DeleteAcrossRunsAndSaveEmptyProject()
     {
-        var doc=TerrainProfile.Import(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valley.ter")));
+        var doc=await TerrainWorkflows.Import(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valley.ter")));
         var run=Assert.Single(doc.Runs);
         var source=doc.Find("height32");
         await new WorkflowPlan(doc,source,Load("Quantized preview")).CreateAsync("Levels");
@@ -146,7 +146,7 @@ public sealed class LiveFieldTests : IDisposable
         ProjectStore.Save(doc,Project);
         Assert.Empty(ProjectStore.Load(Project).Fields);
         doc.Undo();
-        Assert.True(doc.HasTerrain);
+        Assert.True(doc.HasTemplates);
         Assert.Contains(preview,doc.Fields);
     }
 

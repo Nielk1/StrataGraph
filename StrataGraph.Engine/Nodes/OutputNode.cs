@@ -24,7 +24,7 @@ public sealed class OutputNode : Node
 
 /// <summary>The type of an <see cref="OutputNode"/>: name a workflow's output and expose any value as it.</summary>
 [NodeExport]
-public sealed class OutputNodeType : NodeType, INamedOutputNodeType
+public sealed class OutputNodeType : NodeType, INamedOutputNodeType, IDescribedOutput
 {
     public OutputNodeType() : base("meta.output") { }
 
@@ -35,10 +35,21 @@ public sealed class OutputNodeType : NodeType, INamedOutputNodeType
     public string NameParameter => "name";
     public string ValueOutput => "value";
 
+    public OutputMetadata Describe(Func<string,string> input) =>
+        new(input("folder"), input("semantic"), input("binding"), input("sampling"), input("topology"), input("material"));
+
+    private static PortSpec Hint(string name,string help) => new(name,typeof(string),"",new TextEditor(),help);
+
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         new PortSpec("name", typeof(string), "output", new TextEditor(), "The name of this workflow output (used by the runner and by sub-workflows)."),
         PortSpec.Any("value", "The value this output exposes; wire any node's output here."),
+        Hint("folder", "Relative document folder. Use / for nesting. Scalars default to Values."),
+        Hint("semantic", "Meaning, e.g. core.elevation, core.color, core.template, surface.spacing or surface.granularity."),
+        Hint("binding", "Optional stable input/material key independent of the displayed output name."),
+        Hint("sampling", "vertices for samples on a grid, cells for centered blocks covering the grid, or blank for independent data."),
+        Hint("topology", "Surface geometry provider ID, e.g. grid.nw-se, grid.ne-sw or grid.checkerboard."),
+        Hint("material", "Optional material provider ID, e.g. battlezone.ter."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]

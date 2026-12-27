@@ -43,22 +43,29 @@ public sealed class WorkflowPlanTests : IDisposable
     }
 
     [Fact]
-    public void OldProjectAcquiresTerrainGroupAndMetersOnFirstLoad()
+    public async Task OldProjectAcquiresTerrainGroupAndMetersOnFirstLoad()
     {
         var original = File.ReadAllBytes(Valley);
-        var doc = TerrainProfile.Import(original);
+        var doc = await TerrainWorkflows.Import(original);
         var path = Path.Combine(_dir,"v1.sgproj");
         ProjectStore.Save(doc,path);
         var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         manifest["Version"] = 1;
+        manifest["Terrain"] = true;
         manifest.Remove("Runs");
         var folder = Path.Combine(path + ".data",Guid.Parse(manifest["Generation"]!.ToString()).ToString("N"));
-        File.Move(Directory.GetFiles(folder,"*.ter").Single(),Path.Combine(folder,"source.ter"));
+        File.Move(Directory.GetFiles(folder,"*.source").Single(),Path.Combine(folder,"source.ter"));
         foreach (var field in manifest["Fields"]!.AsArray())
         {
             field!.AsObject().Remove("RunId");
+            field["TerSlot"]=field["Binding"]?.DeepClone();
+            field.AsObject().Remove("Binding");
+            field.AsObject().Remove("Material");
+            field.AsObject().Remove("Topology");
             var domain = field["Domain"]!.AsObject();
             domain.Remove("Granularity");
+            domain.Remove("ColumnStride");
+            if (domain["Name"]!.ToString()=="Cells") domain["Name"]="Clusters";
             foreach (var k in new[]{"X","Z","Dx","Dz"}) domain[k] = domain[k]!.GetValue<double>() / 2;
         }
         File.WriteAllText(path,manifest.ToJsonString());
@@ -66,7 +73,7 @@ public sealed class WorkflowPlanTests : IDisposable
         Assert.Equal("6",Assert.Single(migrated.Runs).Value("version"));
         Assert.Equal(doc.Find("height32").Spec.Domain,migrated.Find("height32").Spec.Domain);
         ProjectStore.Save(migrated,path);
-        Assert.Equal(original,TerrainProfile.Export(ProjectStore.Load(path)));
+        Assert.Equal(original,await TerrainWorkflows.Export(ProjectStore.Load(path)));
     }
 
     [Fact]
@@ -139,7 +146,7 @@ public sealed class WorkflowPlanTests : IDisposable
         Assert.Equal(v<4?8:2,height.Spec.Domain.Dx);
         Assert.Equal(v < 4 ? 0.1 : 1,height.Spec.Domain.Granularity);
         Assert.Equal(32,cluster.Spec.Domain.Dx);
-        Assert.Equal(File.ReadAllBytes(path),TerrainProfile.Export(doc));
+        Assert.Equal(File.ReadAllBytes(path),await TerrainWorkflows.Export(doc));
         using(var change=doc.Begin("scale"))
         {
             change.SetScale(cluster,5,.25);
@@ -164,7 +171,7 @@ public sealed class WorkflowPlanTests : IDisposable
         ProjectStore.Save(doc,project);
         var loaded=ProjectStore.Load(project);
         Assert.Equal(.25,loaded.Find(height.Spec.Name).Spec.Domain.Granularity);
-        Assert.Equal(File.ReadAllBytes(path),TerrainProfile.Export(loaded));
+        Assert.Equal(File.ReadAllBytes(path),await TerrainWorkflows.Export(loaded));
     }
 
     [Fact]

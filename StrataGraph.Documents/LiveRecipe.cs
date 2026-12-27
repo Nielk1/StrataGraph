@@ -100,7 +100,7 @@ public sealed record LiveRecipe(string Workflow, Guid[] Sources)
             }
             if (!keep.Add(n)) return;
             foreach (var p in n.Inputs.OfType<InputPort>())
-                if (p.Upstream != null) Visit(p.Upstream.Owner);
+                if (p.Upstream != null && (n!=end || p.Name=="value")) Visit(p.Upstream.Owner);
         }
         Visit(end);
         if (!boundaries.Values.Any(f=>f!=null)) return null;
@@ -120,7 +120,12 @@ public sealed record LiveRecipe(string Workflow, Guid[] Sources)
                 fragment.Connect(replacement.Output<object>("value"),
                     fragment[edge.TargetNode.Id].Inputs.OfType<InputPort>().Single(p=>p.Name==edge.Target.Name));
         }
-        fragment[end.Id].SetValue("name",key);
+        // Presentation pins and their upstream nodes belong to the import, never the live calculation.
+        foreach (var p in fragment[end.Id].Inputs.OfType<InputPort>().Where(p=>p.Name!="value"))
+        {
+            fragment.Disconnect(p);
+            fragment[end.Id].SetValue(p.Name,p.Name=="name" ? key : "");
+        }
         var pins = fragment.Nodes.SelectMany(n=>n.Inputs.Select(i=>n.GetRawValue(i.Name))).OfType<GlobalReference>()
             .Select(r=>r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         fragment.Globals.RemoveAll(g=>!pins.Contains(g.Name));

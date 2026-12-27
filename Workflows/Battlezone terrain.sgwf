@@ -31,357 +31,495 @@
       "Y": 30,
       "Width": 245,
       "Params": {
-        "name": "height16"
+        "name": "height16",
+        "folder": "Terrain",
+        "semantic": "core.elevation",
+        "binding": "height16",
+        "sampling": "vertices",
+        "topology": "grid.nw-se",
+        "material": "battlezone.ter"
       }
     },
     {
       "Id": "outheight32",
       "Type": "meta.output",
       "X": 730,
-      "Y": 125,
+      "Y": 191,
       "Width": 245,
       "Params": {
-        "name": "height32"
+        "name": "height32",
+        "folder": "Terrain",
+        "semantic": "core.elevation",
+        "binding": "height32",
+        "sampling": "vertices",
+        "topology": "grid.nw-se",
+        "material": "battlezone.ter"
       }
     },
     {
       "Id": "outnormal",
       "Type": "meta.output",
       "X": 420,
-      "Y": 220,
+      "Y": 353,
       "Width": 245,
       "Params": {
-        "name": "normal"
+        "name": "normal",
+        "folder": "Terrain",
+        "semantic": "battlezone.normal",
+        "binding": "normal",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outlayer0",
       "Type": "meta.output",
       "X": 730,
-      "Y": 315,
+      "Y": 514,
       "Width": 245,
       "Params": {
-        "name": "layer0"
+        "name": "layer0",
+        "folder": "Clusters",
+        "semantic": "core.material-index",
+        "binding": "layer0",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outlayer1",
       "Type": "meta.output",
       "X": 420,
-      "Y": 410,
+      "Y": 676,
       "Width": 245,
       "Params": {
-        "name": "layer1"
+        "name": "layer1",
+        "folder": "Clusters",
+        "semantic": "core.material-index",
+        "binding": "layer1",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outlayer2",
       "Type": "meta.output",
       "X": 730,
-      "Y": 505,
+      "Y": 837,
       "Width": 245,
       "Params": {
-        "name": "layer2"
+        "name": "layer2",
+        "folder": "Clusters",
+        "semantic": "core.material-index",
+        "binding": "layer2",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outlayer3",
       "Type": "meta.output",
       "X": 420,
-      "Y": 600,
+      "Y": 999,
       "Width": 245,
       "Params": {
-        "name": "layer3"
+        "name": "layer3",
+        "folder": "Clusters",
+        "semantic": "core.material-index",
+        "binding": "layer3",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outcolor",
       "Type": "meta.output",
       "X": 730,
-      "Y": 695,
+      "Y": 1160,
       "Width": 245,
       "Params": {
-        "name": "color"
+        "name": "color",
+        "folder": "Terrain",
+        "semantic": "core.color",
+        "binding": "color",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outalpha1",
       "Type": "meta.output",
       "X": 420,
-      "Y": 790,
+      "Y": 1322,
       "Width": 245,
       "Params": {
-        "name": "alpha1"
+        "name": "alpha1",
+        "folder": "Terrain",
+        "semantic": "core.opacity",
+        "binding": "alpha1",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outalpha2",
       "Type": "meta.output",
       "X": 730,
-      "Y": 885,
+      "Y": 1483,
       "Width": 245,
       "Params": {
-        "name": "alpha2"
+        "name": "alpha2",
+        "folder": "Terrain",
+        "semantic": "core.opacity",
+        "binding": "alpha2",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outalpha3",
       "Type": "meta.output",
       "X": 420,
-      "Y": 980,
+      "Y": 1645,
       "Width": 245,
       "Params": {
-        "name": "alpha3"
+        "name": "alpha3",
+        "folder": "Terrain",
+        "semantic": "core.opacity",
+        "binding": "alpha3",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outcliff",
       "Type": "meta.output",
       "X": 730,
-      "Y": 1075,
+      "Y": 1806,
       "Width": 245,
       "Params": {
-        "name": "cliff"
+        "name": "cliff",
+        "folder": "Flags",
+        "semantic": "battlezone.cliff",
+        "binding": "cliff",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outwater",
       "Type": "meta.output",
       "X": 420,
-      "Y": 1170,
+      "Y": 1968,
       "Width": 245,
       "Params": {
-        "name": "water"
+        "name": "water",
+        "folder": "Flags",
+        "semantic": "battlezone.water",
+        "binding": "water",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outbuilding",
       "Type": "meta.output",
       "X": 730,
-      "Y": 1265,
+      "Y": 2129,
       "Width": 245,
       "Params": {
-        "name": "building"
+        "name": "building",
+        "folder": "Flags",
+        "semantic": "battlezone.building",
+        "binding": "building",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outlava",
       "Type": "meta.output",
       "X": 420,
-      "Y": 1360,
+      "Y": 2291,
       "Width": 245,
       "Params": {
-        "name": "lava"
+        "name": "lava",
+        "folder": "Flags",
+        "semantic": "battlezone.lava",
+        "binding": "lava",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outsloped",
       "Type": "meta.output",
       "X": 730,
-      "Y": 1455,
+      "Y": 2452,
       "Width": 245,
       "Params": {
-        "name": "sloped"
+        "name": "sloped",
+        "folder": "Flags",
+        "semantic": "battlezone.sloped",
+        "binding": "sloped",
+        "sampling": "vertices"
       }
     },
     {
       "Id": "outuvMode0",
       "Type": "meta.output",
       "X": 420,
-      "Y": 1550,
+      "Y": 2614,
       "Width": 245,
       "Params": {
-        "name": "uvMode0"
+        "name": "uvMode0",
+        "folder": "Clusters",
+        "semantic": "battlezone.uvMode0",
+        "binding": "uvMode0",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outuvMode1",
       "Type": "meta.output",
       "X": 730,
-      "Y": 1645,
+      "Y": 2775,
       "Width": 245,
       "Params": {
-        "name": "uvMode1"
+        "name": "uvMode1",
+        "folder": "Clusters",
+        "semantic": "battlezone.uvMode1",
+        "binding": "uvMode1",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outuvMode2",
       "Type": "meta.output",
       "X": 420,
-      "Y": 1740,
+      "Y": 2937,
       "Width": 245,
       "Params": {
-        "name": "uvMode2"
+        "name": "uvMode2",
+        "folder": "Clusters",
+        "semantic": "battlezone.uvMode2",
+        "binding": "uvMode2",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outuvMode3",
       "Type": "meta.output",
       "X": 730,
-      "Y": 1835,
+      "Y": 3098,
       "Width": 245,
       "Params": {
-        "name": "uvMode3"
+        "name": "uvMode3",
+        "folder": "Clusters",
+        "semantic": "battlezone.uvMode3",
+        "binding": "uvMode3",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outsymmetry0",
       "Type": "meta.output",
       "X": 420,
-      "Y": 1930,
+      "Y": 3260,
       "Width": 245,
       "Params": {
-        "name": "symmetry0"
+        "name": "symmetry0",
+        "folder": "Clusters",
+        "semantic": "battlezone.symmetry0",
+        "binding": "symmetry0",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outsymmetry1",
       "Type": "meta.output",
       "X": 730,
-      "Y": 2025,
+      "Y": 3421,
       "Width": 245,
       "Params": {
-        "name": "symmetry1"
+        "name": "symmetry1",
+        "folder": "Clusters",
+        "semantic": "battlezone.symmetry1",
+        "binding": "symmetry1",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outsymmetry2",
       "Type": "meta.output",
       "X": 420,
-      "Y": 2120,
+      "Y": 3583,
       "Width": 245,
       "Params": {
-        "name": "symmetry2"
+        "name": "symmetry2",
+        "folder": "Clusters",
+        "semantic": "battlezone.symmetry2",
+        "binding": "symmetry2",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outsymmetry3",
       "Type": "meta.output",
       "X": 730,
-      "Y": 2215,
+      "Y": 3744,
       "Width": 245,
       "Params": {
-        "name": "symmetry3"
+        "name": "symmetry3",
+        "folder": "Clusters",
+        "semantic": "battlezone.symmetry3",
+        "binding": "symmetry3",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outscale0",
       "Type": "meta.output",
       "X": 420,
-      "Y": 2310,
+      "Y": 3906,
       "Width": 245,
       "Params": {
-        "name": "scale0"
+        "name": "scale0",
+        "folder": "Clusters",
+        "semantic": "battlezone.scale0",
+        "binding": "scale0",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outscale1",
       "Type": "meta.output",
       "X": 730,
-      "Y": 2405,
+      "Y": 4067,
       "Width": 245,
       "Params": {
-        "name": "scale1"
+        "name": "scale1",
+        "folder": "Clusters",
+        "semantic": "battlezone.scale1",
+        "binding": "scale1",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outscale2",
       "Type": "meta.output",
       "X": 420,
-      "Y": 2500,
+      "Y": 4229,
       "Width": 245,
       "Params": {
-        "name": "scale2"
+        "name": "scale2",
+        "folder": "Clusters",
+        "semantic": "battlezone.scale2",
+        "binding": "scale2",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outscale3",
       "Type": "meta.output",
       "X": 730,
-      "Y": 2595,
+      "Y": 4390,
       "Width": 245,
       "Params": {
-        "name": "scale3"
+        "name": "scale3",
+        "folder": "Clusters",
+        "semantic": "battlezone.scale3",
+        "binding": "scale3",
+        "sampling": "cells"
       }
     },
     {
       "Id": "outtemplate",
       "Type": "meta.output",
       "X": 420,
-      "Y": 2690,
+      "Y": 4552,
       "Width": 245,
       "Params": {
-        "name": "template"
+        "name": "template",
+        "semantic": "core.template"
       }
     },
     {
       "Id": "outversion",
       "Type": "meta.output",
       "X": 730,
-      "Y": 2785,
+      "Y": 4713,
       "Width": 245,
       "Params": {
-        "name": "version"
+        "name": "version",
+        "folder": "Values",
+        "semantic": "battlezone.version",
+        "binding": "version"
       }
     },
     {
       "Id": "outwidth",
       "Type": "meta.output",
       "X": 420,
-      "Y": 2880,
+      "Y": 4875,
       "Width": 245,
       "Params": {
-        "name": "width"
+        "name": "width",
+        "folder": "Values",
+        "semantic": "surface.width",
+        "binding": "width"
       }
     },
     {
       "Id": "outheight",
       "Type": "meta.output",
       "X": 730,
-      "Y": 2975,
+      "Y": 5036,
       "Width": 245,
       "Params": {
-        "name": "height"
+        "name": "height",
+        "folder": "Values",
+        "semantic": "surface.height",
+        "binding": "height"
       }
     },
     {
       "Id": "outgridMinX",
       "Type": "meta.output",
       "X": 420,
-      "Y": 3070,
+      "Y": 5198,
       "Width": 245,
       "Params": {
-        "name": "gridMinX"
+        "name": "gridMinX",
+        "folder": "Values",
+        "semantic": "surface.minX",
+        "binding": "gridMinX"
       }
     },
     {
       "Id": "outgridMaxZ",
       "Type": "meta.output",
       "X": 730,
-      "Y": 3165,
+      "Y": 5359,
       "Width": 245,
       "Params": {
-        "name": "gridMaxZ"
+        "name": "gridMaxZ",
+        "folder": "Values",
+        "semantic": "surface.maxZ",
+        "binding": "gridMaxZ"
       }
     },
     {
       "Id": "outspacing",
       "Type": "meta.output",
       "X": 420,
-      "Y": 3260,
+      "Y": 5521,
       "Width": 245,
       "Params": {
-        "name": "spacing"
+        "name": "spacing",
+        "folder": "Values",
+        "semantic": "surface.spacing",
+        "binding": "spacing"
       }
     },
     {
       "Id": "outgranularity",
       "Type": "meta.output",
       "X": 730,
-      "Y": 3355,
+      "Y": 5682,
       "Width": 245,
       "Params": {
-        "name": "granularity"
+        "name": "granularity",
+        "folder": "Values",
+        "semantic": "surface.granularity",
+        "binding": "granularity"
       }
     }
   ],

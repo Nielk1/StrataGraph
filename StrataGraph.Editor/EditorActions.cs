@@ -36,7 +36,7 @@ public partial class EditorWindow
             foreach (var scalar in job.Scalars)
             {
                 var item = new TreeViewItem { Header=scalar.ToString(),Tag=new ValueRow(job.Id,scalar),ToolTip=scalar.Type,Foreground=Brushes.LightSteelBlue };
-                Folder(job.Title+"/Values").Items.Add(item);
+                Folder(job.Title+"/"+scalar.Folder).Items.Add(item);
             }
         }
         foreach (var f in _doc.Fields)

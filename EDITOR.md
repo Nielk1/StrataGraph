@@ -1,4 +1,4 @@
-# StrataGraph 0.3 · Field editor and workflows
+# StrataGraph · Field editor and workflows
 
 Extract the Windows x64 ZIP to a writable folder. Install the **.NET 10 Desktop Runtime for Windows x64**. Keep the executables, libraries and `Workflows` directory together.
 
@@ -39,7 +39,7 @@ For a quick live-field demonstration, use **Import… → Battlezone terrain wit
 | Shift + left click | Sample the active grid. |
 | Esc | Cancel the current stroke or request workflow cancellation. |
 
-**3D height** selects the mesh source independently of the active field. For example, keep **height32** as the mesh, select **Clusters/layer0**, enable **Grid** and set the brush radius to zero. Paint indices from 0 to 15. **TER material IDs + alpha** uses texture assignments and masks. **Load TER textures…** accepts a folder of numbered PNGs from 0.png through 15.png. Missing images use a palette. **Active field** displays the selected raster on the terrain.
+**3D height** selects the mesh source independently of the active field. For example, keep **height32** as the mesh, select **Clusters/layer0**, enable **Grid** and set the brush radius to zero. Paint indices from 0 to 15. **Surface material** uses texture assignments and masks. **Load material textures…** accepts a folder of numbered PNGs from 0.png through 15.png. Missing images use a palette. **Active field** displays the selected raster on the terrain.
 
 Paint sets a value, including RGB colors in `#RRGGBB` form. Raise and Lower adjust each sample once per stroke. Smooth uses a pre-stroke neighborhood. A rectangular selection clips brush edits. Full-field creation uses the entire input. Replacing a field requires two different editable fields of equal dimensions. Numeric conversions round and clamp where needed. Other element types must match.
 
@@ -55,7 +55,54 @@ The default for newly imported integer TER heights is 0.1 m per unit. A height o
 
 **World scale** edits project metadata. Enter positive values for **Spacing (m)** and **m / height unit**, then **Apply scale to group**. For example, a height difference of 40 at 0.25 m per unit gives 10 m of relief. The group preserves the relative alignment of vertex and cluster grids. The two TER defaults both yield a 32 m cluster pitch. Live previews follow their source. Independent snapshots keep the scale they had at creation.
 
-At vertical exaggeration 1, the mesh uses a common scale across all three axes. Changing the exaggeration slider affects only the view. Neither setting rewrites raw samples. The editor does not read or write TRN files yet. Enter any TRN overrides manually and keep the matching TRN with the game map.
+At vertical exaggeration 1, the mesh uses a common scale across all three axes. Changing the exaggeration slider affects only the view. Neither setting rewrites raw samples. The bundled BZ2/BZCC importer does not apply TRN overrides yet. Enter any TRN overrides manually and keep the matching TRN with the game map.
+
+## Describe a surface in the workflow
+
+Open a copy of **Battlezone terrain** in the graph editor. Rename the height32 Output to **Ground**, set its folder to **Landscape/Geometry** and leave its binding as `height32`. Import Valley. The editable field appears at **Valley → Landscape → Geometry → Ground** and the TER exporter still selects it for height32. Remove an Output to omit that entry. An unconnected or null result contributes nothing. Keep output names unique across the run, even in different folders.
+
+An **Output** passes the original value through to downstream nodes. Its optional text inputs describe how a document host should use that value. Enter a literal, pin a global or connect a string calculation. The runner keeps these descriptions separate from the values returned to the CLI. They are evaluated on creation and excluded from saved live calculations.
+
+| Input | Meaning |
+| --- | --- |
+| folder | Relative path below the run. A blank folder places fields directly under the run and scalars in **Values**. |
+| semantic | Role of the value. Use `core.elevation` for a preferred height, `core.color` for vertex color or a scalar role from the table below. |
+| binding | Stable key for exporter auto-fill and material lookups. Use a unique key within the run. |
+| sampling | `vertices` checks the declared dimensions. `cells` centers each sample over a rectangular block of vertices. A blank setting skips dimension checks. |
+| topology | Geometry provider ID for this field. The initial default is `grid.nw-se`. |
+| material | Optional material provider ID. The TER height outputs use `battlezone.ter`. |
+
+### Calibration
+
+Each import run defines one coordinate frame. The semantic on a scalar Output assigns its role regardless of its name or folder. Supply each role at most once. To calibrate a new grid, add two numeric value nodes and wire each to its own Output. Give one the value 8 and semantic `surface.spacing`, and the other 0.1 and `surface.granularity`. An integer sample of 120 then draws at 12 m, with 8 m between neighboring vertices. For later file overrides, connect the chosen value from the graph to the same Output.
+
+| Scalar semantic | Unit and default |
+| --- | --- |
+| `surface.spacing` | Positive meters per vertex interval, default 1 |
+| `surface.granularity` | Positive meters per stored height unit, default 1 |
+| `surface.width`, `surface.height` | Vertex columns and rows. Required for cells, optional for vertices |
+| `surface.minX` | First column in grid units, default 0 |
+| `surface.firstZ`, `surface.rowDirection` | First row in grid units, default 0. Direction +1 or −1, default +1 |
+| `surface.maxZ` | Alternative exclusive top bound. Row zero is at maxZ − 1 and subsequent rows descend |
+
+A 192 × 128 vertex grid and a 12 × 8 cell grid give 16 × 16 samples per cell. The first cell center is 7.5 vertex intervals along both array axes from the first vertex. Partial blocks are rejected. The resolved origin, signed steps and height unit belong to the field descriptor. Applying scale updates the matching scalar roles and the aligned fields. Removing a scalar later leaves the resolved field calibration intact.
+
+Existing graphs with no hints still produce generic fields. To retain the grouped TER tree and calibration in a custom copy of an older importer, copy the declarations from the updated bundled workflow. A single `core.template` output can capture a savable file as opaque bytes for `@template`. The legacy savable output named `template` also works. Only the format adapter interprets the file during export. The editor can import grids without this output.
+
+### Surface geometry and materials
+
+Choose **Geometry of selected 3D height** to change and save the split independently of the current paint target. The grid providers use array coordinates, with the first row at the top.
+
+| Provider | Split |
+| --- | --- |
+| `grid.nw-se` | Top left to bottom right |
+| `grid.ne-sw` | Top right to bottom left |
+| `grid.checkerboard` | Alternate by the parity of the source column plus row |
+| `grid.mask` | Use a field with semantic `surface.diagonal` in the source run. A nonzero value at the top-left sample switches that quad to NE–SW. Missing samples use NW–SE. |
+
+The preview samples original indices even on a reduced mesh. A reduced quad uses the rule for its first sample. Use a full-resolution mesh for exact per-cell analysis. Unknown provider IDs survive save and reload. The view falls back to the standard grid or the active raster.
+
+Register an `ISurfaceGeometry` with `Surface.Geometry` at host startup. For a split formula, register a `GridGeometry` with a predicate. For a different tessellation, build a mesh from `SurfaceRequest` and return positions in meters, triangle indices and normalized grid coordinates for texture sampling and brush picking. Register an `ISurfaceMaterial` with `Surface.Materials` to supply a world-space color sampler independently. The WPF viewport still picks against a 2D grid and renders triangles. A voxel editor would also need volume storage and a different picking model.
 
 ## Local registry and CLI
 
@@ -93,7 +140,7 @@ The document saves a compact recipe for direct quantization. More general chains
 - Expose one global per file or parameter. File-path editors get individual browse controls. Optional paths may be left blank. The graph must handle the empty value before reading that file. The supplied TER importer currently takes one file.
 - Use **Document Field** with `@active`, a field name, a qualified path or a field GUID. Give each user-selectable role a distinct key. A fallback connection supplies data when running independently. Editor bindings override that connection. An unassigned editor input supplies null.
 - Use named **Output** nodes with unique names. A 2D result becomes a field. A simple rank-zero value becomes a typed entry under **Values**. Null outputs are skipped. The built-in TER importer also returns a hidden `template` for the original file. A matching exporter reads it through `@template`.
-- Export auto-fill looks for a unique matching name in the chosen group. Matching scalar names initialize globals such as `version`. Switching groups resets the suggested bindings. Review the assignments afterward. Fields from another group may be selected explicitly. The serializer checks required height inputs and dimensions. Use **height16** for BZ2 and **height32** for BZCC.
+- Export auto-fill checks bindings before matching names in the chosen group. Matching scalar bindings or names initialize globals such as `version`. Switching groups resets the suggested bindings. Review the assignments afterward. Fields from another group may be selected explicitly. The serializer checks required height inputs and dimensions. Use **height16** for BZ2 and **height32** for BZCC.
 - With the same version and dimensions, the TER exporter retains source bounds and preserves unassigned optional inputs from the template. Changing version or dimensions creates a fresh map. Convert the fields and cluster resolution before changing format. Replacing a field copies samples by index, without resampling.
 - **Load .sgwf…** loads a graph from disk. **Use graph** takes a snapshot from the workflow window. Refresh the snapshot after editing the graph. Use top-level Document Field nodes, named outputs and trusted workflows. Standalone graph loading uses the standard node registry. Custom boxed nodes may require the graph host.
 
@@ -101,7 +148,7 @@ The document saves a compact recipe for direct quantization. More general chains
 
 The engine runs the same graph format in each host. The document layer owns the arrays, per-run IDs, scalars, template bytes and undo history. A workflow plan clones the graph, snapshots bound inputs and evaluates the dependencies of named outputs. Direct save nodes on that path are rejected. Creation commits as one edit if the revision still matches. Undo history, cameras, selections and texture folders are session-local.
 
-The v3 project manifest references little-endian row-major uncompressed blobs in a generation folder. Live quantization stores its recipe. Each imported TER has its own original file. Save publishes the manifest last. V1 and v2 projects open in this build and are written as v3 on the next save. Use **Save as…** for a separate copy if you need to keep using the older editor.
+The v4 project manifest references little-endian row-major uncompressed blobs in a generation folder. Live quantization stores its recipe. Each imported TER has its own original file. Save publishes the manifest last. V1 through v3 projects open in this build and are written as v4 on the next save. Use **Save as…** for a separate copy if you need to keep using the older editor.
 
 The WPF mesh samples up to 193 points per axis. Picking maps back to the full grid. The CPU material preview samples up to 768 pixels per axis and approximates game UV modes. Large operations can pause the UI. The editor does not regenerate cached terrain normals, slopes or flags after height edits. Check exported copies in-game before replacing production maps.
 

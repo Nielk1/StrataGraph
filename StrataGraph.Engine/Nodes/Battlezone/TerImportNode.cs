@@ -88,11 +88,11 @@ public sealed class TerImportNode : Node
             ["alpha1"] = Flip<byte>(ter.Alpha[0]),
             ["alpha2"] = Flip<byte>(ter.Alpha[1]),
             ["alpha3"] = Flip<byte>(ter.Alpha[2]),
-            ["cliff"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Cliff)),
-            ["water"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Water)),
-            ["building"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Building)),
-            ["lava"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Lava)),
-            ["sloped"] = Flip<bool>(ToFlagMap(ter.Cell, CellType.Sloped)),
+            ["cliff"] = ter.Version == 0 ? null : Flip<bool>(ToFlagMap(ter.Cell, CellType.Cliff)),
+            ["water"] = ter.Version == 0 ? null : Flip<bool>(ToFlagMap(ter.Cell, CellType.Water)),
+            ["building"] = ter.Version == 0 ? null : Flip<bool>(ToFlagMap(ter.Cell, CellType.Building)),
+            ["lava"] = ter.Version == 0 ? null : Flip<bool>(ToFlagMap(ter.Cell, CellType.Lava)),
+            ["sloped"] = ter.Version == 0 ? null : Flip<bool>(ToFlagMap(ter.Cell, CellType.Sloped)),
         };
         // Per-layer tile transforms (UV mode, orientation, scale) exist only in TER v6; null
         // otherwise, so Coalesce/IsNull workflows keep working on v0-5 files.

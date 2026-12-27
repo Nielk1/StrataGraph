@@ -70,7 +70,7 @@ public partial class EditorWindow
         if (extra.Count>0)
             question += $"\n\nThis also deletes {extra.Count} dependent live fields.\n"+
                 string.Join("\n",extra.Take(8).Select(f=>f.Path))+(extra.Count>8 ? "\n…" : "");
-        if (run?.Terrain==true) question+="\nThe group's original TER template will also be removed.";
+        if (run?.HasTemplate==true) question+="\nThe group's original file template will also be removed.";
         if (MessageBox.Show(this,question+"\n\nYou can undo this change.","Delete selection",
             MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
         _doc.Delete(fields,run?.Id ?? values.FirstOrDefault()?.RunId,values.Select(v=>v.Value.Name),run!=null);

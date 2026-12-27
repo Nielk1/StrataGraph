@@ -39,7 +39,9 @@
       "Y": 40,
       "Width": 245,
       "Params": {
-        "name": "Height"
+        "name": "Height",
+        "semantic": "core.elevation",
+        "sampling": "vertices"
       }
     }
   ],

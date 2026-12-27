@@ -6,8 +6,14 @@ using RGB = StrataGraph.Engine.Types.Vector3D<byte>;
 namespace StrataGraph.Documents;
 
 /// <summary>Origin is sample [0,0]. Signed spacing allows a top-first array in a Z-up map.</summary>
-public sealed record Domain(string Name, double X = 0, double Z = 0, double Dx = 1, double Dz = 1, double Granularity = 1)
+public sealed record Domain(string Name, double X = 0, double Z = 0, double Dx = 1, double Dz = 1, double Granularity = 1, double ColumnStride = 1)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double VertexSpacing => Math.Abs(Dx)/ColumnStride;
+    internal Domain Resample(double sx,double sz) => this with {
+        X=X+(sx-1)*Dx*.5, Z=Z+(sz-1)*Dz*.5,
+        Dx=Dx*sx, Dz=Dz*sz, ColumnStride=ColumnStride*sx
+    };
     public double Elevation(double sample) => sample * Granularity;
     public (double X, double Z) World(int x, int y) => (X + x * Dx, Z + y * Dz);
     public (int X, int Y) Nearest(double x, double z) =>
@@ -20,7 +26,8 @@ public sealed record Quantization(Guid Source, int Levels, double Minimum, doubl
 }
 
 public sealed record Descriptor(Guid Id, string Group, string Name, string Semantic, Domain Domain,
-    int Width, int Height, string Format, bool Reference = false, Quantization? Derived = null, string? TerSlot = null, Guid? RunId = null, LiveRecipe? Recipe = null);
+    int Width, int Height, string Format, bool Reference = false, Quantization? Derived = null, string? Binding = null, Guid? RunId = null, LiveRecipe? Recipe = null,
+    string Topology = SurfaceGeometries.Default, string Material = "");
 
 public sealed class Field
 {
@@ -41,7 +48,7 @@ public sealed class Field
         Sources = inputs ?? (source == null ? [] : [source]);
         var d = spec.Domain;
         if (spec.Id == Guid.Empty || string.IsNullOrWhiteSpace(spec.Name) || string.IsNullOrWhiteSpace(spec.Group)
-            || spec.Width <= 0 || spec.Height <= 0 || d is null || d.Dx == 0 || d.Dz == 0 || !double.IsFinite(d.Granularity) || d.Granularity <= 0
+            || spec.Width <= 0 || spec.Height <= 0 || d is null || !double.IsFinite(d.ColumnStride) || d.ColumnStride <= 0 || d.Dx == 0 || d.Dz == 0 || !double.IsFinite(d.Granularity) || d.Granularity <= 0
             || !double.IsFinite(d.X + d.Z + d.Dx + d.Dz))
             throw new InvalidDataException("Invalid field descriptor.");
         if (spec.Recipe is { } recipe)

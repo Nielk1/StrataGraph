@@ -42,7 +42,8 @@ public sealed class SurfaceView : Border
     }
     private Field? _height;
     private MeshGeometry3D? _mesh;
-    internal TerrainMaterial Textures { get; } = new();
+    public SurfaceGeometries Geometry { get; } = new();
+    public SurfaceMaterials Materials { get; } = new();
 
     public SurfaceView()
     {
@@ -118,39 +119,33 @@ public sealed class SurfaceView : Border
         _mesh = null;
         if (height.Width < 2 || height.Height < 2) return;
         var mesh = new MeshGeometry3D();
-        int w = Math.Min(193,height.Width), h = Math.Min(193,height.Height);
         var d = height.Spec.Domain;
-        double sizeX = Math.Abs(d.Dx)*(height.Width-1), sizeZ = Math.Abs(d.Dz)*(height.Height-1);
-        double scale = Math.Max(sizeX,sizeZ);
         var range = Palette.Range(height);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                double u = (double)x/(w-1), v = (double)y/(h-1);
-                double value = height.Number((int)Math.Round(u*(height.Width-1)),(int)Math.Round(v*(height.Height-1)));
-                // One common world-to-scene scale for all three axes. Changing the height range
-                // only recenters the mesh, never changes the grade of an existing slope.
-                double level = double.IsFinite(value) ? d.Elevation(value-range.Min-range.Span*.5)/scale : 0;
-                mesh.Positions.Add(new Point3D((u-.5)*sizeX/scale,level*relief,(v-.5)*sizeZ/scale));
-                mesh.TextureCoordinates.Add(new Point(u,v));
-                if (x == 0 || y == 0) continue;
-                int i = y*w+x;
-                mesh.TriangleIndices.Add(i-w-1); mesh.TriangleIndices.Add(i-1); mesh.TriangleIndices.Add(i);
-                mesh.TriangleIndices.Add(i-w-1); mesh.TriangleIndices.Add(i); mesh.TriangleIndices.Add(i-w);
-            }
+        var geometry = Geometry.Resolve(height.Spec.Topology).Build(new SurfaceRequest(doc,height));
+        // Keep model coordinates in meters until the final camera transform. WPF faces increasing
+        // array rows towards the viewer even for a world whose signed Z axis runs the other way.
+        var (lastX,lastZ) = d.World(height.Width-1,height.Height-1);
+        double scale = Math.Max(Math.Abs(lastX-d.X),Math.Abs(lastZ-d.Z));
+        double mid = d.Elevation(range.Min+range.Span*.5);
+        foreach (var vertex in geometry.Vertices)
+        {
+            mesh.Positions.Add(new Point3D((vertex.X-(d.X+lastX)*.5)*Math.Sign(d.Dx)/scale,
+                (vertex.Y-mid)*relief/scale,(vertex.Z-(d.Z+lastZ)*.5)*Math.Sign(d.Dz)/scale));
+            mesh.TextureCoordinates.Add(new Point(vertex.U,vertex.V));
+        }
+        mesh.TriangleIndices = new Int32Collection(geometry.Indices);
         mesh.Freeze();
         _mesh = mesh;
-        var source = height.Root;
-        var terrain = doc.RunOf(source) is { Terrain:true } origin ? origin :
-            doc.RunOf(active) is { Terrain:true } current ? current : doc.Runs.FirstOrDefault(r => r.Terrain);
+        var request = new SurfaceRequest(doc,height);
         var paint = mode switch
         {
             1 => height,
-            3 => doc.Fields.FirstOrDefault(f => f.Spec.TerSlot == "color" && f.Spec.RunId == terrain?.Id) ?? active,
+            3 => request.FindLayer("core.color") ?? active,
             _ => active
         };
         var paintRange = paint == height ? range : Palette.Range(paint);
-        var sampleMaterial = mode == 2 && terrain != null ? Textures.CreateSampler(doc,terrain.Id) : null;
+        var sampleMaterial = mode == 2 && height.Root.Spec.RunId is Guid id
+            ? Materials.Resolve(height)?.CreateSampler(doc,id) : null;
         int tw = Math.Clamp(height.Width,256,768), th = Math.Clamp(height.Height,256,768);
         var pixels = new int[tw*th];
         for (int y = 0; y < th; y++)

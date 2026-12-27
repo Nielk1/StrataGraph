@@ -14,6 +14,9 @@ public sealed class RunResult
     /// <summary>The workflow's named outputs, keyed by each <see cref="INamedOutputNodeType"/> node's name.</summary>
     public Dictionary<string, object?> Outputs { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Presentation hints keyed by the same output names. Never emitted as extra CLI results.</summary>
+    public Dictionary<string, OutputMetadata> Metadata { get; } = new(StringComparer.Ordinal);
+
     /// <summary>How many nodes ended <see cref="NodeStatus.Failed"/> (red) — a node threw or was forced red.</summary>
     public int FailedNodes { get; internal set; }
 
@@ -101,6 +104,18 @@ public static class WorkflowRunner
             var name = node.GetValue<string>(output.NameParameter);
             if (string.IsNullOrWhiteSpace(name)) continue;
             result.Outputs[name] = evaluator.TryGetOutput(node, output.ValueOutput);
+            if (node.Type is IDescribedOutput described)
+            {
+                string Read(string key)
+                {
+                    var input = node.Inputs.OfType<InputPort>().Single(p=>p.Name==key);
+                    var value = input.Upstream is { } from
+                        ? evaluator.TryGetOutput(from.Owner,from.Name) : node.GetValue(key);
+                    return (value as string)?.Trim() ?? "";
+                }
+                try { result.Metadata[name] = described.Describe(Read); }
+                catch (Exception e) { result.Errors.Add($"Output '{name}': {e.Message}"); }
+            }
         }
 
         return result;

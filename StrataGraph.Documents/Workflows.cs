@@ -41,10 +41,9 @@ public sealed class WorkflowResult
                 int width = values.GetLength(1), height = values.GetLength(0);
                 var domain = _active.Spec.Domain;
                 double sx = (double)_active.Width/width, sy = (double)_active.Height/height;
-                target = edit.Add("Results", _doc.Unique("Results", name), values, domain with {
-                    X = domain.X + (sx-1)*domain.Dx*.5, Z = domain.Z + (sy-1)*domain.Dz*.5,
-                    Dx = domain.Dx*sx, Dz = domain.Dz*sy
-                }, _active.Spec.Semantic);
+                target = edit.Add("Results", _doc.Unique("Results", name), values,
+                    domain.Resample(sx,sy), _active.Spec.Semantic);
+                target.Spec = target.Spec with { Topology=_active.Spec.Topology, Material=_active.Spec.Material };
             }
             else
             {

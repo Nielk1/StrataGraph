@@ -18,7 +18,7 @@ public sealed class DocumentTests : IDisposable
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
-    public void TerrainRoundTrip(int version)
+    public async Task TerrainRoundTrip(int version)
     {
         TerFileBase ter = version < 4 ? new BZ2TerFile((uint)version,-4,-4,4,4) :
             new BZCCTerFile((uint)version,-16,-16,16,16);
@@ -36,10 +36,10 @@ public sealed class DocumentTests : IDisposable
             bytes[start+250] |= 0xE0;
             if (version == 2) bytes[start+279] = 0xAE;
         }
-        var doc = TerrainProfile.Import(bytes);
+        var doc = await TerrainWorkflows.Import(bytes);
         ProjectStore.Save(doc, Project);
         doc = ProjectStore.Load(Project);
-        Assert.Equal(bytes, TerrainProfile.Export(doc));
+        Assert.Equal(bytes, await TerrainWorkflows.Export(doc));
         Assert.Equal((byte)244,doc.Find("alpha2")[0,0]);
         Assert.Equal(new UInt4(10),doc.Find("layer1")[0,0]);
         using (var edit = doc.Begin("Multi"))
@@ -52,7 +52,7 @@ public sealed class DocumentTests : IDisposable
             else edit.Set(doc.Find("height16"),0,0,(short)-141);
             edit.Commit();
         }
-        var exported = TerrainProfile.Export(doc);
+        var exported = await TerrainWorkflows.Export(doc);
         var after = TerFileBase.Read(exported);
         if (version < 3)
         {
@@ -73,9 +73,9 @@ public sealed class DocumentTests : IDisposable
         else Assert.Equal(-141,((BZ2TerFile)after).HeightMap[ter.Height-1,0]);
         doc.Undo();
         Assert.False(doc.Dirty);
-        Assert.Equal(bytes,TerrainProfile.Export(doc));
+        Assert.Equal(bytes,await TerrainWorkflows.Export(doc));
         doc.Redo();
-        Assert.Equal(exported,TerrainProfile.Export(doc));
+        Assert.Equal(exported,await TerrainWorkflows.Export(doc));
     }
 
     private static (FieldDocument,Field) Create()
@@ -191,7 +191,7 @@ public sealed class DocumentTests : IDisposable
     public async Task ValleySampleFromImportThroughWorkflowAndProject()
     {
         var path = Path.Combine(AppContext.BaseDirectory,"Valley.ter");
-        var doc = TerrainProfile.Import(File.ReadAllBytes(path));
+        var doc = await TerrainWorkflows.Import(File.ReadAllBytes(path));
         var field = doc.Find("height32");
         float before = (float)field[145,32];
         var graph = FieldWorkflows.Load(Path.Combine(AppContext.BaseDirectory,"Raise.sgwf"));
@@ -199,7 +199,7 @@ public sealed class DocumentTests : IDisposable
         run.Apply(selection:new Area(145,32,1,1));
         ProjectStore.Save(doc,Project);
         var restored = ProjectStore.Load(Project);
-        var edited = TerrainProfile.Import(TerrainProfile.Export(restored));
+        var edited = await TerrainWorkflows.Import(await TerrainWorkflows.Export(restored));
         Assert.Equal(before+5f,edited.Find("height32")[145,32]);
         Assert.Equal(field[145,33],edited.Find("height32")[145,33]);
         Assert.Equal(doc.Find("symmetry0")[6,3],edited.Find("symmetry0")[6,3]);

@@ -66,14 +66,22 @@ public sealed partial class Edit
         if (!PlugField.TryShape(value,out int rank,out var element) || rank != 2 || element == null)
             throw new ArgumentException("Expected a 2D output.");
         var spec = anchor.Spec with { Id=Guid.NewGuid(), Group=run.Title, Name=name, RunId=run.Id,
-            Format=Samples.Codec(element).Name, TerSlot=null, Reference=false, Derived=null, Recipe=recipe };
+            Format=Samples.Codec(element).Name, Binding=null, Reference=false, Derived=null, Recipe=recipe };
         return Attach(new Field(spec,null,inputs:sources));
+    }
+
+    public void SetTopology(Field field,string id)
+    {
+        Check();
+        if (!_doc.Items.Contains(field) || !field.Numeric || string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("Choose a numeric field and geometry ID.");
+        if (field.Spec.Topology != id) ChangeProperties(field,field.Spec with { Topology=id });
     }
 
     internal void ChangeProperties(Field field, Descriptor next)
     {
         Check();
-        _properties.Add(field,field.Spec);
+        _properties.TryAdd(field,field.Spec);
         field.Spec = next;
         field.Touch();
     }

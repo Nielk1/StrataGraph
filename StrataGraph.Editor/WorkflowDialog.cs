@@ -93,10 +93,9 @@ internal sealed class WorkflowDialog : Window
         {
             header.Children.Add(Label("Auto-fill from group"));
             header.Children.Add(_jobs);
-            _jobs.ItemsSource=doc.Runs.OrderByDescending(j=>j.Terrain);
-            var activeJob = active == null ? null : doc.RunOf(active);
-            _jobs.SelectedItem=activeJob is { Terrain:true } ? activeJob :
-                doc.Runs.FirstOrDefault(j=>j.Terrain) ?? activeJob ?? doc.Runs[0];
+            _jobs.ItemsSource=doc.Runs;
+            var activeJob = active == null ? null : doc.RunOf(active.Root) ?? doc.RunOf(active);
+            _jobs.SelectedItem=activeJob ?? doc.Runs[0];
             _jobs.SelectionChanged+=(_,_)=>Rebuild();
         }
         if (category is WorkflowCategory.Importer or WorkflowCategory.Derived)

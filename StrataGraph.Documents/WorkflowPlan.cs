@@ -1,4 +1,3 @@
-using Bz2TerFile;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.IO;
@@ -38,11 +37,16 @@ public sealed class WorkflowPlan
         {
             string key = n.GetValue<string>("field");
             if (key == "@template") continue;
-            bool Match(Field f) => f.Spec.Id.ToString() == key || f.Path == key ||
-                string.Equals(f.Spec.Name,key,StringComparison.OrdinalIgnoreCase);
-            var matches = scope.Where(Match).ToArray();
+            Field[] Matches(IEnumerable<Field> fields)
+            {
+                var bound = fields.Where(f => f.Spec.Id.ToString()==key || f.Path==key ||
+                    string.Equals(f.Spec.Binding,key,StringComparison.OrdinalIgnoreCase)).ToArray();
+                return bound.Length>0 ? bound : fields.Where(f =>
+                    string.Equals(f.Spec.Name,key,StringComparison.OrdinalIgnoreCase)).ToArray();
+            }
+            var matches = Matches(scope);
             if (matches.Length == 0 && (_run == null || Graph.Category != WorkflowCategory.Exporter || key.Contains('/') || Guid.TryParse(key,out _)))
-                matches = doc.Fields.Where(Match).ToArray();
+                matches = Matches(doc.Fields);
             var suggested = key == "@active" ? active : matches.Length == 1 ? matches[0] : null;
             Inputs[key] = suggested != null && Accepts(key,suggested) ? suggested : null;
         }
@@ -65,7 +69,7 @@ public sealed class WorkflowPlan
         return true;
     }
 
-    private async Task<Dictionary<string,object?>> ExecuteAsync(Dictionary<object,Field> sources,CancellationToken token)
+    private async Task<RunResult> ExecuteAsync(Dictionary<object,Field> sources,CancellationToken token)
     {
         _doc.Idle();
         if (_revision != _doc.Revision) throw new InvalidOperationException("The document changed. Reopen the workflow.");
@@ -86,7 +90,7 @@ public sealed class WorkflowPlan
                 object? value = null;
                 if (key == "@template")
                 {
-                    if (_run?.Template is { } bytes) value = new TerContent(bytes,(int)TerFileBase.Read(bytes).Version);
+                    if (_run?.Template is { } bytes) value = new SourceFile(bytes);
                 }
                 else if (Inputs.TryGetValue(key,out var field) && field != null)
                 {
@@ -119,13 +123,14 @@ public sealed class WorkflowPlan
             var result = await WorkflowRunner.RunAsync(graph,cancellation:token);
             token.ThrowIfCancellationRequested();
             if (!result.Success) throw new InvalidOperationException(string.Join(Environment.NewLine,result.Errors));
-            return names.ToDictionary(k => k,k => result.Outputs.GetValueOrDefault(k));
+            foreach (string other in result.Outputs.Keys.Except(names).ToArray()) result.Outputs.Remove(other);
+            return result;
         },token).ConfigureAwait(false);
     }
 
     public async Task<(string Extension,byte[] Data)> ExportAsync(CancellationToken token = default)
     {
-        var outputs = await ExecuteAsync(new(),token).ConfigureAwait(false);
+        var outputs = (await ExecuteAsync(new(),token).ConfigureAwait(false)).Outputs;
         if (outputs.Count != 1) throw new InvalidDataException("Use one named image or file output.");
         return outputs.Values.Single() switch
         {
@@ -144,37 +149,71 @@ public sealed class WorkflowPlan
         return Insert(_doc,title,outputs,basis,reference,sources,_revision,Graph);
     }
 
-    internal static DocumentRun Insert(FieldDocument doc,string title,Dictionary<string,object?> outputs,Field? basis,
-        bool reference,Dictionary<object,Field>? sources,long revision,Graph? graph = null)
+    private static DocumentRun Insert(FieldDocument doc,string title,RunResult result,Field? basis,
+        bool reference,Dictionary<object,Field> sources,long revision,Graph graph)
     {
+        var outputs = result.Outputs;
+        OutputMetadata Hint(string key) => result.Metadata.GetValueOrDefault(key) ?? new();
+        static string Folder(OutputMetadata hint,string fallback)
+        {
+            if (hint.Folder.Length==0) return fallback;
+            if (hint.Folder.Split('/').Any(part=>string.IsNullOrWhiteSpace(part) || part is "." or ".."))
+                throw new InvalidDataException($"Invalid relative output folder '{hint.Folder}'.");
+            return hint.Folder;
+        }
         var scalar = new List<Scalar>();
         var arrays = new Dictionary<string,object>();
-        var template = outputs.GetValueOrDefault("template") as TerContent;
-        var ter = template == null ? null : TerFileBase.Read(template.Bytes);
+        byte[]? template = null;
+        var bindings = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key,value) in outputs)
         {
-            if (value == null || value == template) continue;
-            if (ter?.Version == 0 && key is "water" or "building" or "sloped" or "cliff" or "lava") continue;
+            if (value == null) continue;
+            var hint = Hint(key);
+            if (hint.Semantic=="core.template" || key=="template" && value is ISavable && hint.Semantic=="")
+            {
+                if (template!=null || value is not ISavable file)
+                    throw new InvalidDataException("A run accepts one original file as its template.");
+                template = (byte[])file.ToBytes().Clone();
+                continue;
+            }
+            if (hint.Binding.Length>0 && !bindings.Add(hint.Binding))
+                throw new InvalidDataException($"Duplicate output binding '{hint.Binding}'.");
             if (!PlugField.TryShape(value,out int rank,out _) || rank is not (0 or 2))
                 throw new InvalidDataException($"Unsupported rank for {key}.");
-            if (rank == 0) scalar.Add(Scalar.From(key,value));
+            if (rank == 0) scalar.Add(Scalar.From(key,value) with {
+                Folder=Folder(hint,"Values"), Semantic=hint.Semantic, Binding=hint.Binding });
             else arrays.Add(key,value);
         }
         if (scalar.Count + arrays.Count == 0) throw new InvalidOperationException("Workflow returned no fields or values.");
         var run = new DocumentRun(Guid.NewGuid(),doc.UniqueRun(string.IsNullOrWhiteSpace(title) ? "Results" : title.Trim()),
-            scalar.ToArray(),template != null) { Template=template?.Bytes };
+            scalar.ToArray(),template != null) { Template=template };
+        var calibration = SurfaceCalibration.Read(scalar);
         using var edit = doc.Begin(run.Title,revision);
         edit.AddRun(run);
         var created = new Dictionary<string,Field>();
         foreach (var key in LiveRecipe.Order(graph,arrays.Keys))
         {
             var value = arrays[key];
-            if (!reference && value is QuantizedGrid q && sources != null && sources.TryGetValue(q.Source,out var source))
+            var hint = Hint(key);
+            var folder = Folder(hint,"");
+            var group = folder=="" ? run.Title : run.Title+"/"+folder;
+            void Describe(Field field)
             {
-                created[key] = edit.Quantize(source,q.Levels,q.Minimum,q.Step,run,key);
+                var parent = field.Live ? field.Sources[0] : basis;
+                field.Spec = field.Spec with {
+                    Group=group, Binding=hint.Binding=="" ? null : hint.Binding,
+                    Semantic=hint.Semantic=="" ? parent?.Spec.Semantic ?? "core.field" : hint.Semantic,
+                    Topology=hint.Topology=="" ? parent?.Spec.Topology ?? SurfaceGeometries.Default : hint.Topology,
+                    Material=hint.Material=="" ? parent?.Spec.Material ?? "" : hint.Material
+                };
+                created.Add(key,field);
+            }
+            if (!reference && value is QuantizedGrid q && sources.TryGetValue(q.Source,out var source))
+            {
+                Describe(edit.Quantize(source,q.Levels,q.Minimum,q.Step,run,key));
                 continue;
             }
-            if (!reference && graph != null && LiveRecipe.Extract(graph,key,created,outputs) is { } recipe)
+            if (!reference && LiveRecipe.Extract(graph,key,created,outputs) is { } recipe)
             {
                 // Keep direct quantization in the compact native form. It also exposes inline
                 // levels, minimum and step, even when the importer has no parameter pins.
@@ -183,37 +222,22 @@ public sealed class WorkflowPlan
                     var input = created.Single(pair=>pair.Value.Spec.Id==recipe.Sources[0]);
                     if (ReferenceEquals(arrays[input.Key],grid.Source))
                     {
-                        created[key] = edit.Quantize(input.Value,grid.Levels,grid.Minimum,grid.Step,run,key);
+                        Describe(edit.Quantize(input.Value,grid.Levels,grid.Minimum,grid.Step,run,key));
                         continue;
                     }
                 }
-                created[key] = edit.Derive(recipe,run,key,value);
+                Describe(edit.Derive(recipe,run,key,value));
                 continue;
             }
             var data = Samples.Copy(value);
-            string group = run.Title;
-            string semantic = key.StartsWith("height",StringComparison.OrdinalIgnoreCase) ? "core.elevation" : "core.field";
-            double spacing = Convert.ToDouble(outputs.GetValueOrDefault("spacing") ?? (ter == null ? 1 : ter.Version < 4 ? 8 : 2));
-            // Read the same invariant decimal shown in Values, avoiding a widened 0.10000000149.
-            double granularity = run.Value("granularity") is { } units
-                ? double.Parse(units,System.Globalization.CultureInfo.InvariantCulture) : ter?.Version < 4 ? 0.1 : 1;
-            if (!(spacing > 0)) throw new InvalidDataException("Sample spacing must be positive.");
-            var domain = new Domain("Samples",0,0,spacing,spacing,granularity);
-            if (ter != null)
-            {
-                var description = TerrainProfile.Describe(ter,key,data,spacing,granularity);
-                group += "/" + description.Group;
-                domain = description.Domain;
-                semantic = description.Semantic;
-            }
-            else if (basis != null)
+            var domain = calibration.Project(hint,data.GetLength(1),data.GetLength(0));
+            if (basis != null && hint.Sampling=="")
             {
                 var d = basis.Spec.Domain;
                 double sx = (double)basis.Width/data.GetLength(1), sy = (double)basis.Height/data.GetLength(0);
-                domain = d with { X=d.X+(sx-1)*d.Dx*.5,Z=d.Z+(sy-1)*d.Dz*.5,Dx=d.Dx*sx,Dz=d.Dz*sy };
-                semantic = basis.Spec.Semantic;
+                domain = d.Resample(sx,sy);
             }
-            created[key] = edit.AddOwned(group,key,data,domain,semantic,reference,ter == null ? null : key,run.Id);
+            Describe(edit.AddOwned(group,key,data,domain,"core.field",reference,runId:run.Id));
         }
         edit.Commit();
         return run;

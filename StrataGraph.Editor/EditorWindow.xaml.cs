@@ -34,6 +34,7 @@ public partial class EditorWindow : Window
     {
         _current = current;
         InitializeComponent();
+        Surface.Materials.Register(new TerrainMaterial());
         Tool.ItemsSource = Enum.GetValues<BrushMode>();
         Tool.SelectedIndex = 0;
         UseGraph.IsEnabled = _current != null;
@@ -74,7 +75,8 @@ public partial class EditorWindow : Window
         Surface.Fit();
         _updating = true;
         Material.SelectedIndex = 0;
-        Refresh(doc.Fields.FirstOrDefault(),doc.Fields.FirstOrDefault());
+        var first = doc.Fields.FirstOrDefault(f=>f.Spec.Semantic=="core.elevation") ?? doc.Fields.FirstOrDefault();
+        Refresh(first,first);
         Status.Text = doc.Fields.Count == 0 ? "Use Import to add fields, or open a saved project." : "Choose a field and paint in either view.";
     }
     private void Refresh(Field? active = null, Field? surface = null)
@@ -92,6 +94,7 @@ public partial class EditorWindow : Window
         HeightField.ItemsSource = candidates;
         HeightField.SelectedItem = surface != null && candidates.Contains(surface) ? surface : candidates.FirstOrDefault();
         _updating = false;
+        SyncPresentation();
         Duplicate.IsEnabled = ScaleButton.IsEnabled = _active != null;
         EmptyState.Visibility = _active == null ? Visibility.Visible : Visibility.Collapsed;
         Map.Visibility = _active != null ? Visibility.Visible : Visibility.Hidden;
@@ -125,7 +128,7 @@ public partial class EditorWindow : Window
             Choices.ItemsSource = type.IsEnum ? Enum.GetValues(type) : new bool[] { false,true };
             Choices.SelectedIndex = type == typeof(bool) ? 1 : 0;
             Value.Text = type == typeof(RGB) ? "#FFFFFF" : spec.Format == "u8" ? "255" : spec.Format == "u4" ? "1" : "20";
-            if (spec.Domain.Name == "Clusters" || discrete) { Radius.Value = 0; GridLines.IsChecked = true; }
+            if (spec.Domain.Name == "Cells" || discrete) { Radius.Value = 0; GridLines.IsChecked = true; }
             if (!f.Editable) Tool.SelectedItem = BrushMode.Sample;
             else if (Mode == BrushMode.Sample || !f.Numeric) Tool.SelectedItem = BrushMode.Paint;
         }
@@ -137,11 +140,9 @@ public partial class EditorWindow : Window
             (spec.Derived is { } q ? $"\n{q.Levels} levels from {q.Minimum}, step {q.Step}" : "");
         Replace.IsEnabled = _doc.Fields.Any(t => _doc.CanReplace(f,t));
         PropertiesButton.Visibility = f.Live && f.Parameters.Length>0 ? Visibility.Visible : Visibility.Collapsed;
-        var scaleField = f.Root;
-        var anchor = _doc.Fields.FirstOrDefault(t => scaleField.Spec.RunId != null &&
-            t.Spec.RunId == scaleField.Spec.RunId && t.Spec.Semantic == "core.elevation") ?? scaleField;
-        Spacing.Text = Math.Abs(anchor.Spec.Domain.Dx).ToString("G",CultureInfo.InvariantCulture);
-        Granularity.Text = anchor.Spec.Domain.Granularity.ToString("G",CultureInfo.InvariantCulture);
+        var domain = f.Root.Spec.Domain;
+        Spacing.Text = domain.VertexSpacing.ToString("G",CultureInfo.InvariantCulture);
+        Granularity.Text = domain.Granularity.ToString("G",CultureInfo.InvariantCulture);
         Map.Lines = GridLines.IsChecked == true;
         Map.Display(f);
         DrawSurface();
@@ -175,7 +176,45 @@ public partial class EditorWindow : Window
         Gap.Height = new GridLength(mode == 1 ? 6 : 0);
         DrawSurface();
     }
-    private void SurfaceChanged(object sender,SelectionChangedEventArgs e) => Run(DrawSurface);
+    private bool _syncingTopology;
+    private void SyncPresentation()
+    {
+        if (!_ready || _updating) return;
+        _syncingTopology=true;
+        try
+        {
+            var height = HeightField.SelectedItem as Field;
+            var key = height?.Spec.Topology;
+            Topology.ItemsSource = Surface.Geometry.Ids.Concat(key == null ? [] : new[]{key}).Distinct().ToArray();
+            Topology.SelectedItem = key;
+            Topology.IsEnabled = height != null;
+            LoadTextures.IsEnabled = height != null && Surface.Materials.Resolve(height) is ITextureFolder;
+            GeometryNote.Text = key != null && Surface.Geometry.Resolve(key).Id != key
+                ? $"Unknown geometry '{key}'. Showing the default grid."
+                : key=="grid.mask" && height!=null && new SurfaceRequest(_doc,height).FindLayer("surface.diagonal")==null
+                    ? "No diagonal mask. Showing the default grid." : "";
+            GeometryNote.Visibility = GeometryNote.Text.Length==0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+        finally { _syncingTopology=false; }
+    }
+    private void TopologyChanged(object sender,SelectionChangedEventArgs e)
+    {
+        if (!_ready || _updating || _syncingTopology || HeightField.SelectedItem is not Field field ||
+            Topology.SelectedItem is not string id || field.Spec.Topology==id) return;
+        Run(() =>
+        {
+            using var edit = _doc.Begin("Change surface geometry");
+            edit.SetTopology(field,id);
+            edit.Commit();
+            Refresh(surface:field);
+        });
+    }
+    private void SurfaceChanged(object sender,SelectionChangedEventArgs e)
+    {
+        if (!_ready || _updating) return;
+        SyncPresentation();
+        Run(DrawSurface);
+    }
     private void ReliefChanged(object sender,RoutedPropertyChangedEventArgs<double> e) => DrawSurface();
     private void GridClick(object sender,RoutedEventArgs e) { Map.Lines = GridLines.IsChecked == true; Map.InvalidateVisual(); }
     private void FitClick(object sender,RoutedEventArgs e) { Map.Fit(); Surface.Fit(); }
@@ -216,7 +255,7 @@ public partial class EditorWindow : Window
         foreach (var f in source.Fields)
         {
             var group = "Ref " + Path.GetFileNameWithoutExtension(dlg.FileName) + "/" + f.Spec.Group;
-            edit.Add(group,_doc.Unique(group,f.Spec.Name),f.Snapshot(),f.Spec.Domain,f.Spec.Semantic,true);
+            edit.AddSnapshot(group,_doc.Unique(group,f.Spec.Name),f,true);
         }
         edit.Commit();
         Refresh();
@@ -241,18 +280,18 @@ public partial class EditorWindow : Window
     private void SaveAsClick(object sender,RoutedEventArgs e) => Run(() => Save(true));
     private void TexturesClick(object sender,RoutedEventArgs e) => Run(() =>
     {
-        if (!_doc.HasTerrain) throw new InvalidOperationException("Import a TER map first.");
-        var dlg = new OpenFolderDialog { Title = "Choose the folder with 0.png through 15.png" };
+        if (HeightField.SelectedItem is not Field height || Surface.Materials.Resolve(height) is not ITextureFolder textures) return;
+        var dlg = new OpenFolderDialog { Title = textures.FolderPrompt };
         if (dlg.ShowDialog(this) != true) return;
-        int count = Surface.Textures.Load(dlg.FolderName);
+        int count = textures.Load(dlg.FolderName);
         Material.SelectedIndex = 2;
         DrawSurface();
-        Status.Text = $"{count} textures loaded. Missing indices use the ID palette.";
+        Status.Text = $"{count} textures loaded. ";
     });
     private void DuplicateClick(object sender,RoutedEventArgs e) => Run(() =>
     {
         using var edit = _doc.Begin("Duplicate");
-        var f = edit.Add("Working",_doc.Unique("Working",Active.Spec.Name),Active.Snapshot(),Active.Spec.Domain,Active.Spec.Semantic);
+        var f = edit.AddSnapshot("Working",_doc.Unique("Working",Active.Spec.Name),Active);
         edit.Commit();
         Refresh(f);
     });

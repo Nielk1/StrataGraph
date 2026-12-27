@@ -11,7 +11,7 @@ public sealed partial class FieldDocument
     internal readonly List<DocumentRun> Jobs = [];
     public IReadOnlyList<DocumentRun> Runs => Jobs.AsReadOnly();
     public DocumentRun? RunOf(Field field) => Jobs.FirstOrDefault(job => job.Id == field.Spec.RunId);
-    public bool HasTerrain => Jobs.Any(job => job.Terrain);
+    public bool HasTemplates => Jobs.Any(job => job.HasTemplate);
     public string UniqueRun(string label)
     {
         if (label.Contains('/') || string.IsNullOrWhiteSpace(label))
@@ -121,7 +121,6 @@ public sealed partial class Edit : IDisposable
     private readonly Dictionary<(Field field, int x, int y), Array> _tiles = [];
     private readonly List<Field> _added = [];
     private readonly List<DocumentRun> _runs = [];
-    private readonly Dictionary<Field,Domain> _domains = [];
     private readonly Dictionary<Guid,DocumentRun> _metadata = [];
     public void SetScale(Field source, double spacing, double granularity)
     {
@@ -130,8 +129,7 @@ public sealed partial class Edit : IDisposable
             !double.IsFinite(granularity) || granularity <= 0) throw new ArgumentException("Enter positive finite scale values.");
         var root = source.Root;
         var group = root.Spec.RunId is Guid id ? _doc.Items.Where(f => f.Spec.RunId == id && !f.Live).ToList() : [root];
-        var anchor = group.FirstOrDefault(f => f.Spec.Semantic == "core.elevation") ?? root;
-        var factor = spacing/Math.Abs(anchor.Spec.Domain.Dx);
+        var factor = spacing/root.Spec.Domain.VertexSpacing;
         foreach (var field in _doc.Items)
         {
             if (field.Live && group.Contains(field.Sources[0]))
@@ -141,15 +139,14 @@ public sealed partial class Edit : IDisposable
             var next = d with { X=d.X*factor, Z=d.Z*factor, Dx=d.Dx*factor, Dz=d.Dz*factor, Granularity=granularity };
             if (!double.IsFinite(next.X+next.Z+next.Dx+next.Dz) || next.Dx == 0 || next.Dz == 0)
                 throw new ArgumentException("Scale is outside the supported range.");
-            _domains.TryAdd(field,d);
-            field.Spec = field.Spec with { Domain=next };
+            ChangeProperties(field,field.Spec with { Domain=next });
         }
         if (_doc.RunOf(root) is { } job)
         {
-            var values = job.Scalars.Select(s => s.Name switch
+            var values = job.Scalars.Select(s => s.Semantic switch
             {
-                "spacing" => Scalar.From("spacing",spacing),
-                "granularity" => Scalar.From("granularity",granularity),
+                SurfaceCalibration.SpacingRole => s with { Text=Samples.Format(spacing), Type=nameof(Double) },
+                SurfaceCalibration.GranularityRole => s with { Text=Samples.Format(granularity), Type=nameof(Double) },
                 _ => s
             }).ToArray();
             _metadata.TryAdd(job.Id,job);
@@ -165,7 +162,7 @@ public sealed partial class Edit : IDisposable
     internal long Before { get; }
     internal long After { get; set; }
     public string Label { get; }
-    internal bool Modified => _removed != null || _properties.Count > 0 || _added.Count + _tiles.Count + _runs.Count + _domains.Count > 0;
+    internal bool Modified => _removed != null || _properties.Count > 0 || _added.Count + _tiles.Count + _runs.Count > 0;
     internal Edit(FieldDocument doc, string label, long before) => (_doc, Label, Before) = (doc, label, before);
 
     private void Check()
@@ -174,17 +171,25 @@ public sealed partial class Edit : IDisposable
     }
     public Field Add(string group, string name, object data, Domain? domain = null, string semantic = "core.field",
         bool reference = false) => AddOwned(group, name, Samples.Copy(data), domain ?? new Domain("Samples"), semantic, reference);
+    public Field AddSnapshot(string group,string name,Field source,bool reference=false)
+    {
+        var copy = source.Spec with {
+            Id=Guid.NewGuid(), Group=group, Name=name, Reference=reference,
+            RunId=null, Binding=null, Derived=null, Recipe=null
+        };
+        return Attach(new Field(copy,source.Snapshot()));
+    }
     internal Field AddOwned(string group, string name, Array data, Domain domain, string semantic,
-        bool reference = false, string? slot = null, Guid? runId = null) => Attach(new Field(new Descriptor(Guid.NewGuid(), group, name,
+        bool reference = false, Guid? runId = null) => Attach(new Field(new Descriptor(Guid.NewGuid(), group, name,
             semantic, domain, data.GetLength(1), data.GetLength(0), Samples.Codec(data.GetType().GetElementType()!).Name,
-            reference, null, slot, runId), data));
+            reference, null, null, runId), data));
     public Field Quantize(Field source, int levels, double minimum, double step, DocumentRun? run = null, string? name = null)
     {
         Check();
         if (!_doc.Items.Contains(source)) throw new ArgumentException("Missing source.");
         return Attach(new Field(source.Spec with {
             Id = Guid.NewGuid(), RunId = run?.Id, Group = run?.Title ?? "Preview", Name = name ?? _doc.Unique("Preview", $"{source.Spec.Name} · {levels} levels"),
-            Format = "f64", Recipe = null, Derived = new(source.Spec.Id, levels, minimum, step), TerSlot = null, Reference = false
+            Format = "f64", Recipe = null, Derived = new(source.Spec.Id, levels, minimum, step), Binding = null, Reference = false
         }, null, source));
     }
     private Field Attach(Field field)
@@ -253,12 +258,6 @@ public sealed partial class Edit : IDisposable
         {
             int i = _doc.Jobs.FindIndex(job => job.Id == id);
             (_doc.Jobs[i],_metadata[id]) = (_metadata[id],_doc.Jobs[i]);
-        }
-        foreach (var field in _domains.Keys.ToArray())
-        {
-            var current = field.Spec.Domain;
-            field.Spec = field.Spec with { Domain=_domains[field] };
-            _domains[field] = current;
         }
         foreach (var key in _tiles.Keys.ToArray())
         {
