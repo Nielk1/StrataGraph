@@ -66,11 +66,26 @@ An **Output** passes the original value through to downstream nodes. Its optiona
 | Input | Meaning |
 | --- | --- |
 | folder | Relative path below the run. A blank folder places fields directly under the run and scalars in **Values**. |
-| semantic | Role of the value. Use `core.elevation` for a preferred height, `core.color` for vertex color or a scalar role from the table below. |
+| semantic | Role of the value. See the semantic tables below for the strings the editor interprets. |
 | binding | Stable key for exporter auto-fill and material lookups. Use a unique key within the run. |
 | sampling | `vertices` checks the declared dimensions. `cells` centers each sample over a rectangular block of vertices. A blank setting skips dimension checks. |
 | topology | Geometry provider ID for this field. The initial default is `grid.nw-se`. |
 | material | Optional material provider ID. The TER height outputs use `battlezone.ter`. |
+
+### Semantic strings the editor interprets
+
+Semantics are namespaced strings stored on each field and scalar descriptor. Only a known set drives behavior; anything else survives save and reload as an inert label. A field Output with a blank semantic inherits it from its parent live source, or from the field the run was based on, or `core.field` — the generic fallback the editor never acts on. Unknown semantics degrade gracefully: a host that does not understand them still shows the underlying data.
+
+| Semantic | Kind | Meaning |
+| --- | --- | --- |
+| `core.elevation` | field | Preferred height. The editor opens a project with the first elevation field as the active selection and uses it for the 3D mesh and stamp previews. The new-project height field starts with this semantic. |
+| `core.color` | field | Vertex color. Selecting the **Active field** 3D display mode paints the mesh from the first `core.color` field of the height run. |
+| `core.field` | field | Generic placeholder for grids with no declared role. Assigned automatically; never interpreted. |
+| `core.template` | field | Marks the run's original file as its opaque template, captured as bytes for `@template`. A run accepts at most one; a savable output named `template` with a blank semantic also qualifies. |
+| `surface.spacing` | scalar | Calibration role. See the table below. |
+| `surface.granularity` | scalar | Calibration role. See the table below. |
+| `surface.width`, `surface.height`, `surface.minX`, `surface.firstZ`, `surface.maxZ`, `surface.rowDirection` | scalar | Calibration roles. See the table below. |
+| `surface.diagonal` | field | Per-quad mask consumed by the `grid.mask` topology. A nonzero value at the top-left sample of a quad switches it to NE–SW. The editor warns when the Geometry menu offers `grid.mask` for a height run without this field. |
 
 ### Calibration
 
@@ -85,7 +100,7 @@ Each import run defines one coordinate frame. The semantic on a scalar Output as
 | `surface.firstZ`, `surface.rowDirection` | First row in grid units, default 0. Direction +1 or −1, default +1 |
 | `surface.maxZ` | Alternative exclusive top bound. Row zero is at maxZ − 1 and subsequent rows descend |
 
-A 192 × 128 vertex grid and a 12 × 8 cell grid give 16 × 16 samples per cell. The first cell center is 7.5 vertex intervals along both array axes from the first vertex. Partial blocks are rejected. The resolved origin, signed steps and height unit belong to the field descriptor. Applying scale updates the matching scalar roles and the aligned fields. Removing a scalar later leaves the resolved field calibration intact.
+A 192 × 128 vertex grid and a 12 × 8 cell grid give 16 × 16 samples per cell. The first cell center is 7.5 vertex intervals along both array axes from the first vertex. Partial blocks are rejected. The resolved origin, signed steps and height unit belong to the field descriptor. Applying scale rewrites the `surface.spacing` and `surface.granularity` scalars and rescales the aligned fields in the group. Removing a scalar later leaves the resolved field calibration intact.
 
 Existing graphs with no hints still produce generic fields. To retain the grouped TER tree and calibration in a custom copy of an older importer, copy the declarations from the updated bundled workflow. A single `core.template` output can capture a savable file as opaque bytes for `@template`. The legacy savable output named `template` also works. Only the format adapter interprets the file during export. The editor can import grids without this output.
 
