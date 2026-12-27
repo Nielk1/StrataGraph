@@ -10,7 +10,7 @@
    <Setter Property="Template"><Setter.Value>
     <ControlTemplate TargetType="Button">
      <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="4">
-      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
      </Border>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#33638A"/></Trigger>

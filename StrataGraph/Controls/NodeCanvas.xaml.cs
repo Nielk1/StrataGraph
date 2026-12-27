@@ -100,6 +100,11 @@ public partial class NodeCanvas : UserControl
     // measure against these live elements, so they can never drift from the visual tree.
     private readonly Dictionary<ObservablePort, Ellipse> _pinElements = new();
 
+    // Every resize grip (right-edge width handle, bottom height handle, centre divider) currently
+    // in the visual tree. Whether they engage at the current zoom is checked live on each press —
+    // see GripEngagement and OnResizeGripDragDelta.
+    private readonly List<Thumb> _grips = new();
+
     /// <summary>
     /// Resolves the current image (its "image" output) for an Image Preview node. Set by the host
     /// (e.g. backed by a <c>GraphEvaluator</c> cache); null means "no images available yet".
@@ -122,6 +127,9 @@ public partial class NodeCanvas : UserControl
         // pass (first show, window resize, any visual change) — this is what keeps the geometry honest.
         Loaded += (s, e) => ScheduleAnchorRefresh();
         SizeChanged += (s, e) => ScheduleAnchorRefresh();
+        // Grip engagement is zoom-dependent; the zoom transform changes without any layout event,
+        // so re-check the grip hit-targets whenever the canvas is clicked (cheap: only on press).
+        PreviewMouseLeftButtonDown += (s, e) => UpdateAllGripEngagement();
     }
 
     /// <summary>The workflow to render. Setting it rebinds all visuals and change subscriptions.</summary>
@@ -224,6 +232,8 @@ public partial class NodeCanvas : UserControl
         _nodeVisuals.Remove(node);
         _previewThumbs.Remove(node);
         _statusChrome.Remove(node);
+        // Drop this node's grips from the engagement list (they're tagged with their node).
+        _grips.RemoveAll(g => ReferenceEquals(g.Tag, node));
         foreach (var port in node.Inputs) _pinElements.Remove(port);
         foreach (var port in node.Outputs) _pinElements.Remove(port);
     }
@@ -451,6 +461,8 @@ public partial class NodeCanvas : UserControl
                 Template = DottedDividerTemplate(),
             };
             divider.DragDelta += (s, ev) => OnSplitDragDelta(node, content, ev);
+            UpdateGripEngagement(divider, Cursors.SizeWE);
+            _grips.Add(divider);
             Grid.SetColumn(divider, 2);
             Grid.SetRow(divider, firstPortRow);
             Grid.SetRowSpan(divider, portRows);
@@ -480,6 +492,8 @@ public partial class NodeCanvas : UserControl
             Template = InvisibleGripTemplate(),
         };
         grip.DragDelta += OnResizeGripDragDelta;
+        UpdateGripEngagement(grip, Cursors.SizeWE);
+        _grips.Add(grip);
         Grid.SetColumn(grip, 1);
         outer.Children.Add(grip);
 
@@ -528,6 +542,8 @@ public partial class NodeCanvas : UserControl
                 Template = DottedDividerTemplate(),
             };
             hGrip.DragDelta += OnHeightGripDragDelta;
+            UpdateGripEngagement(hGrip, Cursors.SizeNS);
+            _grips.Add(hGrip);
             Grid.SetRow(hGrip, 1);
             heightOuter.Children.Add(hGrip);
             shellChild = heightOuter;
@@ -986,10 +1002,42 @@ public partial class NodeCanvas : UserControl
 
     // ---------- node resizing ----------
 
+    /// <summary>
+    /// Whether a resize grip should engage at the current zoom: always at/above the policy's zoom
+    /// floor, or when the grip's on-screen area is big enough to see and aim at. The grip's own
+    /// hit-target width/height is the "area being resized" for this check (it scales with the canvas
+    /// transform, so it also carries the system DPI).
+    /// </summary>
+    private bool IsGripEngaged(Thumb grip)
+    {
+        double s = scale.ScaleX; // uniform: both axes scale together (see OnMouseWheel)
+        double screenPx = GripEngagement.GripScreenPixels(s, Math.Max(grip.Width, grip.Height));
+        return GripEngagement.AllowsResize(s, screenPx);
+    }
+
+    /// <summary>
+    /// Engages or disengages a single grip's hit target: when disengaged the grip stops accepting
+    /// presses entirely (IsHitTestVisible=false) and reverts to the node's drag cursor, so the
+    /// press falls through to the node body and drags the node instead.
+    /// </summary>
+    private void UpdateGripEngagement(Thumb grip, Cursor engagedCursor)
+    {
+        bool engaged = IsGripEngaged(grip);
+        grip.IsHitTestVisible = engaged;
+        grip.Cursor = engaged ? engagedCursor : Cursors.Hand; // Hand matches the node-body drag cursor
+    }
+
+    /// <summary>Re-checks every grip's hit target (after a zoom change).</summary>
+    private void UpdateAllGripEngagement()
+    {
+        foreach (var grip in _grips) UpdateGripEngagement(grip, Cursors.SizeWE);
+    }
+
     /// <summary>Widens/narrows a node via its right-edge grip, floored at its default (minimum) width.</summary>
     private void OnResizeGripDragDelta(object sender, DragDeltaEventArgs e)
     {
         if (sender is not Thumb grip || grip.Tag is not ObservableNode node) return;
+        if (!IsGripEngaged(grip)) return; // zoomed out too far: this press should drag the node, not resize
         double delta = e.HorizontalChange / scale.ScaleX;
         node.Width = Math.Max(MinNodeWidth, node.Width + delta);
     }
@@ -998,6 +1046,7 @@ public partial class NodeCanvas : UserControl
     private void OnHeightGripDragDelta(object sender, DragDeltaEventArgs e)
     {
         if (sender is not Thumb grip || grip.Tag is not ObservableNode node) return;
+        if (!IsGripEngaged(grip)) return;
         double delta = e.VerticalChange / scale.ScaleY;
         node.Height = Math.Clamp(node.Height + delta, MinNodeHeight, MaxNodeHeight);
     }
