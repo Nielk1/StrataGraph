@@ -1097,11 +1097,17 @@ public partial class NodeCanvas : UserControl
         return path;
     }
 
+    /// <summary>
+    /// The bezier handle length for one wire leg: half of that leg's own horizontal span (floored),
+    /// so each leg's curviness is localised to its own length instead of the whole wire's end-to-end
+    /// distance. A short leg between two close waypoints gets a tight curve; a long leg gets a wide one.
+    /// </summary>
+    private static double LegHandleDx(Point a, Point b) => Math.Max(40, Math.Abs(b.X - a.X) * 0.5);
+
     private void UpdateConnectionPath(Path path, ObservableConnection connection)
     {
         var s = Anchor(connection.Source);
         var t = Anchor(connection.Target);
-        var dx = Math.Max(40, Math.Abs(t.X - s.X) * 0.5);
         var geo = new StreamGeometry();
         using (var ctx = geo.Open())
         {
@@ -1110,23 +1116,28 @@ public partial class NodeCanvas : UserControl
             if (pts.Count == 0)
             {
                 // The plain two-plug curve.
+                double dx = LegHandleDx(s, t);
                 ctx.BezierTo(new Point(s.X + dx, s.Y), new Point(t.X - dx, t.Y), t, isStroked: true, isSmoothJoin: false);
             }
             else
             {
                 // Route through the wire's waypoints: a cubic curve per leg, control handles aimed
-                // at the neighbouring point (the first/last legs keep the plug's horizontal exit).
-                var current = s;
-                var cp1 = new Point(s.X + dx, s.Y);
+                // at the neighbouring point. Each leg's handle length is localised to that leg's
+                // own end-to-end span (LegHandleDx), so short legs between close waypoints stay
+                // tight instead of inheriting the whole wire's overshoot. The first/last legs keep
+                // the plug's horizontal exit.
+                var prev = s;
                 foreach (var (x, y) in pts)
                 {
                     var target = new Point(x, y);
-                    var cp2 = new Point(target.X - dx, target.Y);
-                    ctx.BezierTo(cp1, cp2, target, isStroked: true, isSmoothJoin: false);
-                    current = target;
-                    cp1 = new Point(target.X + dx, target.Y);
+                    // This leg's own handle length, from its two endpoints.
+                    double dx = LegHandleDx(prev, target);
+                    ctx.BezierTo(new Point(prev.X + dx, prev.Y), new Point(target.X - dx, target.Y), target, isStroked: true, isSmoothJoin: false);
+                    prev = target;
                 }
-                ctx.BezierTo(cp1, new Point(t.X - dx, t.Y), t, isStroked: true, isSmoothJoin: false);
+                // Final leg into the target plug.
+                double dxEnd = LegHandleDx(prev, t);
+                ctx.BezierTo(new Point(prev.X + dxEnd, prev.Y), new Point(t.X - dxEnd, t.Y), t, isStroked: true, isSmoothJoin: false);
             }
         }
         geo.Freeze();
