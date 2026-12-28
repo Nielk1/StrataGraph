@@ -1169,7 +1169,9 @@ public partial class NodeCanvas : UserControl
             connectionsLayer.Children.Add(dot);
         }
 
-        // Remove the surplus circles (a waypoint was removed).
+        // Remove the surplus circles (a waypoint was removed from the MIDDLE of the list — drop one
+        // circle; the insertions/removals that change the count keep the two lists index-synced,
+        // so dot i always sits on Waypoints[i]).
         while (dots.Count > connection.Waypoints.Count)
         {
             var last = dots[^1];
@@ -1194,6 +1196,68 @@ public partial class NodeCanvas : UserControl
     }
 
     /// <summary>
+    /// Inserts a new routing point at the wire's spatially correct position: between the two chain
+    /// points the double-click is nearest. The chain is source-anchor → waypoints → target-anchor,
+    /// so the wire's far ends (the two plug anchors) bound the end segments even though they aren't
+    /// "real" mid-pins — a click near either end lands the new pin on that end segment instead of
+    /// jamming it beside whichever mid-pin happens to be closest in a straight line.
+    /// </summary>
+    private void InsertWaypoint(ObservableConnection connection, Point world)
+    {
+        var pts = connection.Waypoints;
+
+        // The routing chain: the source anchor, the waypoints in order, then the target anchor.
+        var chain = new List<Point>(pts.Count + 2) { Anchor(connection.Source) };
+        foreach (var (x, y) in pts) chain.Add(new Point(x, y));
+        chain.Add(Anchor(connection.Target));
+
+        // Find the chain segment nearest the click (plain 2D point-to-segment distance). Segment i
+        // runs between chain[i] and chain[i+1], and the new waypoint belongs between them — i.e.
+        // at Waypoints index i (chain[i+1] is Waypoints[i]; the last segment appends at the end).
+        int bestSeg = 0;
+        double bestDistSq = double.MaxValue;
+        for (int i = 0; i + 1 < chain.Count; i++)
+        {
+            double d = DistanceToSegmentSq(world, chain[i], chain[i + 1]);
+            if (d < bestDistSq) { bestDistSq = d; bestSeg = i; }
+        }
+
+        pts.Insert(bestSeg, (world.X, world.Y));
+
+        // Keep the circle list index-synced with the routing data (dot i sits on Waypoints[i]).
+        if (_waypointDots.TryGetValue(connection, out var dots))
+        {
+            var dot = new Ellipse
+            {
+                Width = WaypointDiameter,
+                Height = WaypointDiameter,
+                Fill = WaypointBrush,
+                Stroke = Brushes.Black,
+                StrokeThickness = 1,
+                Cursor = Cursors.SizeAll,
+                Tag = connection,
+            };
+            dot.MouseLeftButtonDown += OnWaypointMouseDown;
+            dots.Insert(bestSeg, dot);
+            connectionsLayer.Children.Add(dot);
+        }
+        // RefreshConnections (via EnsureWaypointDots) then positions every circle on its waypoint.
+    }
+
+    /// <summary>Squared distance from a point to the segment a–b (plain 2D, canvas space).</summary>
+    private static double DistanceToSegmentSq(Point p, Point a, Point b)
+    {
+        double vx = b.X - a.X, vy = b.Y - a.Y;   // segment direction
+        double wx = p.X - a.X, wy = p.Y - a.Y;   // a → p
+        double lenSq = vx * vx + vy * vy;
+        // Project p onto the segment, clamped to its ends (a degenerate segment returns distance to a).
+        double t = lenSq > 0 ? Math.Clamp((wx * vx + wy * vy) / lenSq, 0, 1) : 0;
+        double cx = a.X + t * vx, cy = a.Y + t * vy;
+        double dx = p.X - cx, dy = p.Y - cy;
+        return dx * dx + dy * dy;
+    }
+
+    /// <summary>
     /// A wire's waypoint circle: draggable (moves the wire's routing point), double-click removes it.
     /// The circle is a pure editor affordance — the routing data lives on the engine connection itself.
     /// </summary>
@@ -1207,19 +1271,21 @@ public partial class NodeCanvas : UserControl
         // Double-click the circle removes that waypoint (the wire re-routes without it).
         if (e.ClickCount == 2)
         {
-            RemoveLastWaypoint(connection);
+            RemoveWaypoint(connection, dot);
             return;
         }
 
-        // The circle being dragged is the wire's last waypoint.
-        var index = connection.Waypoints.Count - 1;
-        if (index < 0) return;
+        // The circle being dragged moves the routing point it sits on. The dot list is kept
+        // index-synced with the waypoint list (dot i sits on Waypoints[i] — see InsertWaypoint /
+        // EnsureWaypointDots), so dragging a middle circle moves that middle waypoint. The index is
+        // re-resolved on every move so a concurrent removal (double-click) can't leave it stale.
         var capture = sender as UIElement;
         capture?.CaptureMouse();
         void OnMove(object s, MouseEventArgs me)
         {
             var world = ToCanvas(e.GetPosition(clip));
-            if (index < connection.Waypoints.Count)
+            int index = _waypointDots.TryGetValue(connection, out var dots) ? dots.IndexOf(dot) : -1;
+            if (index >= 0 && index < connection.Waypoints.Count)
             {
                 connection.Waypoints[index] = (world.X, world.Y);
                 RefreshConnections();
@@ -1235,12 +1301,17 @@ public partial class NodeCanvas : UserControl
         capture.MouseLeftButtonUp += OnUp;
     }
 
-    /// <summary>Removes the wire's last waypoint (double-click on its circle); re-routes the wire.</summary>
-    private void RemoveLastWaypoint(ObservableConnection connection)
+    /// <summary>Removes a waypoint circle's routing point (double-click on the circle); re-routes the wire.</summary>
+    private void RemoveWaypoint(ObservableConnection connection, Ellipse dot)
     {
-        if (connection.Waypoints.Count == 0) return;
-        connection.Waypoints.RemoveAt(connection.Waypoints.Count - 1);
-        RefreshConnections();
+        // The dot list is index-synced with the waypoint list — remove the point under the
+        // clicked circle and its circle together.
+        int index = _waypointDots.TryGetValue(connection, out var dots) ? dots.IndexOf(dot) : -1;
+        if (index < 0 || index >= connection.Waypoints.Count) return;
+        connection.Waypoints.RemoveAt(index);
+        dots.RemoveAt(index);
+        connectionsLayer.Children.Remove(dot);
+        RefreshConnections(); // re-route the wire immediately (the drag closure re-resolves its index on the next move)
     }
 
     private void RefreshConnections()
@@ -1643,7 +1714,7 @@ public partial class NodeCanvas : UserControl
         {
             var world = e.GetPosition(clip);
             var point = ToCanvas(world);
-            connection.Waypoints.Add((point.X, point.Y));
+            InsertWaypoint(connection, point);
             RefreshConnections();
         }
     }
