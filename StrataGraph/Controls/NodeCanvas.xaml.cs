@@ -208,7 +208,7 @@ public partial class NodeCanvas : UserControl
         }
     }
 
-    private void OnNodesChanged(object sender, NotifyCollectionChangedEventArgs e)
+    private void OnNodesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         switch (e.Action)
         {
@@ -230,7 +230,7 @@ public partial class NodeCanvas : UserControl
         RefreshConnections();
     }
 
-    private void OnConnectionsChanged(object sender, NotifyCollectionChangedEventArgs e)
+    private void OnConnectionsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         switch (e.Action)
         {
