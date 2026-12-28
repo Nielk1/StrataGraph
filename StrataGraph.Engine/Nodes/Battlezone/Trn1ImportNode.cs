@@ -13,12 +13,12 @@ namespace StrataGraph.Engine.Nodes.Battlezone;
 /// grid itself — so these feed the workflow's conditionals that decide whether <c>battlezone.zone.heuristic</c>
 /// is needed to recover the zone grid of a header-less zone file.
 /// </summary>
-public sealed class TrnImportNode : Node
+public sealed class Trn1ImportNode : Node
 {
     /// <summary>The layer sections the TRN format defines (<c>[Layer0]</c>..<c>[Layer7]</c>).</summary>
     internal const int LayerCount = Trn1File.LAYER_COUNT;
 
-    internal TrnImportNode(NodeType type) : base(type) { }
+    internal Trn1ImportNode(NodeType type) : base(type) { }
 
     public override object? GetContentFingerprint()
     {
@@ -103,11 +103,11 @@ public sealed class TrnImportNode : Node
 
 /// <summary>The "battlezone.trn.import" node type: reads a Battlezone <c>.TRN</c> configuration file.</summary>
 [NodeExport]
-public sealed class TrnImportNodeType : NodeType
+public sealed class Trn1ImportNodeType : NodeType
 {
-    public TrnImportNodeType() : base("battlezone.trn.import") { }
+    public Trn1ImportNodeType() : base("battlezone.trn1.import") { }
 
-    public override string Name => "BZ TRN Import";
+    public override string Name => "BZ1/BZ98R TRN Import";
     public override string? Description => "Reads a Battlezone .TRN mission/terrain configuration file and exposes the zone-layout sections ([Layer0]..[Layer7] and the [Size] map bounds) as path-style Section/Key outputs.";
     public override string Group => "Battlezone";
 
@@ -122,7 +122,7 @@ public sealed class TrnImportNodeType : NodeType
     private static IReadOnlyList<PortSpec> BuildOutputSpecs()
     {
         var specs = new List<PortSpec>();
-        for (int layer = 0; layer < TrnImportNode.LayerCount; layer++)
+        for (int layer = 0; layer < Trn1ImportNode.LayerCount; layer++)
         {
             specs.Add(new PortSpec($"Layer{layer}/ElevationStart", typeof(int), $"Layer {layer} minimum elevation (decimeters)."));
             specs.Add(new PortSpec($"Layer{layer}/ElevationEnd", typeof(int), $"Layer {layer} maximum elevation (decimeters)."));
@@ -138,5 +138,5 @@ public sealed class TrnImportNodeType : NodeType
         return specs;
     }
 
-    public override Node Create() => new TrnImportNode(this);
+    public override Node Create() => new Trn1ImportNode(this);
 }
