@@ -233,4 +233,56 @@ public class WorkflowTests
         Assert.Equal(input.Name, Assert.IsType<GlobalReference>(importer.GetRawValue("path")).Name);
         Assert.Contains(graph.Connections,c => c.SourceNode == importer && c.Source.Name == "height16" && c.TargetNode is OutputNode);
     }
+
+    [Fact]
+    public void RoundTrip_PreservesCustomNameAndHideUnconnectedPorts()
+    {
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var value = graph.AddNode(registry["value.int"].Create());
+        value.CustomName = "My source";
+        value.HideUnconnectedPorts = true;
+
+        var json = WorkflowSerializer.Serialize(graph);
+        Assert.Contains("\"CustomName\"", json);
+        Assert.Contains("\"HideUnconnectedPorts\"", json);
+
+        var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
+        Assert.Equal("My source", restored[value.Id].CustomName);
+        Assert.True(restored[value.Id].HideUnconnectedPorts);
+    }
+
+    [Fact]
+    public void RoundTrip_PreservesConnectionWaypoints()
+    {
+        var registry = StandardNodes.Create();
+        var graph = new Graph();
+        var value = graph.AddNode(registry["value.int"].Create());
+        value.SetValue("value", 1);
+        var math = graph.AddNode(MathNodeTypes.Add(typeof(int)).Create());
+        var connection = graph.Connect(value.Output<int>("value"), math.GetPort("a") as InputPort ?? throw new InvalidOperationException("no input 'a'"));
+        connection.Points.Add((10.5, 20.25));
+        connection.Points.Add((-3.0, 0.0));
+
+        var json = WorkflowSerializer.Serialize(graph);
+        var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
+        Assert.Single(restored.Connections);
+        var restoredConnection = restored.Connections[0];
+        Assert.Equal(2, restoredConnection.Points.Count);
+        Assert.Equal((10.5, 20.25), restoredConnection.Points[0]);
+        Assert.Equal((-3.0, 0.0), restoredConnection.Points[1]);
+    }
+
+    [Fact]
+    public void Deserialize_FileWithoutWaypoints_YieldsEmptyPoints()
+    {
+        // A workflow file written before waypoint support carries no "Points" arrays; the wire
+        // must still load (with no waypoints) rather than fail.
+        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int" }, { "Id": "n2", "Type": "math.add.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.a" } ] }""";
+        var reported = new List<string>();
+        var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
+        Assert.Empty(reported);
+        var connection = Assert.Single(restored.Connections);
+        Assert.Empty(connection.Points);
+    }
 }

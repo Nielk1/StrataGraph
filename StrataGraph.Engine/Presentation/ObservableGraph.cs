@@ -93,6 +93,37 @@ public sealed class ObservableNode : INotifyPropertyChanged
     public string Id => Node.Id;
     public string Description => Node.Type.Description ?? string.Empty;
 
+    /// <summary>
+    /// A user-supplied display name (visual only; stored on the engine node). Shown by the editor
+    /// on a line above the node's type name; empty when the user has not set one.
+    /// </summary>
+    public string CustomName
+    {
+        get => Node.CustomName ?? string.Empty;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (string.Equals(Node.CustomName, next, StringComparison.Ordinal)) return;
+            Node.CustomName = next;
+            OnPropertyChanged(nameof(CustomName));
+        }
+    }
+
+    /// <summary>
+    /// When true the editor hides this node's input plugs that are not connected to a wire —
+    /// a purely visual toggle for keeping a graph's layout tidy.
+    /// </summary>
+    public bool HideUnconnectedPorts
+    {
+        get => Node.HideUnconnectedPorts;
+        set
+        {
+            if (Node.HideUnconnectedPorts == value) return;
+            Node.HideUnconnectedPorts = value;
+            OnPropertyChanged(nameof(HideUnconnectedPorts));
+        }
+    }
+
     public ObservableCollection<ObservablePort> Inputs { get; } = new();
     public ObservableCollection<ObservablePort> Outputs { get; } = new();
 
@@ -214,6 +245,77 @@ public sealed class ObservableNode : INotifyPropertyChanged
 }
 
 /// <summary>
+/// The binding target for the Selected tab's per-node controls: a user-supplied display name
+/// and a hide-unconnected-plugs toggle. The controls are deliberately *view* models: the canvas
+/// owns the underlying engine data (<see cref="Node.CustomName"/> / <see cref="Node.HideUnconnectedPorts"/>),
+/// so the panel only ever edits the node that is currently selected and never mutates another
+/// node's model (which used to make a previously-selected node's plugs re-appear). Writes forward
+/// to the engine node and re-raise its change notifications; reads come from the engine node, so
+/// a programmatic change elsewhere is picked up the next time the selection is refreshed.
+/// </summary>
+public sealed class NodeEditInfo : INotifyPropertyChanged
+{
+    private readonly ObservableNode _node;
+    private string _customName = "";
+    private bool _hideUnconnectedPorts;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    internal NodeEditInfo(ObservableNode node)
+    {
+        _node = node ?? throw new ArgumentNullException(nameof(node));
+        _customName = node.CustomName;
+        _hideUnconnectedPorts = node.HideUnconnectedPorts;
+        // Keep the view in step when the engine node changes from elsewhere (e.g. a reload).
+        _node.PropertyChanged += OnNodePropertyChanged;
+    }
+
+    /// <summary>A user-supplied display name (visual only; empty falls back to the node type name).</summary>
+    public string CustomName
+    {
+        get => _customName;
+        set
+        {
+            var next = value ?? "";
+            if (string.Equals(_customName, next, StringComparison.Ordinal)) return;
+            _customName = next;
+            _node.CustomName = next; // the canvas reacts (rebuilds the node's rows) and persists it
+            OnPropertyChanged(nameof(CustomName));
+        }
+    }
+
+    /// <summary>When true, the canvas hides this node's unconnected input *and* output plugs.</summary>
+    public bool HideUnconnectedPorts
+    {
+        get => _hideUnconnectedPorts;
+        set
+        {
+            if (_hideUnconnectedPorts == value) return;
+            _hideUnconnectedPorts = value;
+            _node.HideUnconnectedPorts = value; // the canvas reacts (compacts the node)
+            OnPropertyChanged(nameof(HideUnconnectedPorts));
+        }
+    }
+
+    private void OnNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ObservableNode.CustomName) && !ReferenceEquals(_node.CustomName, _customName))
+        {
+            _customName = _node.CustomName;
+            OnPropertyChanged(nameof(CustomName));
+        }
+        else if (e.PropertyName == nameof(ObservableNode.HideUnconnectedPorts) && _node.HideUnconnectedPorts != _hideUnconnectedPorts)
+        {
+            _hideUnconnectedPorts = _node.HideUnconnectedPorts;
+            OnPropertyChanged(nameof(HideUnconnectedPorts));
+        }
+    }
+
+    private void OnPropertyChanged(string propertyName) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+}
+
+/// <summary>
 /// UI-facing mirror of an engine <see cref="Connection"/>: the two <see cref="ObservablePort"/>
 /// endpoints and their owning nodes, which an editor uses to draw the connector.
 /// </summary>
@@ -236,6 +338,13 @@ public sealed class ObservableConnection : INotifyPropertyChanged
 
     /// <summary>The input port the data flows into.</summary>
     public ObservablePort Target { get; }
+
+    /// <summary>
+    /// The wire's editor waypoints (world/canvas-space x,y pairs, in order), stored on the engine
+    /// <see cref="Connection"/> itself. The canvas routes the connection through these points;
+    /// mutating this collection re-routes the wire.
+    /// </summary>
+    public List<(double X, double Y)> Waypoints => Connection.Points;
 
     public ObservableNode SourceNode => Source.Node;
     public ObservableNode TargetNode => Target.Node;
@@ -307,6 +416,12 @@ public sealed class ObservableGraph : INotifyPropertyChanged
             if (_selectedNode is { } previous) previous.IsSelected = false;
             _selectedNode = value;
             if (value is not null) value.IsSelected = true;
+            // The Selected tab's per-node controls (custom name + hide-unconnected toggle) bind to
+            // this object; swap it in (or null it out when the selection goes away) so the panel
+            // shows the right node's data. This MUST happen BEFORE the SelectedNode notification is
+            // raised: EditorViewModel.UpdateSelection runs synchronously in response to that event and
+            // reads SelectedEditInfo — notifying first would make the panel lag one selection behind.
+            SelectedEditInfo = value is null ? null : new NodeEditInfo(value);
             OnPropertyChanged(nameof(SelectedNode));
         }
     }
@@ -321,6 +436,26 @@ public sealed class ObservableGraph : INotifyPropertyChanged
             _selectedConnection = value;
             if (value is not null) value.IsSelected = true;
             OnPropertyChanged(nameof(SelectedConnection));
+        }
+    }
+
+    private NodeEditInfo? _selectedEditInfo;
+
+    /// <summary>
+    /// The view-model-friendly binding target for the Selected tab's per-node controls (a
+    /// user-supplied display name and a hide-unconnected-plugs toggle). Null when no node is
+    /// selected. Its two properties proxy the selected <see cref="ObservableNode"/>'s
+    /// <c>CustomName</c> / <c>HideUnconnectedPorts</c>, so edits from the panel update the
+    /// engine node (and vice-versa via the change notification).
+    /// </summary>
+    public NodeEditInfo? SelectedEditInfo
+    {
+        get => _selectedEditInfo;
+        private set
+        {
+            if (ReferenceEquals(_selectedEditInfo, value)) return;
+            _selectedEditInfo = value;
+            OnPropertyChanged(nameof(SelectedEditInfo));
         }
     }
 

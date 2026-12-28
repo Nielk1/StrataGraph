@@ -237,7 +237,7 @@ public sealed class StringPreviewNodeType : NodeType, IStringPreviewNodeType
     public override Node Create() => new StringPreviewNode(this);
 }
 
-// â”€â”€ The string family â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── The string family ──────────────────────────────────────────────────────────────────────────────
 //
 // Every node below declares its value port String[*] (AnyRank<string>), so one node serves a single
 // string, a string[], a string[,] and a string plug field alike: the operation is applied element-wise

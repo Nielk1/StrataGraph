@@ -71,6 +71,18 @@ public abstract class Node
     /// </summary>
     public float SplitRatio { get; set; } = 0.5f;
 
+    /// <summary>
+    /// A user-supplied display name for this node, shown by the editor on a line above the node's
+    /// type name. Purely visual (never affects evaluation); persisted with the workflow.
+    /// </summary>
+    public string? CustomName { get; set; }
+
+    /// <summary>
+    /// When true, the editor hides this node's input plugs that are not connected to a wire —
+    /// a purely visual toggle for keeping a graph's layout tidy. Never affects evaluation.
+    /// </summary>
+    public bool HideUnconnectedPorts { get; set; }
+
     /// <summary>The graph this node belongs to (null when detached).</summary>
     public Graph? Graph { get; internal set; }
 
@@ -217,6 +229,8 @@ public abstract class Node
         clone.Width = Width;
         clone.Height = Height;
         clone.SplitRatio = SplitRatio;
+        clone.CustomName = CustomName;
+        clone.HideUnconnectedPorts = HideUnconnectedPorts;
         foreach (var spec in Type.Inputs)
         {
             var raw = GetRawValue(spec.Name);

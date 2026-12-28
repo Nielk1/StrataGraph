@@ -47,6 +47,10 @@ public static class WorkflowSerializer
         public float Width { get; set; } = 200f;
         public float Height { get; set; } = 96f;
         public float SplitRatio { get; set; } = 0.5f;
+        /// <summary>Visual-only user name for the node (shown above its type name). Null when unset.</summary>
+        public string? CustomName { get; set; }
+        /// <summary>Visual-only: hides the node's unconnected input plugs in the editor.</summary>
+        public bool HideUnconnectedPorts { get; set; }
         public string? Text { get; set; }
         public Dictionary<string, string> Params { get; set; } = new();
     }
@@ -55,6 +59,8 @@ public static class WorkflowSerializer
     {
         public string From { get; set; } = "";
         public string To { get; set; } = "";
+        /// <summary>Editor waypoints for routing the wire (x,y pairs). Empty/absent when none.</summary>
+        public List<double[]>? Points { get; set; }
     }
 
     public static string Serialize(Graph graph)
@@ -82,6 +88,8 @@ public static class WorkflowSerializer
                 Width = node.Width,
                 Height = node.Height,
                 SplitRatio = node.SplitRatio,
+                CustomName = node.CustomName,
+                HideUnconnectedPorts = node.HideUnconnectedPorts,
             };
             // A workflow-node's per-instance type is not in the registry; record the boxed workflow's id so
             // a load can re-materialize its shape through the ResolveNode hook.
@@ -99,11 +107,18 @@ public static class WorkflowSerializer
         }
 
         foreach (var connection in graph.Connections)
-            doc.Connections.Add(new ConnectionDoc
+        {
+            var connectionDoc = new ConnectionDoc
             {
                 From = connection.Source.FullName,
                 To = connection.Target.FullName,
-            });
+            };
+            if (connection.Points.Count > 0)
+                connectionDoc.Points = connection.Points
+                    .Select(p => new[] { p.X, p.Y })
+                    .ToList();
+            doc.Connections.Add(connectionDoc);
+        }
 
         return JsonSerializer.Serialize(doc, Options);
     }
@@ -169,6 +184,8 @@ public static class WorkflowSerializer
             node.Width = nodeDoc.Width;
             node.Height = nodeDoc.Height;
             node.SplitRatio = Math.Clamp(nodeDoc.SplitRatio, 0f, 1f);
+            node.CustomName = nodeDoc.CustomName;
+            node.HideUnconnectedPorts = nodeDoc.HideUnconnectedPorts;
             if (node is TextNode textNode)
                 textNode.Text = nodeDoc.Text ?? string.Empty;
             graph.AddNode(node);
@@ -191,7 +208,15 @@ public static class WorkflowSerializer
                 Report($"Connection target '{connectionDoc.To}' was not found; the connection was skipped.");
                 continue;
             }
-            graph.Connect((OutputPort)source, (InputPort)target);
+            var connection = graph.Connect((OutputPort)source, (InputPort)target);
+            // Restore the wire's editor waypoints (if the file carried them). A file written
+            // without waypoint support simply has none — the wire keeps its endpoints.
+            if (connectionDoc.Points is not null)
+            {
+                foreach (var pair in connectionDoc.Points)
+                    if (pair is { Length: >= 2 })
+                        connection.Points.Add((pair[0], pair[1]));
+            }
         }
 
         graph.Validate();

@@ -17,6 +17,7 @@
     <mah:MetroWindow.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <vm:NodeMatchToVisibilityConverter x:Key="NodeMatchToVis" />
+        <vm:NullToVisibilityConverter x:Key="NullToVisibilityConverter" />
 
         <SolidColorBrush x:Key="MahApps.Brushes.ThemeBackground" Color="#1B2430"/>
         <SolidColorBrush x:Key="MahApps.Brushes.ThemeForeground" Color="#E7EEF7"/>
@@ -584,6 +585,16 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Margin="6,6,6,4">
                             <TextBlock Text="{Binding SelectionTitle}" FontWeight="Bold" />
+                            <!-- Per-node visual controls: only meaningful when a node is selected. -->
+                            <StackPanel Orientation="Vertical" Margin="0,4,0,0"
+                                        Visibility="{Binding SelectedEditInfo, Converter={StaticResource NullToVisibilityConverter}}">
+                                <TextBlock Text="Node name (visual only)" Opacity="0.7" Margin="0,0,0,2" />
+                                <TextBox Text="{Binding SelectedEditInfo.CustomName, UpdateSourceTrigger=PropertyChanged, Delay=300}"
+                                         ToolTip="A user-supplied display name shown on the node in the canvas. Empty falls back to the node type name." />
+                                <CheckBox Margin="0,6,0,0" IsChecked="{Binding SelectedEditInfo.HideUnconnectedPorts}"
+                                          Content="Hide unconnected plugs"
+                                          ToolTip="Hides this node's input plugs that are not connected to a wire — a purely visual tidy-up; the plugs still work once a wire is attached." />
+                            </StackPanel>
                             <TextBlock Text="{Binding Selection}" TextWrapping="Wrap" Opacity="0.7" Margin="0,2,0,4" />
                             <TextBlock Text="{Binding SelectionDescription}" TextWrapping="Wrap" Opacity="0.85" Margin="0,4,0,2" FontSize="11">
                                 <TextBlock.Style>

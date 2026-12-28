@@ -37,6 +37,8 @@ public partial class NodeCanvas : UserControl
     private const double MinSplit = 0.15;     // a half's minimum share of the label space
     private const double ImageThumbRow = 96;   // the image thumbnail strip in an Image Preview node
     private const double StringThumbRow = 72;  // the read-only text strip in a String Preview node
+    private const double CustomNameRow = 22;   // the user's custom-name line (above the node's type name)
+    private const double WaypointDiameter = 12; // a wire's waypoint circle (double-click a wire to add one)
 
     // A Text Note's height is explicit and user-resizable via a bottom grip; these bound the drag.
     private const double MinNodeHeight = 96;   // header + a ~3-line comment strip (a note's default is its minimum)
@@ -50,6 +52,8 @@ public partial class NodeCanvas : UserControl
     private static readonly Brush InputPinBrush = new SolidColorBrush(Color.FromRgb(0x63, 0xD3, 0xAF));
     private static readonly Brush OutputPinBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x9A, 0x30));
     private static readonly Brush ConnectionBrush = new SolidColorBrush(Color.FromRgb(0x93, 0xA9, 0xBF));
+    private static readonly Brush WaypointBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66));
+    private static readonly Brush CustomNameBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66));
     private static readonly Brush ConnectionDraggingBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x3D));
     private static readonly Brush ConnectPreviewBrush = new SolidColorBrush(Color.FromRgb(0x40, 0xC0, 0x40));
     private static readonly Brush DottedDividerBrush = new SolidColorBrush(Color.FromRgb(0x86, 0x86, 0x96));
@@ -67,6 +71,9 @@ public partial class NodeCanvas : UserControl
     private ObservableGraph? _graph;
     private readonly Dictionary<ObservableNode, Border> _nodeVisuals = new();
     private readonly Dictionary<ObservableConnection, Path> _connectionVisuals = new();
+    // The draggable circles on each wire's waypoints (double-click a wire to add one, double-click
+    // a circle to remove it). The routing data lives on the engine connection; these are pure editor visuals.
+    private readonly Dictionary<ObservableConnection, List<Ellipse>> _waypointDots = new();
 
     // pan state
     private bool _isPanning;
@@ -96,9 +103,43 @@ public partial class NodeCanvas : UserControl
     // Each node's status chrome (the tintable body + its header status dot), updated on run-status changes.
     private readonly Dictionary<ObservableNode, (Border Body, Ellipse Dot)> _statusChrome = new();
 
+    // The custom-name TextBlock per node view. Its Grid row is permanent (see BuildNodeBorder);
+    // ApplyCustomName toggles the row's height between CustomNameRow and 0 as the name is
+    // typed/cleared, so no row indices ever shift and the title header stays visible either way.
+    private readonly Dictionary<ObservableNode, TextBlock> _customNameBlocks = new();
+
     // Every rendered pin (hit target), keyed by its port. Wire endpoints and drop hit-testing
     // measure against these live elements, so they can never drift from the visual tree.
     private readonly Dictionary<ObservablePort, Ellipse> _pinElements = new();
+
+    // The VISIBLE pin circle (the coloured dot) per port, keyed by port. This is the element the user
+    // actually sees; hiding an unconnected plug collapses THIS (Visibility.Collapsed removes it from
+    // both layout and paint), which is what makes the circle disappear. Unlike the hit target it is
+    // never detached from the tree, so the wire anchor measurement keeps working for hidden pins too.
+    private readonly Dictionary<ObservablePort, Ellipse> _pinDots = new();
+
+    // The pin-panel Canvas (the host of each pin's hit target) per port, so a hidden pin can be
+    // re-attached when its node's HideUnconnectedPorts option is turned off.
+    private readonly Dictionary<ObservablePort, Canvas> _pinPanels = new();
+
+    // The hit-target ellipses of *hidden* pins (detached from the visual tree while the owning
+    // node has HideUnconnectedPorts on and the pin is unconnected — see ApplyPortVisibility).
+    // Kept so the wire's anchor measurement does not depend on the element being laid out:
+    // Anchor() falls back to the node origin for detached pins. Covers input AND output pins.
+    private readonly Dictionary<ObservablePort, Ellipse> _hiddenHits = new();
+
+    // The Grid row a port's pin panel + label live in, keyed by port. Hiding an unconnected pin
+    // collapses this row to zero height so the node actually shrinks (see ApplyPortVisibility).
+    private readonly Dictionary<ObservablePort, int> _portRows = new();
+
+    // The set of Grid row indices a node's port pins occupy (the node's own rows). ApplyPortVisibility
+    // recomputes EVERY row in this set on each call from the combined visibility of all the node's
+    // ports, so a row is never left collapsed by stale or partial bookkeeping (see ApplyPortVisibility).
+    private readonly Dictionary<ObservableNode, HashSet<int>> _nodePortRows = new();
+
+    // Every rendered port label, keyed by its port (needed to toggle visibility when the
+    // per-node "hide unconnected plugs" option is on; see ApplyPortVisibility).
+    private readonly Dictionary<ObservablePort, FrameworkElement> _portLabelElements = new();
 
     // Every resize grip (right-edge width handle, bottom height handle, centre divider) currently
     // in the visual tree. Whether they engage at the current zoom is checked live on each press —
@@ -204,6 +245,9 @@ public partial class NodeCanvas : UserControl
                 if (_graph is not null) foreach (var connection in _graph.Connections) AddConnectionVisual(connection);
                 break;
         }
+        // A wire appearing/disappearing can change which input plugs are "unconnected" while a
+        // node has HideUnconnectedPorts on — refresh every node's pin visibility (cheap).
+        if (_graph is not null) foreach (var node in _graph.Nodes) ApplyPortVisibility(node);
     }
 
     private void ClearVisuals()
@@ -232,10 +276,151 @@ public partial class NodeCanvas : UserControl
         _nodeVisuals.Remove(node);
         _previewThumbs.Remove(node);
         _statusChrome.Remove(node);
+        _customNameBlocks.Remove(node);
         // Drop this node's grips from the engagement list (they're tagged with their node).
         _grips.RemoveAll(g => ReferenceEquals(g.Tag, node));
-        foreach (var port in node.Inputs) _pinElements.Remove(port);
-        foreach (var port in node.Outputs) _pinElements.Remove(port);
+        foreach (var port in node.Inputs) { _pinElements.Remove(port); _pinDots.Remove(port); _pinPanels.Remove(port); _hiddenHits.Remove(port); _portRows.Remove(port); }
+        foreach (var port in node.Outputs) { _pinElements.Remove(port); _pinDots.Remove(port); _pinPanels.Remove(port); _hiddenHits.Remove(port); _portRows.Remove(port); }
+        foreach (var port in node.Inputs.Concat(node.Outputs)) _portLabelElements.Remove(port);
+        _nodePortRows.Remove(node); // the node's owned-row set goes with its visual
+    }
+
+
+
+    /// <summary>
+    /// Applies a node's HideUnconnectedPorts option to its pins: when the option is on, every
+    /// UNCONNECTED pin (input or output) is hidden and — only when NO pin in a given Grid row
+    /// remains visible — that row is collapsed to zero height, so the node visibly shrinks (the
+    /// whole plug row disappears, not just its label). A row is kept whenever at least one pin in
+    /// it is connected (or the toggle is off), so a wire that still lands on a pin never dangles.
+    /// Turning the option off restores every row's height and re-attaches the detached hit targets.
+    /// Wire geometry follows automatically because Anchor() measures the live (or detached, via the
+    /// fallback) pin elements.
+    /// </summary>
+    private void ApplyPortVisibility(ObservableNode node)
+    {
+        bool hide = node.HideUnconnectedPorts;
+
+        // Decide each port's hidden state, then collapse a Grid row only when every port sharing it
+        // is hidden. On a node with both input and output plugs the two sides SHARE a row (see
+        // BuildNodeBorder), so the row must survive while any one of them is still visible.
+        //
+        // The row state is recomputed FROM SCRATCH every call: each of the node's own rows is set to
+        // collapsed only when ALL the ports that live in it are hidden, and to full height otherwise.
+        // Deriving the height from the node's complete port set (rather than folding into a dictionary
+        // that is only partially updated) makes the result independent of iteration order and immune
+        // to stale bookkeeping — which is what made connected pins vanish "randomly" before.
+        var hiddenByRow = new Dictionary<int, bool>();
+        foreach (var port in node.Inputs.Concat(node.Outputs))
+        {
+            bool hidden = hide && !port.IsConnected;
+            SetPinHidden(port, hidden); // hides/shows the pin + label; row height set below
+            if (_portRows.TryGetValue(port, out int row))
+            {
+                // A row stays open (height > 0) if ANY port in it is NOT hidden. Start from the first
+                // port's state and AND in the rest, so the row collapses only when every port is hidden.
+                hiddenByRow[row] = hiddenByRow.TryGetValue(row, out bool any) ? any && hidden : hidden;
+            }
+        }
+
+        // Set EVERY row the node owns — not just the rows the loop above happened to visit. A row whose
+        // ports were all hidden collapses; a row with at least one visible pin is restored to full
+        // height. Recomputing the whole owned set guarantees no row is left stuck collapsed by a
+        // previous, partially-updated state (the source of the "connected pin hidden" anomaly).
+        foreach (int row in OwningRows(node))
+        {
+            hiddenByRow.TryGetValue(row, out bool allHidden);
+            SetRowHeight(node, row, allHidden ? 0 : RowHeight);
+        }
+
+        // Collapsing a row shifts the connected pins below it (and the node's height), so the wire
+        // geometry must be re-measured AFTER the layout pass — schedule it, don't measure stale rects.
+        ScheduleAnchorRefresh();
+    }
+
+    /// <summary>
+    /// The set of Grid row indices a node's port pins occupy, created on first use. Tracked per node so
+    /// <see cref="ApplyPortVisibility"/> can recompute every owned row's height from scratch each call
+    /// (instead of trusting a partially-updated dictionary), which is what keeps a row holding a
+    /// connected pin from ever being left collapsed.
+    /// </summary>
+    private HashSet<int> OwningRows(ObservableNode node)
+    {
+        if (!_nodePortRows.TryGetValue(node, out var rows))
+            _nodePortRows[node] = rows = new HashSet<int>();
+        return rows;
+    }
+
+    /// <summary>
+    /// Sets the height of a node content Grid's row index <paramref name="row"/> (0 collapses it).
+    /// The content Grid is found deterministically via the node's pin panels: each pin-panel
+    /// <see cref="Canvas"/> is a DIRECT child of the content Grid (see BuildNodeBorder), so its
+    /// <see cref="FrameworkElement.Parent"/> IS the content Grid — no fragile tree walk needed.
+    /// The panels (not the hit ellipses) are used for the lookup because <see cref="SetPinHidden"/>
+    /// detaches a hidden pin's hit ellipse from the visual tree (its Parent becomes null), which
+    /// would otherwise make the content Grid unfindable exactly when rows need collapsing.
+    /// </summary>
+    private void SetRowHeight(ObservableNode node, int row, double height)
+    {
+        Grid? content = null;
+        foreach (var port in node.Inputs.Concat(node.Outputs))
+            if (_pinPanels.TryGetValue(port, out var panel) && panel.Parent is Grid g) { content = g; break; }
+        if (content is not null && row < content.RowDefinitions.Count)
+            content.RowDefinitions[row].Height = new GridLength(height);
+    }
+
+    /// <summary>
+    /// Shows or hides a single port's pin: collapses the VISIBLE pin dot (the coloured circle — the
+    /// part the user actually sees), hides the hit-target ellipse (detached from the visual tree,
+    /// kept in <see cref="_hiddenHits"/> for the wire-anchor fallback) and the label. The Grid row
+    /// height is managed separately by <see cref="ApplyPortVisibility"/> (a row may be shared by an
+    /// input and an output pin, so it only collapses when every pin in it is hidden).
+    /// </summary>
+    private void SetPinHidden(ObservablePort port, bool hidden)
+    {
+        // The visible circle: collapsing it removes it from layout AND paint (Visibility.Collapsed),
+        // which is what makes an unconnected plug disappear. The hit target below is detached so it
+        // can't intercept mouse input while hidden.
+        if (_pinDots.TryGetValue(port, out var dot))
+            dot.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+
+        if (_pinElements.TryGetValue(port, out var hit))
+        {
+            if (hidden)
+            {
+                // Detach the hit target from the visual tree (kept for the anchor fallback).
+                if (hit.Parent is Panel parent) parent.Children.Remove(hit);
+                _hiddenHits[port] = hit;
+            }
+            else if (_hiddenHits.Remove(port))
+            {
+                // Re-attach the hit target to its pin panel Canvas.
+                if (hit.Parent is null && _pinPanels.TryGetValue(port, out var panel))
+                    panel.Children.Add(hit);
+            }
+        }
+
+        if (_portLabelElements.TryGetValue(port, out var label))
+            label.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Keeps a node's custom-name line in sync with the model: refreshes the text and toggles the
+    /// row's height between CustomNameRow and 0. The row definition is permanent (see BuildNodeBorder),
+    /// so this never shifts any other row index — the title header above and the port rows below stay
+    /// put, and no visual rebuild is needed when the name changes.
+    /// </summary>
+    private void ApplyCustomName(ObservableNode node)
+    {
+        if (!_customNameBlocks.TryGetValue(node, out var block)) return;
+        block.Text = node.CustomName ?? "";
+        if (block.Parent is Grid content && content.RowDefinitions.Count > 1)
+        {
+            content.RowDefinitions[1].Height = new GridLength(string.IsNullOrEmpty(node.CustomName) ? 0 : CustomNameRow);
+            // The row toggle shifts the port rows below it (and the node's height), so the wire geometry
+            // must be re-measured AFTER the layout pass — schedule it, don't measure stale rects.
+            ScheduleAnchorRefresh();
+        }
     }
 
     private void RemoveConnectionVisual(ObservableConnection connection)
@@ -243,6 +428,7 @@ public partial class NodeCanvas : UserControl
         if (!_connectionVisuals.TryGetValue(connection, out var path)) return;
         connectionsLayer.Children.Remove(path);
         _connectionVisuals.Remove(connection);
+        RemoveWaypointDots(connection);
     }
 
     /// <summary>
@@ -308,6 +494,8 @@ public partial class NodeCanvas : UserControl
         _nodeVisuals[node] = border;
         nodesLayer.Children.Add(border);
         ApplyStatus(node);
+        ApplyPortVisibility(node);
+        ApplyCustomName(node); // collapses the custom-name row to 0 when the name is empty
         return border;
     }
 
@@ -318,9 +506,13 @@ public partial class NodeCanvas : UserControl
         bool showImage = IsImagePreview(node); // Image Preview nodes get a thumbnail strip under the header
         bool showString = IsStringPreview(node); // String Preview nodes get a read-only text strip under the header
         bool showText = IsTextNote(node);      // Text Notes get an editable comment strip under the header
+        // The custom-name line is a FIXED row (row 1): its height is toggled between CustomNameRow and
+        // 0 as the name is typed/cleared (see ApplyCustomName). Keeping the row definition always
+        // present means no row-index arithmetic shifts when the name changes — and the title in the
+        // header row above is therefore ALWAYS visible, whether or not a custom name is set.
         // A strip-only node (no ports, e.g. a Text note) needs no port rows at all.
         int portRows = maxRows > 0 || (!showImage && !showString && !showText) ? Math.Max(1, maxRows) : 0;
-        int firstPortRow = 1 + (showImage ? 1 : 0) + (showString ? 1 : 0) + (showText ? 1 : 0);
+        int firstPortRow = 2 + (showImage ? 1 : 0) + (showString ? 1 : 0) + (showText ? 1 : 0);
 
         // Content: fixed pin columns hug the left/right edges while the star columns hold the labels
         // and absorb width changes. When a node has both inputs and outputs we insert a draggable
@@ -353,6 +545,11 @@ public partial class NodeCanvas : UserControl
             content.ColumnDefinitions[outputLabelCol].Width = new GridLength(1 - split, GridUnitType.Star);
         }
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HeaderHeight) });
+        // The custom-name line is a FIXED row (row 1) that is ALWAYS present; its height is toggled
+        // between CustomNameRow and 0 as the name is typed/cleared (see ApplyCustomName). Keeping
+        // the row definition constant means no row-index arithmetic shifts when the name changes, and
+        // the title in the header row above stays visible whether or not a custom name is set.
+        content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(CustomNameRow) });
         if (showImage)
             content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ImageThumbRow) });
         if (showString)
@@ -389,14 +586,39 @@ public partial class NodeCanvas : UserControl
             Margin = new Thickness(10, 0, 10, 0),
             Children = { statusDot, title }
         };
+        content.Children.Add(header);
+        // The header (status dot + the node's type-name title) ALWAYS spans the full width, whether or
+        // not a custom name is set. Without this span the header is confined to column 0 — the narrow
+        // pin column — and the title gets trimmed to nothing, which is what made the title vanish when
+        // no custom name was present.
+        Grid.SetRow(header, 0);
         Grid.SetColumn(header, 0);
         Grid.SetColumnSpan(header, content.ColumnDefinitions.Count);
-        content.Children.Add(header);
+
+        // The custom-name line: its own row (row 1) directly above the type-name header's siblings.
+        // The row definition is ALWAYS present (see above); its height is toggled between CustomNameRow
+        // and 0 by ApplyCustomName as the name is typed/cleared, so no row indices ever shift.
+        var customName = new TextBlock
+        {
+            Text = node.CustomName,
+            Foreground = CustomNameBrush,
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 11,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 10, 0),
+            ToolTip = "Custom name (visual only — edit it in the Selected panel)"
+        };
+        Grid.SetRow(customName, 1);
+        Grid.SetColumn(customName, 0);
+        Grid.SetColumnSpan(customName, content.ColumnDefinitions.Count);
+        content.Children.Add(customName);
+        _customNameBlocks[node] = customName; // remembered so ApplyCustomName can toggle it live
 
         if (showImage)
         {
             var thumb = BuildImageThumb(node);
-            Grid.SetRow(thumb, 1);
+            Grid.SetRow(thumb, 2); // rows: header=0, custom-name=1, image thumb=2
             Grid.SetColumn(thumb, 0);
             Grid.SetColumnSpan(thumb, content.ColumnDefinitions.Count);
             content.Children.Add(thumb);
@@ -405,7 +627,7 @@ public partial class NodeCanvas : UserControl
         if (showString)
         {
             var strip = BuildStringStrip(node);
-            Grid.SetRow(strip, 1 + (showImage ? 1 : 0));
+            Grid.SetRow(strip, 2 + (showImage ? 1 : 0));
             Grid.SetColumn(strip, 0);
             Grid.SetColumnSpan(strip, content.ColumnDefinitions.Count);
             content.Children.Add(strip);
@@ -414,7 +636,7 @@ public partial class NodeCanvas : UserControl
         if (showText)
         {
             var box = BuildTextStrip(node);
-            Grid.SetRow(box, 1 + (showImage ? 1 : 0) + (showString ? 1 : 0));
+            Grid.SetRow(box, 2 + (showImage ? 1 : 0) + (showString ? 1 : 0));
             Grid.SetColumn(box, 0);
             Grid.SetColumnSpan(box, content.ColumnDefinitions.Count);
             content.Children.Add(box);
@@ -423,6 +645,8 @@ public partial class NodeCanvas : UserControl
         foreach (var port in node.Inputs)
         {
             int row = firstPortRow + port.Index;
+            _portRows[port] = row; // remembered so hiding the pin can collapse this row
+            OwningRows(node).Add(row); // the node's own row set — fully recomputed on every ApplyPortVisibility
             var pin = BuildPinPanel(port, InputPinBrush);
             Grid.SetRow(pin, row);
             Grid.SetColumn(pin, 0);
@@ -432,11 +656,14 @@ public partial class NodeCanvas : UserControl
             Grid.SetRow(label, row);
             Grid.SetColumn(label, 1);
             content.Children.Add(label);
+            _portLabelElements[port] = label;
         }
 
         foreach (var port in node.Outputs)
         {
             int row = firstPortRow + port.Index;
+            _portRows[port] = row; // remembered so hiding the pin can collapse this row
+            OwningRows(node).Add(row); // the node's own row set — fully recomputed on every ApplyPortVisibility
             var label = BuildPortLabel(port, HorizontalAlignment.Right, new Thickness(0, 0, 8, 0));
             Grid.SetRow(label, row);
             Grid.SetColumn(label, outputLabelCol);
@@ -446,6 +673,7 @@ public partial class NodeCanvas : UserControl
             Grid.SetRow(pin, row);
             Grid.SetColumn(pin, outputPinCol);
             content.Children.Add(pin);
+            _portLabelElements[port] = label;
         }
 
         // The centre divider (only when the node has both halves): a draggable grip that rebalances
@@ -744,6 +972,7 @@ public partial class NodeCanvas : UserControl
         hit.MouseLeftButtonUp += OnPinMouseUp;
         content.Children.Add(hit);
         _pinElements[port] = hit;
+        _pinPanels[port] = content;
 
         var pin = new Ellipse
         {
@@ -757,6 +986,7 @@ public partial class NodeCanvas : UserControl
         Canvas.SetLeft(pin, (PinHitDiameter - PinDiameter) / 2.0);
         Canvas.SetTop(pin, (PinHitDiameter - PinDiameter) / 2.0);
         content.Children.Add(pin);
+        _pinDots[port] = pin; // tracked so HideUnconnectedPorts can collapse the visible circle
 
         // Straddle the node edge: the pin's centre sits exactly on the node's boundary, so the circle
         // sticks halfway out and the wire (whose endpoint is the pin's centre) visibly meets the plug
@@ -863,6 +1093,7 @@ public partial class NodeCanvas : UserControl
         UpdateConnectionPath(path, connection);
         _connectionVisuals[connection] = path;
         connectionsLayer.Children.Add(path);
+        EnsureWaypointDots(connection);
         return path;
     }
 
@@ -875,10 +1106,141 @@ public partial class NodeCanvas : UserControl
         using (var ctx = geo.Open())
         {
             ctx.BeginFigure(s, isFilled: false, isClosed: false);
-            ctx.BezierTo(new Point(s.X + dx, s.Y), new Point(t.X - dx, t.Y), t, isStroked: true, isSmoothJoin: false);
+            var pts = connection.Waypoints;
+            if (pts.Count == 0)
+            {
+                // The plain two-plug curve.
+                ctx.BezierTo(new Point(s.X + dx, s.Y), new Point(t.X - dx, t.Y), t, isStroked: true, isSmoothJoin: false);
+            }
+            else
+            {
+                // Route through the wire's waypoints: a cubic curve per leg, control handles aimed
+                // at the neighbouring point (the first/last legs keep the plug's horizontal exit).
+                var current = s;
+                var cp1 = new Point(s.X + dx, s.Y);
+                foreach (var (x, y) in pts)
+                {
+                    var target = new Point(x, y);
+                    var cp2 = new Point(target.X - dx, target.Y);
+                    ctx.BezierTo(cp1, cp2, target, isStroked: true, isSmoothJoin: false);
+                    current = target;
+                    cp1 = new Point(target.X + dx, target.Y);
+                }
+                ctx.BezierTo(cp1, new Point(t.X - dx, t.Y), t, isStroked: true, isSmoothJoin: false);
+            }
         }
         geo.Freeze();
         path.Data = geo;
+        EnsureWaypointDots(connection);
+    }
+
+    // ---------- wire waypoints (double-click a wire to add, double-click a circle to remove) ----------
+
+    /// <summary>
+    /// Keeps the wire's waypoint circles in sync with its routing points: one draggable circle per
+    /// waypoint. Double-clicking a wire adds a waypoint (and thus a circle); double-clicking a circle
+    /// removes it. The circles are pure editor visuals — the routing data lives on the engine
+    /// <see cref="Connection"/> itself, so a workflow saved without waypoint support still loads.
+    /// </summary>
+    private void EnsureWaypointDots(ObservableConnection connection)
+    {
+        if (!_connectionVisuals.ContainsKey(connection)) return;
+        if (!_waypointDots.TryGetValue(connection, out var dots))
+        {
+            dots = new List<Ellipse>();
+            _waypointDots[connection] = dots;
+        }
+
+        // Add the missing circles (one per waypoint).
+        while (dots.Count < connection.Waypoints.Count)
+        {
+            var dot = new Ellipse
+            {
+                Width = WaypointDiameter,
+                Height = WaypointDiameter,
+                Fill = WaypointBrush,
+                Stroke = Brushes.Black,
+                StrokeThickness = 1,
+                Cursor = Cursors.SizeAll,
+                Tag = connection,
+            };
+            dot.MouseLeftButtonDown += OnWaypointMouseDown;
+            dots.Add(dot);
+            connectionsLayer.Children.Add(dot);
+        }
+
+        // Remove the surplus circles (a waypoint was removed).
+        while (dots.Count > connection.Waypoints.Count)
+        {
+            var last = dots[^1];
+            dots.RemoveAt(dots.Count - 1);
+            connectionsLayer.Children.Remove(last);
+        }
+
+        // Position each circle at its waypoint (the connections layer is in world/canvas space).
+        for (int i = 0; i < dots.Count; i++)
+        {
+            var (x, y) = connection.Waypoints[i];
+            Canvas.SetLeft(dots[i], x - WaypointDiameter / 2.0);
+            Canvas.SetTop(dots[i], y - WaypointDiameter / 2.0);
+        }
+    }
+
+    /// <summary>Drops a wire's waypoint circles (when its connection is removed).</summary>
+    private void RemoveWaypointDots(ObservableConnection connection)
+    {
+        if (!_waypointDots.Remove(connection, out var dots)) return;
+        foreach (var dot in dots) connectionsLayer.Children.Remove(dot);
+    }
+
+    /// <summary>
+    /// A wire's waypoint circle: draggable (moves the wire's routing point), double-click removes it.
+    /// The circle is a pure editor affordance — the routing data lives on the engine connection itself.
+    /// </summary>
+    private void OnWaypointMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Ellipse dot || dot.Tag is not ObservableConnection connection || _graph is null) return;
+        e.Handled = true;
+        _graph.SelectedConnection = connection;
+        _graph.SelectedNode = null;
+
+        // Double-click the circle removes that waypoint (the wire re-routes without it).
+        if (e.ClickCount == 2)
+        {
+            RemoveLastWaypoint(connection);
+            return;
+        }
+
+        // The circle being dragged is the wire's last waypoint.
+        var index = connection.Waypoints.Count - 1;
+        if (index < 0) return;
+        var capture = sender as UIElement;
+        capture?.CaptureMouse();
+        void OnMove(object s, MouseEventArgs me)
+        {
+            var world = ToCanvas(e.GetPosition(clip));
+            if (index < connection.Waypoints.Count)
+            {
+                connection.Waypoints[index] = (world.X, world.Y);
+                RefreshConnections();
+            }
+        }
+        void OnUp(object s, MouseButtonEventArgs me)
+        {
+            capture!.ReleaseMouseCapture();
+            capture.MouseMove -= OnMove;
+            capture.MouseLeftButtonUp -= OnUp;
+        }
+        capture!.MouseMove += OnMove;
+        capture.MouseLeftButtonUp += OnUp;
+    }
+
+    /// <summary>Removes the wire's last waypoint (double-click on its circle); re-routes the wire.</summary>
+    private void RemoveLastWaypoint(ObservableConnection connection)
+    {
+        if (connection.Waypoints.Count == 0) return;
+        connection.Waypoints.RemoveAt(connection.Waypoints.Count - 1);
+        RefreshConnections();
     }
 
     private void RefreshConnections()
@@ -921,6 +1283,16 @@ public partial class NodeCanvas : UserControl
             // Colour only — the selection ring (the shell's border) is a separate element, so they never conflict.
             ApplyStatus(node);
             border.ToolTip = node.StatusMessage; // surface the failure / soft-failure detail, if any
+        }
+        else if (e.PropertyName == nameof(ObservableNode.HideUnconnectedPorts))
+        {
+            ApplyPortVisibility(node);
+        }
+        else if (e.PropertyName == nameof(ObservableNode.CustomName))
+        {
+            // The custom-name row is permanent (its height toggles 0 <-> CustomNameRow), so no rebuild
+            // is needed: refresh the text and collapse/expand the row in place.
+            ApplyCustomName(node);
         }
     }
 
@@ -1265,6 +1637,15 @@ public partial class NodeCanvas : UserControl
         e.Handled = true;
         _graph.SelectedConnection = connection;
         _graph.SelectedNode = null;
+        // Double-click a wire to add a routing waypoint (circle) at the click point; double-click
+        // the circle again to remove it (see OnWaypointMouseDown). A plain click just selects.
+        if (e.ClickCount == 2)
+        {
+            var world = e.GetPosition(clip);
+            var point = ToCanvas(world);
+            connection.Waypoints.Add((point.X, point.Y));
+            RefreshConnections();
+        }
     }
 }
 

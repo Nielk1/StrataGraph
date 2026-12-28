@@ -202,6 +202,13 @@ public class EditorViewModel : INotifyPropertyChanged
     }
     private IReadOnlyList<NodeGroup> _nodeGroups = Array.Empty<NodeGroup>();
     public ObservableGraph Observable => _observable;
+
+    /// <summary>
+    /// Binding target for the Selected tab's per-node controls: a user-supplied display name
+    /// (TextBox) and a hide-unconnected-plugs toggle (CheckBox). Null when nothing is selected,
+    /// which collapses the two controls via the style triggers in the tab.
+    /// </summary>
+    public NodeEditInfo? SelectedEditInfo => _observable.SelectedEditInfo;
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public string SelectionTitle { get => _selectionTitle; private set { _selectionTitle = value; OnPropertyChanged(); } }
     public string Selection { get => _selection; private set { _selection = value; OnPropertyChanged(); } }
@@ -699,6 +706,14 @@ public class EditorViewModel : INotifyPropertyChanged
         {
             UpdateSelection();
         }
+        else if (e.PropertyName == nameof(ObservableNode.CustomName) &&
+                 ReferenceEquals(sender, _observable.SelectedNode))
+        {
+            // The Selected tab's title mirrors the selected node's display name (its custom name
+            // when set, otherwise the type name) — keep it in sync as the user renames the node.
+            if (_observable.SelectedNode is { } node)
+                SelectionTitle = string.IsNullOrEmpty(node.CustomName) ? node.Title : node.CustomName;
+        }
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -706,7 +721,7 @@ public class EditorViewModel : INotifyPropertyChanged
     {
         if (_observable.SelectedNode is { } node)
         {
-            SelectionTitle = node.Title;
+            SelectionTitle = string.IsNullOrEmpty(node.CustomName) ? node.Title : node.CustomName;
             SelectionDescription = node.Node.Type.Description ?? "";
             Selection = $"Node '{node.Id}' — {node.Node.Type.Id}";
             _parameterEditors = node.Node.Type.Inputs
@@ -732,6 +747,7 @@ public class EditorViewModel : INotifyPropertyChanged
             DeleteLabel = "Remove node";
         }
         OnPropertyChanged(nameof(ParameterEditors));
+        OnPropertyChanged(nameof(SelectedEditInfo));
         CommandManager.InvalidateRequerySuggested();
     }
 
@@ -1385,6 +1401,20 @@ public sealed class NodeMatchToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is NodeMatch match && match == NodeMatch.None ? Visibility.Collapsed : Visibility.Visible;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Maps <c>null</c> to <see cref="Visibility.Collapsed"/> and anything else to
+/// <see cref="Visibility.Visible"/> — used to show/hide a block of controls bound to an
+/// object that only exists while something (a node) is selected.
+/// </summary>
+public sealed class NullToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is null ? Visibility.Collapsed : Visibility.Visible;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         throw new NotSupportedException();
