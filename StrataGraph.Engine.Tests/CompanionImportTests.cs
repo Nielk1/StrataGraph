@@ -339,10 +339,10 @@ public class CompanionImportTests : IDisposable
         Assert.Equal(zoneCols * zoneRows, cols * rows);
     }
 
-    // ---- TRN import ----------------------------------------------------------------------------
+    // ---- BZ1/BZ98R TRN import (Bz1TrnFile.Trn1File) ------------------------------------------------------
 
     [Fact]
-    public async Task TrnImport_ExposesLayerAndSizeKeys()
+    public async Task Trn1Import_ExposesLayerAndSizeKeys()
     {
         var trn = new Bz1TrnFile.Trn1File();
         trn.SetLayer(0, new Bz1TrnFile.Trn1File.TerrainLayer(100, 200, 10, 30, 3));
@@ -354,7 +354,7 @@ public class CompanionImportTests : IDisposable
         var path = Path.Combine(_tempDir, "mission.trn");
         trn.Write(path);
 
-        var (graph, import) = MakeGraph("battlezone.trn.import", path);
+        var (graph, import) = MakeGraph("battlezone.trn1.import", path);
         var evaluator = new GraphEvaluator(graph);
 
         Assert.Equal(100, await evaluator.PullAsync<int>(import.Output<int>("Layer0/ElevationStart")));
@@ -365,5 +365,27 @@ public class CompanionImportTests : IDisposable
         Assert.Equal(1280, await evaluator.PullAsync<int>(import.Output<int>("Size/Width")));
         Assert.Equal(640, await evaluator.PullAsync<int>(import.Output<int>("Size/Depth")));
         Assert.Equal(12.5f, await evaluator.PullAsync<float>(import.Output<float>("Size/Height")));
-}
     }
+
+    // ---- BZ2/BZCC TRN import (Bz2TrnFile.Trn2File) --------------------------------------------------------
+
+    [Fact]
+    public async Task Trn2Import_ExposesSizeKeys()
+    {
+        var trn = new Bz2TrnFile.Trn2File();
+        trn.SizeWidth = 2048;
+        trn.SizeDepth = 1024;
+        trn.SizeMinX = -1024;
+        trn.SizeMinZ = -512;
+        trn.SizeMetersPerGrid = 4.0f;
+        trn.SizeHeightGranularity = 0.25f;
+        var path = Path.Combine(_tempDir, "mission-bz2.trn");
+        trn.Write(path);
+
+        var (graph, import) = MakeGraph("battlezone.trn2.import", path);
+        var evaluator = new GraphEvaluator(graph);
+
+        Assert.Equal(4.0f, await evaluator.PullAsync<float>(import.Output<float>("Size/MetersPerGrid")));
+        Assert.Equal(0.25f, await evaluator.PullAsync<float>(import.Output<float>("Size/HeightGranularity")));
+    }
+}

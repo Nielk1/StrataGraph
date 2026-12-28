@@ -157,3 +157,84 @@ public sealed class GreaterOrEqualNodeType : ComparisonNodeType
 {
     public GreaterOrEqualNodeType() : base("compare.greaterequal", "Greater Than Or Equal", "True where the first value is at least the second.", (a, b) => a >= b) { }
 }
+
+/// <summary>
+/// The "Between" comparison node: true where a value falls inside an inclusive band
+/// (<c>minimum ≤ value ≤ maximum</c>), element-wise at any rank. This is the two-bound form of the
+/// pairwise comparisons above — one node instead of an <c>And</c> of a Less-Or-Equal and a
+/// Greater-Or-Equal — and it takes its bounds as settable parameters rather than as a second wire, so
+/// "is this height under water?" is a single node.
+/// </summary>
+[NodeExport]
+public sealed class BetweenNodeType : NodeType
+{
+    public BetweenNodeType() : base("compare.between") { }
+
+    public override string Group => "Compare";
+    public override string Name => "Between";
+    public override string? Description =>
+        "True where each value falls inside the inclusive band [minimum, maximum]. The operand may be any " +
+        "numeric type and any rank (scalar, array, or field); the bounds are settable, pinnable or wireable, " +
+        "and the result is Bool at the value's rank.";
+    public override string? PaletteDescription => "Between: an inclusive numeric band test, any rank.";
+
+    public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
+    {
+        PortSpec.Any("value", "The value to test (any numeric type, any rank)."),
+        new PortSpec("minimum", typeof(double), 0d, new NumberEditor(), "The band's lower bound (inclusive)."),
+        new PortSpec("maximum", typeof(double), 1d, new NumberEditor(), "The band's upper bound (inclusive)."),
+    };
+
+    public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
+    {
+        PortSpec.AnyRank("value", typeof(bool), "True where the value is inside the band, at the input's rank."),
+    };
+
+    public override Node Create() => new BetweenNode(this);
+}
+
+/// <summary>The node behind <see cref="BetweenNodeType"/>: an inclusive band test over any-rank numerics.</summary>
+public sealed class BetweenNode : Node
+{
+    internal BetweenNode(NodeType type) : base(type) { }
+
+    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (!ctx.TryGetInput<object>("value", out var value) || value is null)
+            return Null();
+
+        var minimum = ToDouble(BranchOps.Any(ctx, "minimum"));
+        var maximum = ToDouble(BranchOps.Any(ctx, "maximum"));
+        if (minimum > maximum)
+            throw new NodeConfigurationException(this,
+                $"The band is empty: minimum {minimum} is greater than maximum {maximum}.");
+
+        var result = InBand(value, minimum, maximum);
+        return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = result });
+    }
+
+    /// <summary>
+    /// Tests the inclusive band element-wise, reusing the comparison and logic nodes' shape/broadcast
+    /// machinery: a scalar bound broadcasts to the value's shape for free, and the result comes back at
+    /// the value's own rank (a field in, a field out).
+    /// </summary>
+    private static object InBand(object value, double minimum, double maximum)
+    {
+        var lower = CompareOps.Binary(value, minimum, (a, b) => a >= b);
+        var upper = CompareOps.Binary(value, maximum, (a, b) => a <= b);
+        if (PlugField.ShapeOf(lower).Length == 0)
+            return (bool)lower && (bool)upper;
+        return LogicOps.BinaryBool(lower, upper, (a, b) => a && b);
+    }
+
+    private static double ToDouble(object? element)
+        => element is IConvertible convertible
+            ? convertible.ToDouble(CultureInfo.InvariantCulture)
+            : throw new InvalidCastException($"Cannot convert a value of {element?.GetType().Name} to a number for comparison.");
+
+    private static ValueTask<IReadOnlyDictionary<string, object?>> Null()
+        => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = null });
+}

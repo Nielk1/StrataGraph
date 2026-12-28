@@ -17,7 +17,8 @@ visual shader tools.
     * Version 6 (BZCC)
   * **TRN** — mission / terrain configuration (BZ2 / BZCC)
   * **WAT** — water layers
-  * **SKY / ATM** — atmosphere / sky
+  * **SKY** — atmosphere / sky
+  * **ATM** — legacy atmosphere (predecessor of SKY)
 * **Battlezone** (original) and **BZ98R**
   * **TRN** — mission configuration (BZ1 / BZ98R)
   * **HGT / MAT / LGT** — zoned terrain height / material / lighting

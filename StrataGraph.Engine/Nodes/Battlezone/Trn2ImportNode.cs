@@ -69,7 +69,7 @@ public sealed class Trn2ImportNode : Node
     }
 }
 
-/// <summary>The "battlezone.trn.import" node type: reads a Battlezone <c>.TRN</c> configuration file.</summary>
+/// <summary>The "battlezone.trn2.import" node type: reads a Battlezone <c>.TRN</c> configuration file.</summary>
 [NodeExport]
 public sealed class Trn2ImportNodeType : NodeType
 {

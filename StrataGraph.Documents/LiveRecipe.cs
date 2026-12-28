@@ -13,7 +13,7 @@ public sealed record LiveRecipe(string Workflow, Guid[] Sources)
     private static readonly Lazy<NodeRegistry> Registry = new(() => new NodeRegistry(
         StandardNodes.Create().All.Where(t => t.Id.Split('.')[0] is
             "math" or "cast" or "compare" or "logic" or "null" or "value" or "extents" or
-            "bool" or "split" or "compose" or "pack" || t.Id is "field.quantize" or "document.field" or "meta.output")));
+            "bool" or "split" or "compose" or "pack" or "flow" || t.Id is "field.quantize" or "document.field" or "meta.output")));
 
     private Graph Read()
     {

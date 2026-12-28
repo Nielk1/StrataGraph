@@ -6,8 +6,10 @@ using StrataGraph.Engine.Types;
 namespace StrataGraph.Engine.Nodes.Battlezone;
 
 /// <summary>
-/// Reads a Battlezone II / BZCC atmosphere file (<c>.SKY</c>, or the legacy BZ2 <c>.ATM</c>) and exposes
-/// its chunk data as typed outputs. The file's last-write time/length participate in the cache stamp.
+/// Reads a Battlezone II / BZCC chunked atmosphere file (<c>.SKY</c>) and exposes its chunk data as
+/// typed outputs. The file's last-write time/length participate in the cache stamp. The legacy BZ2
+/// <c>.ATM</c> format is a separate container parsed by <see cref="Bz2AtmFile.AtmFile"/> and is not
+/// accepted here.
 /// </summary>
 public sealed class SkyImportNode : Node
 {
@@ -107,12 +109,12 @@ public sealed class SkyImportNodeType : NodeType
     public SkyImportNodeType() : base("battlezone.sky.import") { }
 
     public override string Name => "BZ2/BZCC SKY Import";
-    public override string? Description => "Reads a Battlezone II / BZCC atmosphere (.SKY, or legacy .ATM) file from disk.";
+    public override string? Description => "Reads a Battlezone II / BZCC atmosphere (.SKY) file from disk.";
     public override string Group => "Battlezone";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = false, Filter = "SKY files (*.sky)|*.sky|ATM files (*.atm)|*.atm|All files (*.*)|*.*" }, "Path to the .SKY (or .ATM) file."),
+        new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = false, Filter = "SKY files (*.sky)|*.sky|All files (*.*)|*.*" }, "Path to the .SKY file."),
         PortSpec.Any("stream", "An alternative to 'path': a stream of SKY bytes (e.g. from a Standard In source)."),
     };
 

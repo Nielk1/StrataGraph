@@ -148,7 +148,19 @@ Use **StrataGraph.exe → Workflows** and load **Create noise with live offset**
 
 You can branch from one output or combine several same-size grids and chain the results. Each named 2D output forms a boundary. To get two independent editable results, wire each result from its upstream calculation without feeding the first named Output into the second. **Duplicate as editable field** takes a fixed snapshot with no runtime settings or source dependencies. Choosing **Add as read-only reference** imports frozen snapshots.
 
-The document saves a compact recipe for direct quantization. More general chains retain the calculation between output boundaries and the globals used by that calculation. Supported operations include math, comparison, logic, conversion, null handling, extents, quantization, value, vector and packing nodes. Results must keep their sample type and the first source's 2D dimensions. Use pinned simple globals for parameters, and feed each grid through a named Output before combining it. File access, streams, boxed workflows and plugin nodes are excluded from saved live calculations. The importer can still use files upstream of a named Output. Live updates use whole-grid evaluation and can take time for large maps.
+The document saves a compact recipe for direct quantization. More general chains retain the calculation between output boundaries and the globals used by that calculation. Supported operations include math, comparison, logic, branching, conversion, null handling, extents, quantization, value, vector and packing nodes. Results must keep their sample type and the first source's 2D dimensions. Use pinned simple globals for parameters, and feed each grid through a named Output before combining it. File access, streams, boxed workflows and plugin nodes are excluded from saved live calculations. The importer can still use files upstream of a named Output. Live updates use whole-grid evaluation and can take time for large maps.
+
+### Comparing and branching
+
+The **Compare** group holds the tests: **Equal**, **Not Equal**, **Less Than**, **Less or Equal**, **Greater Than**, **Greater or Equal**, **Between** and **In Range**. Each takes two operands of any numeric type at any rank — a scalar, an array or a field — and answers with a boolean at the inputs' rank, a scalar broadcasting to the other operand's shape. **Between** and **In Range** take a lower and an upper bound, both inclusive; a bound may be typed inline or wired like any other input. **Not In Range** reports the complement.
+
+The **Flow** group acts on those answers:
+
+- **Branch** routes a value by a test, re-emitting the chosen candidate on `value` and both candidates on `true`/`false`. Its test may be a single boolean or a mask: a mask selects element by element.
+- **Switch** chooses element by element from `whenTrue`/`whenFalse` using a boolean mask. A scalar mask picks one whole operand; a mask of the operands' rank picks per element.
+- **In Range** and **Not In Range** turn a numeric band into a mask.
+
+A band whose minimum is above its maximum selects nothing, so the node reports it rather than answering silently. An unconnected or null condition is *not* treated as false: nothing has decided yet, so no value is selected and the node reports it in blue instead of quietly taking one branch. Feed the candidates through **Coalesce** to choose whichever branch actually has data.
 
 ## Authoring a workflow
 
