@@ -129,6 +129,24 @@ public static class NodeRegistration
     }
 
     /// <summary>
+    /// Adds <paramref name="type"/> (and, recursively, its element and generic-argument types — a
+    /// <c>T[,]</c> port contributes both <c>T[,]</c> and <c>T</c>, and a generic <c>G&lt;A,B&gt;</c>
+    /// contributes its arguments) to <paramref name="set"/>. Any-typed (<c>object</c>) ports contribute
+    /// nothing. Shared by the registration fixed-point loop and the editor's global-type scan, so both
+    /// see the same flattened view of a type.
+    /// </summary>
+    public static void FlattenTypes(HashSet<Type> set, Type? type)
+    {
+        if (type is null || type == typeof(object) || type.IsGenericTypeDefinition || type.IsGenericParameter) return;
+        set.Add(type);
+        var element = type.GetElementType();
+        if (element is not null && element != typeof(object)) FlattenTypes(set, element);
+        if (type.IsGenericType)
+            foreach (var arg in type.GetGenericArguments())
+                FlattenTypes(set, arg);
+    }
+
+    /// <summary>
     /// The data types in use on the registered nodes' input and output ports, each ordered for
     /// determinism. A <c>T[,]</c> port contributes both <c>T[,]</c> and <c>T</c>; a generic
     /// <c>G&lt;A,B&gt;</c> contributes its arguments. Any-typed (<c>object</c>) ports contribute nothing.
@@ -139,22 +157,12 @@ public static class NodeRegistration
         var outputs = new HashSet<Type>();
         foreach (var nodeType in registry.All)
         {
-            foreach (var spec in nodeType.Inputs) Flatten(inputs, spec.DataType);
-            foreach (var spec in nodeType.Outputs) Flatten(outputs, spec.DataType);
+            foreach (var spec in nodeType.Inputs) FlattenTypes(inputs, spec.DataType);
+            foreach (var spec in nodeType.Outputs) FlattenTypes(outputs, spec.DataType);
         }
         return (
             inputs.OrderBy(t => t.FullName, StringComparer.Ordinal).ToArray(),
             outputs.OrderBy(t => t.FullName, StringComparer.Ordinal).ToArray());
     }
 
-    private static void Flatten(HashSet<Type> set, Type? type)
-    {
-        if (type is null || type == typeof(object) || type.IsGenericTypeDefinition || type.IsGenericParameter) return;
-        set.Add(type);
-        var element = type.GetElementType();
-        if (element is not null && element != typeof(object)) Flatten(set, element);
-        if (type.IsGenericType)
-            foreach (var arg in type.GetGenericArguments())
-                Flatten(set, arg);
-    }
 }

@@ -53,6 +53,7 @@ public class EditorViewModel : INotifyPropertyChanged
         _observable = new ObservableGraph(_graph);
         _evaluator = new GraphEvaluator(_graph);
         _observable.PropertyChanged += OnObservablePropertyChanged;
+        _observable.Nodes.CollectionChanged += OnObservableNodesChanged;
         // No automatic evaluation: connecting, rewiring, or committing a parameter never runs the
         // graph. The workflow only evaluates when the user explicitly runs it (Run / F5).
 
@@ -242,13 +243,16 @@ public class EditorViewModel : INotifyPropertyChanged
     private void SetGraph(Graph graph)
     {
         _observable.PropertyChanged -= OnObservablePropertyChanged;
+        _observable.Nodes.CollectionChanged -= OnObservableNodesChanged;
         _graph = graph;
         OnPropertyChanged(nameof(Category));
         _observable = new ObservableGraph(graph);
         _observable.PropertyChanged += OnObservablePropertyChanged;
+        _observable.Nodes.CollectionChanged += OnObservableNodesChanged;
         _evaluator = new GraphEvaluator(graph);
         _addCounter = 0;
         ReloadGlobals();
+        RefreshGlobalTypeOptions();
         OnPropertyChanged(nameof(Observable));
         UpdateSelection();
         CommandManager.InvalidateRequerySuggested();
@@ -726,6 +730,14 @@ public class EditorViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
+    /// <summary>
+    /// Rebuilds the global type combo whenever the graph's node set changes: a node added or removed
+    /// may introduce (or retire) an input-plug type the combo should offer. Kept in sync with the
+    /// current <see cref="_observable"/> in <see cref="SetGraph"/>.
+    /// </summary>
+    private void OnObservableNodesChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        => RefreshGlobalTypeOptions();
+
     private void UpdateSelection()
     {
         if (_observable.SelectedNode is { } node)
@@ -896,7 +908,7 @@ public class EditorViewModel : INotifyPropertyChanged
                     .DistinctBy(e=>(e.IsDirectory,e.IsSave,e.Filter)).ToArray();
                 if (pickers.Length == 1) g.Editor = pickers[0];
             }
-            _globals.Add(new GlobalEntry(g));
+            _globals.Add(new GlobalEntry(g, GlobalTypeOptions));
         }
         CommandManager.InvalidateRequerySuggested();
     }
@@ -918,7 +930,7 @@ public class EditorViewModel : INotifyPropertyChanged
             Status = "Add global failed: " + ex.GetBaseException().Message;
             return;
         }
-        _globals.Add(new GlobalEntry(variable));
+        _globals.Add(new GlobalEntry(variable, GlobalTypeOptions));
         Status = $"Added global '{variable.Name}' — pin a node input to it from the Selected tab.";
         CommandManager.InvalidateRequerySuggested();
     }
@@ -966,18 +978,64 @@ public class EditorViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// The data types a global can be switched between from the work panel's type combo. Chosen to
-    /// cover what a workflow input realistically is (text, numbers, bool, an enum); the engine itself
-    /// accepts any Type, so nothing here is a hard limit. Shared by every global row.
+    /// The data types a global can be switched between from the work panel's type combo. Built the same
+    /// way the Value-node family is: the types in use on the current graph's <b>input</b> plugs
+    /// (<see cref="Graph.InputPlugTypes"/>) that support inline editing
+    /// (<see cref="ValueNodeRegistration.CanProvideEditor"/> — the same editor-support list
+    /// <see cref="ValueEditors.EditorFor"/> covers), de-duplicated, with the core primitives (text,
+    /// Int32, Float64, Bool) always pinned at the top and enums sorted last by name. Recomputed when
+    /// the graph is swapped (<see cref="SetGraph"/>) or nodes are added/removed, so a global can always
+    /// be switched to any type its graph's nodes consume. Shared by every global row.
     /// </summary>
-    public static IReadOnlyList<GlobalEntryTypeOption> GlobalTypeOptions { get; } = new GlobalEntryTypeOption[]
+    public IReadOnlyList<GlobalEntryTypeOption> GlobalTypeOptions => _globalTypeOptions;
+    private IReadOnlyList<GlobalEntryTypeOption> _globalTypeOptions = BuildGlobalTypeOptions(Array.Empty<Type>());
+
+    private static IReadOnlyList<GlobalEntryTypeOption> BuildGlobalTypeOptions(IEnumerable<Type> inputPlugTypes)
     {
-        new("string", typeof(string), "Text"),
-        new("int", typeof(int), "Int32"),
-        new("float64", typeof(double), "Float64"),
-        new("bool", typeof(bool), "Bool"),
-        new("enum:UVMode", typeof(StrataGraph.Engine.Types.UVMode), "Enum (UV mode)"),
+        // The editor-supporting subset of the graph's input-plug types, de-duplicated by Type;
+        // enums sort last (by name) so the combo stays stable as the graph grows.
+        var scanned = inputPlugTypes
+            .Where(ValueNodeRegistration.CanProvideEditor)
+            .Distinct()
+            .Select(t => new GlobalEntryTypeOption("plug." + TypeDisplay.Name(t), t, TypeDisplay.Name(t)))
+            .OrderByDescending(o => o.Type.IsEnum)
+            .ThenBy(o => o.Label, StringComparer.Ordinal)
+            .ToArray();
+
+        // Core primitives first (they are what a workflow input realistically is), then any
+        // editor-supporting type the graph's nodes introduce that is not already covered.
+        var result = new List<GlobalEntryTypeOption>(CoreGlobalTypes.Length + scanned.Length);
+        foreach (var (id, type, label) in CoreGlobalTypes)
+            result.Add(new GlobalEntryTypeOption(id, type, label));
+        foreach (var option in scanned)
+            if (!result.Any(o => o.Type == option.Type))
+                result.Add(option);
+        return result;
+    }
+
+    private static readonly (string Id, Type Type, string Label)[] CoreGlobalTypes =
+    {
+        ("string", typeof(string), "Text"),
+        ("int", typeof(int), "Int32"),
+        ("float64", typeof(double), "Float64"),
+        ("bool", typeof(bool), "Bool"),
     };
+
+    /// <summary>
+    /// Rebuilds <see cref="GlobalTypeOptions"/> from the current graph's input-plug types and notifies
+    /// the view. Called when the graph is swapped (<see cref="SetGraph"/>) and whenever the node set
+    /// changes (<see cref="OnObservableNodesChanged"/>), so the combo always offers the types the
+    /// graph's nodes actually consume.
+    /// </summary>
+    private void RefreshGlobalTypeOptions()
+    {
+        var next = BuildGlobalTypeOptions(_graph.InputPlugTypes());
+        if (ReferenceEquals(_globalTypeOptions, next)) return;
+        _globalTypeOptions = next;
+        foreach (var entry in _globals)
+            entry.UpdateTypeOptions(next);
+        OnPropertyChanged(nameof(GlobalTypeOptions));
+    }
 
     /// <summary>Changes a global's data type: its value is re-coerced and its editor reset to the new type's default.</summary>
     private void SetGlobalType(GlobalEntry? entry, Type? type)
@@ -1058,7 +1116,7 @@ public class EditorViewModel : INotifyPropertyChanged
         if (_graph.Globals.All(x => !string.Equals(x.Name, g.Name, StringComparison.OrdinalIgnoreCase)))
         {
             _graph.AddGlobal(g);
-            _globals.Add(new GlobalEntry(g));
+            _globals.Add(new GlobalEntry(g, GlobalTypeOptions));
         }
         node.SetValue(pe.ParamName, new GlobalReference(g.Name));
         Status = $"'{pe.ParamName}' pinned to global '{g.Name}'.";
@@ -1081,7 +1139,7 @@ public class EditorViewModel : INotifyPropertyChanged
         {
             existing = new GlobalVariable { Name = trimmed, DataType = type, Value = initial, Editor = spec?.Editor };
             _graph.AddGlobal(existing);
-            _globals.Add(new GlobalEntry(existing));
+            _globals.Add(new GlobalEntry(existing, GlobalTypeOptions));
         }
         node.SetValue(paramName, new GlobalReference(existing.Name));
         Status = $"'{paramName}' pinned to global '{existing.Name}'.";
@@ -1322,10 +1380,12 @@ public sealed class GlobalEntry : IValueEditorHost
     private bool _isSave;
     private bool _isDirectory;
     private GlobalEntryTypeOption? _selectedTypeOption;
+    private IReadOnlyList<GlobalEntryTypeOption> _typeOptions;
 
-    public GlobalEntry(GlobalVariable variable)
+    public GlobalEntry(GlobalVariable variable, IReadOnlyList<GlobalEntryTypeOption> typeOptions)
     {
         Variable = variable ?? throw new ArgumentNullException(nameof(variable));
+        _typeOptions = typeOptions ?? throw new ArgumentNullException(nameof(typeOptions));
         _name = variable.Name;
         RebuildFromVariable();
     }
@@ -1341,7 +1401,7 @@ public sealed class GlobalEntry : IValueEditorHost
         _canBrowse = editor is FilePathEditor;
         _isSave = (editor as FilePathEditor)?.IsSave ?? false;
         _isDirectory = (editor as FilePathEditor)?.IsDirectory ?? false;
-        _selectedTypeOption = EditorViewModel.GlobalTypeOptions.FirstOrDefault(o => o.Type == Variable.DataType);
+        _selectedTypeOption = _typeOptions.FirstOrDefault(o => o.Type == Variable.DataType);
         OnPropertyChanged(nameof(SelectedTypeOption));
 
         if (Variable.DataType.IsEnum && editor is EnumEditor)
@@ -1376,6 +1436,20 @@ public sealed class GlobalEntry : IValueEditorHost
         OnPropertyChanged(nameof(IsSave));
         OnPropertyChanged(nameof(IsDirectory));
         OnPropertyChanged(nameof(TypeName));
+    }
+
+    /// <summary>
+    /// Points this row's type combo at a freshly rebuilt options list (the editor's
+    /// <see cref="EditorViewModel.GlobalTypeOptions"/> is rebuilt when the graph's node set changes),
+    /// then re-resolves the selected option against the new list. Called for every row on refresh, so a
+    /// row never keeps a stale list whose options no longer match its variable's type.
+    /// </summary>
+    public void UpdateTypeOptions(IReadOnlyList<GlobalEntryTypeOption> typeOptions)
+    {
+        if (ReferenceEquals(_typeOptions, typeOptions)) return;
+        _typeOptions = typeOptions;
+        _selectedTypeOption = _typeOptions.FirstOrDefault(o => o.Type == Variable.DataType);
+        OnPropertyChanged(nameof(SelectedTypeOption));
     }
 
     public GlobalVariable Variable { get; }

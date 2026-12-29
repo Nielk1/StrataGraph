@@ -150,6 +150,23 @@ public sealed class Graph
     }
 
     /// <summary>
+    /// The data types in use on this graph's nodes' <b>input</b> plugs — the exact set the editor's
+    /// global-type combo offers (filtered to editor-supporting types by the caller). Flattened the same
+    /// way the node-registration fixed-point loop sees port types (a <c>T[,]</c> port contributes both
+    /// <c>T[,]</c> and <c>T</c>; a generic <c>G&lt;A,B&gt;</c> contributes its arguments; any-typed
+    /// (<c>object</c>) ports contribute nothing), so a global can always carry every type its nodes
+    /// consume.
+    /// </summary>
+    public IReadOnlyList<Type> InputPlugTypes()
+    {
+        var types = new HashSet<Type>();
+        foreach (var node in Nodes)
+            foreach (var spec in node.Type.Inputs)
+                NodeRegistration.FlattenTypes(types, spec.DataType);
+        return types.OrderBy(t => t.FullName, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
     /// Connects <paramref name="source"/> to <paramref name="target"/>.
     /// Rejects type mismatches and cycles; replaces any existing connection feeding the target.
     /// </summary>

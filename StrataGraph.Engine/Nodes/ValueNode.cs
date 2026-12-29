@@ -54,17 +54,36 @@ public sealed class ValueNodeType<T> : NodeType
 /// </summary>
 public static class ValueNodeRegistration
 {
-    /// <summary>The stable id for a value-able type ("value." + qualifier), or null when the type is not offered as a value node.</summary>
-    public static string? IdFor(Type type) => type switch
+    /// <summary>
+    /// Whether values of <paramref name="type"/> can be edited inline — i.e. the type is string, bool,
+    /// an integral/float scalar, or an enum (the exact set the Value-node family covers, and the set a
+    /// global can carry through <see cref="StrataGraph.Engine.Core.ValueEditors"/>). The editor's
+    /// global-type combo offers exactly these types, so the two lists can never drift apart.
+    /// </summary>
+    public static bool CanProvideEditor(Type? type)
     {
-        _ when type == typeof(string) => "value.string",
-        _ when type == typeof(bool) => "value.bool",
-        _ when type == typeof(int) => "value.int",
-        _ when type == typeof(float) => "value.float",
-        _ when type == typeof(double) => "value.double",
-        _ when type.IsEnum => "value." + type.Name.ToLowerInvariant(),
-        _ => null,
-    };
+        if (type is null) return false;
+        if (type == typeof(string) || type == typeof(bool)) return true;
+        if (type.IsEnum) return true;
+        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
+            || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte)
+            || type == typeof(float) || type == typeof(double) || type == typeof(decimal) || type == typeof(char))
+            return true;
+        return false;
+    }
+
+    /// <summary>The stable id for a value-able type ("value." + qualifier), or null when the type is not offered as a value node.</summary>
+    public static string? IdFor(Type type) => !CanProvideEditor(type)
+        ? null
+        : type switch
+        {
+            _ when type == typeof(string) => "value.string",
+            _ when type == typeof(bool) => "value.bool",
+            _ when type == typeof(int) => "value.int",
+            _ when type == typeof(float) => "value.float",
+            _ when type == typeof(double) => "value.double",
+            _ => "value." + type.Name.ToLowerInvariant(),
+        };
 
     [NodeRegistration]
     public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
