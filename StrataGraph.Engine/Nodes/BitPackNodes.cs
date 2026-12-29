@@ -1,5 +1,4 @@
 ﻿using System.Numerics;
-using System.Reflection;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Types;
@@ -22,23 +21,14 @@ internal static class BitPack
     /// when it is an unsigned integer with a finite value space, so the family tracks the types rather than a
     /// hard-coded width list.
     /// </summary>
-    public static IEnumerable<(Type type, int bits)> PackableUnsignedInts()
+    public static IEnumerable<(Type type, int bits)> PackableUnsignedInts(IEnumerable<Type> candidates)
     {
-        foreach (var type in CandidateUnsignedInts())
+        foreach (var type in ScalarTypes.BuiltIns.Concat(candidates).Distinct().Where(ScalarTypes.IsNumber))
         {
             var bits = BitCount(type);
             if (bits is > 0 and <= 64)
                 yield return (type, bits);
         }
-    }
-
-    private static IEnumerable<Type> CandidateUnsignedInts()
-    {
-        yield return typeof(UInt4);
-        yield return typeof(byte);
-        yield return typeof(ushort);
-        yield return typeof(uint);
-        yield return typeof(ulong);
     }
 
     /// <summary>
@@ -55,10 +45,10 @@ internal static class BitPack
     {
         if (type is null) throw new ArgumentNullException(nameof(type));
         if (!type.IsValueType) return 0;
-        if (!ImplementsGenericInterface(type, typeof(INumber<>))) return 0;      // a number type at all
+        if (!ScalarTypes.IsNumber(type)) return 0;      // a number type at all
 
-        object? min = GetStatic(type, "MinValue");
-        object? max = GetStatic(type, "MaxValue");
+        object? min = NumberMinMax.GetBound(type, "MinValue");
+        object? max = NumberMinMax.GetBound(type, "MaxValue");
         if (min is null || max is null) return 0;
 
         if (!IsNonNegative(min, out ulong low) || low != 0) return 0;
@@ -68,15 +58,6 @@ internal static class BitPack
         ulong count = high + 1;
         return count > 0 && (count & (count - 1)) == 0 ? 63 - BitOperations.LeadingZeroCount(count) : 0;
     }
-
-    private static bool ImplementsGenericInterface(Type type, Type interfaceDefinition)
-        => type.GetInterfaces().Any(iface =>
-            iface.IsGenericType
-            && iface.GetGenericTypeDefinition() == interfaceDefinition
-            && iface.GetGenericArguments()[0] == type);
-
-    private static object? GetStatic(Type type, string name)
-        => type.GetField(name, BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
 
     private static bool IsNonNegative(object value, out ulong result)
     {
@@ -294,15 +275,7 @@ internal static class BitPack
     }
 
     /// <summary>Builds the target value from a packed unsigned integer (which fits the target's bit width).</summary>
-    private static object MakeValue(ulong value, Type target)
-    {
-        if (target == typeof(UInt4)) return new UInt4((byte)value);
-        if (target == typeof(byte)) return (byte)value;
-        if (target == typeof(ushort)) return (ushort)value;
-        if (target == typeof(uint)) return (uint)value;
-        if (target == typeof(ulong)) return value;
-        throw new ArgumentException($"Cannot pack values into {target.Name}.", nameof(target));
-    }
+    private static object MakeValue(ulong value, Type target) => ScalarTypes.ConvertNumber(value, target);
 }
 
 /// <summary>
@@ -437,9 +410,9 @@ public static class BitPackNodeRegistration
     [NodeRegistration]
     public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
     {
-        foreach (var (type, bits) in BitPack.PackableUnsignedInts())
+        foreach (var (type, bits) in BitPack.PackableUnsignedInts(inputTypes.Concat(outputTypes)))
         {
-            var baseName = TypeDisplay.Name(type).ToLowerInvariant();
+            var baseName = TypeDisplay.Id(type);
             // "Bit Pack {type}" - the valueIndex:bitWidth pattern.
             var pack = new BitPackNodeType($"pack.{baseName}", type, bits, bitstring: false);
             if (!existingIds.Contains(pack.Id)) yield return pack;

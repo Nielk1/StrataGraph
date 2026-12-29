@@ -8,40 +8,16 @@ namespace StrataGraph.Engine.Nodes;
 /// Element-wise conversion between scalar element types (via <see cref="IConvertible"/>, so the
 /// engine's <see cref="UInt4"/> works too). A value that does not fit the target type raises an
 /// <see cref="OverflowException"/> (mapped to a <see cref="NodeConfigurationException"/> by the node).
-/// A converter table (rather than a long typeof-switch) keeps this independent of compiler
-/// switch-lowering quirks and makes adding element types a one-line change.
 /// </summary>
 internal static class CastConvert
 {
-    private static readonly Dictionary<Type, Func<IConvertible, object>> Converters = new()
-    {
-        [typeof(sbyte)] = c => c.ToSByte(null),
-        [typeof(byte)] = c => c.ToByte(null),
-        [typeof(short)] = c => c.ToInt16(null),
-        [typeof(int)] = c => c.ToInt32(null),
-        [typeof(uint)] = c => c.ToUInt32(null),
-        [typeof(float)] = c => c.ToSingle(null),
-        [typeof(double)] = c => c.ToDouble(null),
-        [typeof(UInt4)] = c => new UInt4((byte)c.ToByte(null)),
-    };
+    public static bool Supports(Type to) => ScalarTypes.IsNumber(to);
 
-    /// <summary>True when the engine table has a converter for the target element type.</summary>
-    public static bool Supports(Type to) => Converters.ContainsKey(to);
-
-    /// <summary>
-    /// Converts via the engine table when <paramref name="to"/> is one of the table's element types
-    /// (this is how <see cref="UInt4"/> — a custom struct the BCL's <c>Convert.ChangeType</c> cannot
-    /// target — stays reachable); reports false otherwise so the caller can fall back.
-    /// </summary>
     public static bool TryElement(IConvertible value, Type to, out object result)
     {
-        if (Converters.TryGetValue(to, out var convert))
-        {
-            result = convert(value);
-            return true;
-        }
-        result = default!;
-        return false;
+        if (!Supports(to)) { result = default!; return false; }
+        result = ScalarTypes.ConvertNumber(value, to);
+        return true;
     }
 
     public static object Element(object value, Type to)
@@ -170,13 +146,13 @@ public static class CastNodeTypes
     public static NodeType For(Type to)
     {
         if (to is null) throw new ArgumentNullException(nameof(to));
-        return new CastNodeType($"cast.{TypeDisplay.Name(to).ToLowerInvariant()}", to);
+        return new CastNodeType($"cast.{TypeDisplay.Id(to)}", to);
     }
 }
 
 /// <summary>
 /// The node-registration factory for Cast nodes: a "To X" cast is emitted for every in-use element type
-/// the engine's converter table can target (see <see cref="NodeRegistrationAttribute"/>).
+/// with the required numeric capabilities (see <see cref="NodeRegistrationAttribute"/>).
 /// </summary>
 public static class CastNodeRegistration
 {

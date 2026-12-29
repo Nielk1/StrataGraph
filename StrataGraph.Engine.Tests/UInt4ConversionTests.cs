@@ -68,7 +68,7 @@ public class UInt4ConversionTests
 
     [Fact]
     public void ValueConvert_OutOfRange_UInt4_Throws()
-        => Assert.Throws<ArgumentOutOfRangeException>(() => ValueConvert.Change("99", typeof(UInt4)));
+        => Assert.Throws<OverflowException>(() => ValueConvert.Change("99", typeof(UInt4)));
 
     [Fact]
     public void ValueConvert_Array_To_UInt4_ElementWise()

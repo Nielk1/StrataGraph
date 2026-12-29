@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Types;
 using RGB = StrataGraph.Engine.Types.Vector3D<byte>;
 
@@ -200,7 +201,6 @@ public static class Samples
     public static double Number(object value) => value switch
     {
         RGB c => .2126 * c.X + .7152 * c.Y + .0722 * c.Z,
-        UInt4 u => u.Value,
         _ => Convert.ToDouble(value, CultureInfo.InvariantCulture)
     };
     public static object Parse(Type type, string text)
@@ -212,7 +212,6 @@ public static class Samples
             if (bytes.Length != 3) throw new FormatException("Use #RRGGBB.");
             return new RGB(bytes[0], bytes[1], bytes[2]);
         }
-        if (type == typeof(UInt4)) return new UInt4(byte.Parse(text, CultureInfo.InvariantCulture));
         if (type == typeof(bool)) return text switch { "1" => true, "0" => false, _ => bool.Parse(text) };
         if (type.IsEnum)
         {
@@ -220,7 +219,7 @@ public static class Samples
             if (!Enum.IsDefined(type, e)) throw new FormatException("Choose a defined enum value.");
             return e;
         }
-        var result = Convert.ChangeType(text, type, CultureInfo.InvariantCulture)!;
+        var result = ValueConvert.Change(text, type)!;
         if (!double.IsFinite(Number(result))) throw new FormatException("Enter a finite value.");
         return result;
     }
@@ -228,11 +227,7 @@ public static class Samples
     public static object ConvertNumber(Type type, double value)
     {
         if (!double.IsFinite(value)) throw new ArithmeticException("Non-finite brush value.");
-        if (type == typeof(UInt4)) return new UInt4((byte)Math.Clamp(Math.Round(value), 0, 15));
-        if (type == typeof(float)) return (float)Math.Clamp(value, float.MinValue, float.MaxValue);
-        if (type == typeof(double)) return value;
-        double min = Number(type.GetField("MinValue")!.GetValue(null)!);
-        double max = Number(type.GetField("MaxValue")!.GetValue(null)!);
-        return Convert.ChangeType(Math.Clamp(value, min, max), type, CultureInfo.InvariantCulture);
+        var (min, max) = NumberMinMax.DoubleRange(type);
+        return ValueConvert.Change(Math.Clamp(value, min, max), type)!;
     }
 }

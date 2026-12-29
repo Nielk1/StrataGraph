@@ -61,7 +61,7 @@ public static class TestGraphs
     {
         var graph = new Graph();
         var registry = StandardNodes.Create();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", initialValue);
         var body = bodyOverride ?? ((ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["out"] = ctx.GetInput<int>("in") * 2 }));

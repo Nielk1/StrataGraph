@@ -20,7 +20,7 @@ public partial class EditorWindow : Window
     private Field? _active;
     private Field Active => _active ?? throw new InvalidOperationException("Select a field first.");
     private Graph? _graph;
-    private readonly Dictionary<GlobalVariable,TextBox> _parameters = [];
+    private readonly List<Action> _parameters = [];
     private CancellationTokenSource? _cancel;
     private BrushStroke? _stroke;
     private (int X,int Y)? _start, _last;
@@ -136,7 +136,7 @@ public partial class EditorWindow : Window
             "rgb24" => "Enter #RRGGBB.", "u4" => "Material index 0–15.", "u8" => "Byte range 0–255.",
             _ => "Raise and Lower use the absolute amount."
         };
-        DescriptorText.Text = $"{f.Width} × {f.Height}   ·   {spec.Format}   ·   {spec.Domain.Name}\n{spec.Semantic}" +
+        DescriptorText.Text = $"{f.Width} × {f.Height}   ·   {TypeDisplay.Name(f.ElementType)}   ·   {spec.Domain.Name}\n{spec.Semantic}" +
             (spec.Derived is { } q ? $"\n{q.Levels} levels from {q.Minimum}, step {q.Step}" : "");
         Replace.IsEnabled = _doc.Fields.Any(t => _doc.CanReplace(f,t));
         PropertiesButton.Visibility = f.Live && f.Parameters.Length>0 ? Visibility.Visible : Visibility.Collapsed;
@@ -426,19 +426,15 @@ public partial class EditorWindow : Window
         Parameters.Children.Clear();
         foreach (var global in graph.Globals)
         {
-            var box = new TextBox { Text = Convert.ToString(global.Value,CultureInfo.InvariantCulture) ?? "" };
-            _parameters.Add(global,box);
-            Parameters.Children.Add(new TextBlock { Text = $"{global.Name} · {global.DataType.Name}", Margin = new Thickness(4) });
-            Parameters.Children.Add(box);
+            Parameters.Children.Add(new TextBlock { Text = $"{global.Name} · {TypeDisplay.Name(global.DataType)}", Margin = new Thickness(4) });
+            Parameters.Children.Add(WorkflowDialog.GlobalInput(this,global,_parameters,message=>Status.Text=message));
         }
         Status.Text = "Workflow loaded. Review its inputs before running.";
     }
     private void CancelClick(object sender,RoutedEventArgs e) => _cancel?.Cancel();
     private void ReadParameters()
     {
-        foreach (var (variable,box) in _parameters)
-            if (variable.Value != null || box.Text.Length != 0)
-                variable.Value = WorkflowPlan.Parse(variable.DataType,box.Text);
+        foreach (var apply in _parameters) apply();
     }
     private void Stamp((int X,int Y) p)
     {

@@ -15,7 +15,7 @@
     },
     {
       "Name": "MetersPerGrid",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "0",
       "Editor": {
         "Kind": "number",
@@ -25,7 +25,7 @@
     },
     {
       "Name": "HeightGranularity",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "0",
       "Editor": {
         "Kind": "number",
@@ -49,7 +49,7 @@
     },
     {
       "Id": "n3",
-      "Type": "value.int",
+      "Type": "value.int32",
       "X": 91.755974,
       "Y": -443.04285,
       "Width": 200,
@@ -87,7 +87,7 @@
     },
     {
       "Id": "n6",
-      "Type": "value.float",
+      "Type": "value.float32",
       "X": 90.65918,
       "Y": -323.79535,
       "Width": 200,
@@ -101,7 +101,7 @@
     },
     {
       "Id": "n7",
-      "Type": "value.float",
+      "Type": "value.float32",
       "X": 89.560326,
       "Y": -45.626038,
       "Width": 200,
@@ -110,12 +110,12 @@
       "CustomName": "Const 10",
       "HideUnconnectedPorts": true,
       "Params": {
-        "value": "0"
+        "value": "10"
       }
     },
     {
       "Id": "n1",
-      "Type": "value.float",
+      "Type": "value.float32",
       "X": -239.91039,
       "Y": 27.709183,
       "Width": 200,
@@ -129,7 +129,7 @@
     },
     {
       "Id": "n8",
-      "Type": "value.float",
+      "Type": "value.float32",
       "X": -235.99007,
       "Y": -247.32921,
       "Width": 200,
@@ -143,7 +143,7 @@
     },
     {
       "Id": "n9",
-      "Type": "value.int",
+      "Type": "value.int32",
       "X": -241.50589,
       "Y": -528.2056,
       "Width": 200,

@@ -6,7 +6,12 @@ namespace StrataGraph.Engine.Core;
 /// type (e.g. string) can be edited as plain text, a file path, a color, and so on. The engine only
 /// carries the descriptor; the editor UI maps each concrete type to a control.
 /// </summary>
-public interface IValueEditor { }
+public interface IValueEditor
+{
+    // Specialized editors may refine their identity for options that affect editing.
+    string VariantId => TypeDisplay.Id(GetType());
+    string Label => GetType().Name;
+}
 
 /// <summary>A plain text field.</summary>
 public sealed class TextEditor : IValueEditor { }
@@ -34,6 +39,39 @@ public sealed class FilePathEditor : IValueEditor
 
     /// <summary>Optional file-type filter (e.g. "TER files (*.ter)|*.ter").</summary>
     public string? Filter { get; init; }
+
+    public string DialogFilter => string.IsNullOrWhiteSpace(Filter) || Filter == "*"
+        ? "All files (*.*)|*.*" : Filter;
+
+    // IDs follow the patterns, not localized dialog captions or registry scan order.
+    private string[] Patterns => DialogFilter.Split('|').Where((_, i) => i % 2 == 1)
+        .Where(p => p is not ("*" or "*.*")).ToArray();
+    public string VariantId
+    {
+        get
+        {
+            if (IsDirectory) return "directory";
+            var mode = IsSave ? "save" : "file";
+            var patterns = Patterns;
+            return patterns.Length == 0 ? mode : mode + "." + string.Join(",", patterns.Select(Uri.EscapeDataString));
+        }
+    }
+
+    internal static FilePathEditor Merge(IEnumerable<FilePathEditor> editors)
+    {
+        var files = editors.ToArray();
+        var filters = files.SelectMany(f => f.DialogFilter.Split('|').Chunk(2))
+            .Where(pair => pair.Length == 2)
+            .OrderBy(pair => pair[1] is "*" or "*.*")
+            .ThenBy(pair => pair[1], StringComparer.Ordinal)
+            .ThenBy(pair => pair[0], StringComparer.Ordinal)
+            .DistinctBy(pair => pair[1]).SelectMany(pair => pair);
+        return new FilePathEditor { IsSave = files[0].IsSave, IsDirectory = files[0].IsDirectory,
+            Filter = string.Join("|", filters) };
+    }
+
+    public string Label => IsDirectory ? "Folder" : (IsSave ? "Save" : "Open") +
+        (Patterns.Length == 0 ? " file" : " " + string.Join(", ", Patterns));
 }
 
 /// <summary>
@@ -84,6 +122,10 @@ public sealed class EditorSpec
 /// <summary>Helpers for choosing a sensible editor for a data type.</summary>
 public static class ValueEditors
 {
+    public static bool Supports(Type? type) => type != null &&
+        (type == typeof(string) || type == typeof(object) || type == typeof(bool)
+         || type == typeof(char) || type.IsEnum || ScalarTypes.IsNumber(type));
+
     /// <summary>A reasonable default editor for <paramref name="type"/> (falling back to text).</summary>
     public static IValueEditor EditorFor(Type type)
     {
@@ -91,9 +133,7 @@ public static class ValueEditors
         if (type == typeof(string)) return new TextEditor();
         if (type == typeof(bool)) return new BooleanEditor();
         if (type.IsEnum) return new EnumEditor();
-        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
-            || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte)
-            || type == typeof(float) || type == typeof(double) || type == typeof(decimal) || type == typeof(char))
+        if (ScalarTypes.IsNumber(type))
             return new NumberEditor();
         return new TextEditor();
     }

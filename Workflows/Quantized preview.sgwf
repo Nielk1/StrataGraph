@@ -10,12 +10,12 @@
     },
     {
       "Name": "Minimum",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "0"
     },
     {
       "Name": "Step",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "10"
     }
   ],

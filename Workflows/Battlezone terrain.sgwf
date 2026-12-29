@@ -8,19 +8,31 @@
       "Type": "String",
       "Value": "",
       "Editor": {
-        "Kind": "text",
+        "Kind": "file",
         "IsSave": false,
         "IsDirectory": false
       }
     },
     {
-      "Name": "Terrain",
+      "Name": "TER",
       "Type": "String",
       "Value": "",
       "Editor": {
-        "Kind": "text",
+        "Kind": "file",
         "IsSave": false,
-        "IsDirectory": false
+        "IsDirectory": false,
+        "Filter": "TER files (*.ter)|*.ter|All files (*.*)|*.*"
+      }
+    },
+    {
+      "Name": "TRN",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "IsSave": false,
+        "IsDirectory": false,
+        "Filter": "TRN files (*.trn)|*.trn|All files (*.*)|*.*"
       }
     }
   ],
@@ -35,7 +47,7 @@
       "SplitRatio": 0.37727213,
       "HideUnconnectedPorts": false,
       "Params": {
-        "path": "$Terrain"
+        "path": ""
       }
     },
     {
@@ -687,8 +699,8 @@
     {
       "Id": "outspacing",
       "Type": "meta.output",
-      "X": 1194.4271,
-      "Y": -128.07376,
+      "X": 1058.6652,
+      "Y": -125.41176,
       "Width": 245,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -707,8 +719,8 @@
     {
       "Id": "outgranularity",
       "Type": "meta.output",
-      "X": 1196.0347,
-      "Y": -37.365997,
+      "X": 1053.6177,
+      "Y": -32.041996,
       "Width": 245,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -727,20 +739,23 @@
     {
       "Id": "n1",
       "Type": "battlezone.trn2.import",
-      "X": 75.33133,
-      "Y": -66.52392,
+      "X": 72.33133,
+      "Y": -90.52392,
       "Width": 295.09875,
       "Height": 96,
       "SplitRatio": 0.29719707,
       "HideUnconnectedPorts": false,
-      "Params": {}
+      "Params": {
+        "path": "",
+        "useDefaults": "true"
+      }
     },
     {
       "Id": "n2",
       "Type": "Battlezone Combat Commander Grid Dimension Decoder",
       "Workflow": "Battlezone Combat Commander Grid Dimension Decoder",
-      "X": 588.4174,
-      "Y": -51.421833,
+      "X": 573.7764,
+      "Y": -58.07683,
       "Width": 363.0136,
       "Height": 96,
       "SplitRatio": 0.5210838,
@@ -753,15 +768,139 @@
     },
     {
       "Id": "n3",
-      "Type": "file.path",
-      "X": -788.72595,
-      "Y": -8.380975,
+      "Type": "value.string.file",
+      "X": -1280.5388,
+      "Y": -89.33749,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
       "HideUnconnectedPorts": false,
       "Params": {
-        "path": "$Map"
+        "value": "$Map"
+      }
+    },
+    {
+      "Id": "n4",
+      "Type": "string.path.changeextension",
+      "X": -1033.781,
+      "Y": -216.00195,
+      "Width": 242.32236,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": ".trn",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "extension": ".trn"
+      }
+    },
+    {
+      "Id": "n5",
+      "Type": "string.path.changeextension",
+      "X": -1025.037,
+      "Y": -0.9963222,
+      "Width": 239.57864,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": ".ter",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "extension": ".ter"
+      }
+    },
+    {
+      "Id": "n6",
+      "Type": "file.exists",
+      "X": -757.7581,
+      "Y": -235.67027,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": ""
+      }
+    },
+    {
+      "Id": "n7",
+      "Type": "file.exists",
+      "X": -751.35175,
+      "Y": -27.604816,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": ""
+      }
+    },
+    {
+      "Id": "n8",
+      "Type": "flow.branch",
+      "X": -513.50085,
+      "Y": -216.66846,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n9",
+      "Type": "flow.branch",
+      "X": -514.6099,
+      "Y": -1.674816,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n10",
+      "Type": "null.coalesce",
+      "X": -275.92496,
+      "Y": -160.11864,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n11",
+      "Type": "null.coalesce",
+      "X": -278.23404,
+      "Y": 47.202026,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.6020468,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n12",
+      "Type": "value.string.file.%2A.ter",
+      "X": -515.7454,
+      "Y": 138.3159,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$TER"
+      }
+    },
+    {
+      "Id": "n13",
+      "Type": "value.string.file.%2A.trn",
+      "X": -514.47266,
+      "Y": -74.04773,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$TRN"
       }
     }
   ],
@@ -921,6 +1060,62 @@
     {
       "From": "n2.HeightGranularity",
       "To": "outgranularity.value"
+    },
+    {
+      "From": "n3.value",
+      "To": "n4.value"
+    },
+    {
+      "From": "n3.value",
+      "To": "n5.value"
+    },
+    {
+      "From": "n5.path",
+      "To": "n7.path"
+    },
+    {
+      "From": "n4.path",
+      "To": "n6.path"
+    },
+    {
+      "From": "n6.exists",
+      "To": "n8.condition"
+    },
+    {
+      "From": "n7.exists",
+      "To": "n9.condition"
+    },
+    {
+      "From": "n5.path",
+      "To": "n9.true"
+    },
+    {
+      "From": "n4.path",
+      "To": "n8.true"
+    },
+    {
+      "From": "n10.value",
+      "To": "n1.path"
+    },
+    {
+      "From": "n11.value",
+      "To": "ter.path"
+    },
+    {
+      "From": "n13.value",
+      "To": "n10.fallback"
+    },
+    {
+      "From": "n12.value",
+      "To": "n11.fallback"
+    },
+    {
+      "From": "n8.value",
+      "To": "n10.value"
+    },
+    {
+      "From": "n9.value",
+      "To": "n11.value"
     }
   ]
 }

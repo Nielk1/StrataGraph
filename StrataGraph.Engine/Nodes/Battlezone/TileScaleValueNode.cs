@@ -122,7 +122,7 @@ public sealed class TileScaleValueNodeType : NodeType
 {
     public TileScaleValueNodeType() : base("battlezone.tilescale.float") { }
 
-    public override string Name => "TileScale to Float";
+    public override string Name => $"TileScale to {TypeDisplay.Name(typeof(float))}";
 
     public override string? Description =>
         "Converts a TileScale to its tiling scale factor as a Float32, derived from the member name (Half → 0.5, Two → 2.0, ThreeQuarters → 0.75, …). Accepts a TileScale or a TileScale array of any rank and returns the same shape.";

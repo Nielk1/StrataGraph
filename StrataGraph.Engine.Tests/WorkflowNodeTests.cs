@@ -22,7 +22,7 @@ public class WorkflowNodeTests
         var registry = Registry;
         var graph = new Graph { Name = "boxed" };
         graph.AddGlobal(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 0 });
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetPin("value", "in");
         var output = graph.AddNode(registry["meta.output"].Create());
         output.SetValue("name", outputName);

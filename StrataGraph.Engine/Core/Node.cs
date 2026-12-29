@@ -184,7 +184,7 @@ public abstract class Node
         {
             stored = ValueConvert.Change(value, spec.DataType)!;
         }
-        GetInputPort(name).Value = stored;
+        SetSlot(GetInputPort(name), stored);
         // Its value changed: the node (and everything downstream of it) no longer matches the last run's result.
         Graph?.InvalidateDownstream(this);
     }
@@ -196,7 +196,24 @@ public abstract class Node
     public void ClearPin(string name)
     {
         var spec = GetInputSpec(name);
-        GetInputPort(name).Value = spec.DefaultValue;
+        SetSlot(GetInputPort(name), spec.DefaultValue);
+        Graph?.InvalidateDownstream(this);
+    }
+
+    private void SetSlot(InputPort port, object? value)
+    {
+        var previous = port.Value;
+        port.Value = value;
+        try
+        {
+            if (value is GlobalReference pin) Graph?.RefreshGlobal(pin.Name);
+            if (previous is GlobalReference old && old.Name != port.Pin?.Name) Graph?.RefreshGlobal(old.Name);
+        }
+        catch
+        {
+            port.Value = previous;
+            throw;
+        }
     }
 
     private object? ResolvePin(PortSpec spec, GlobalReference reference)

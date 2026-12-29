@@ -53,7 +53,7 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "any" };
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 3);
         var coalesce = graph.AddNode(registry["null.coalesce"].Create());
         var isNull = graph.AddNode(registry["null.isnull"].Create());
@@ -90,7 +90,7 @@ public class WorkflowTests
     [Fact]
     public void Deserialize_UnknownNodeType_SkipsAndReports()
     {
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int" }, { "Id": "n2", "Type": "no.such.type" } ] }""";
+        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "no.such.type" } ] }""";
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
 
@@ -110,12 +110,12 @@ public class WorkflowTests
     [Fact]
     public void Deserialize_BadConnection_SkipsAndReports()
     {
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int" }, { "Id": "n2", "Type": "value.int" } ], "Connections": [ { "From": "n1.value", "To": "n2.in" } ] }""";
+        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "value.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.in" } ] }""";
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
 
-        Assert.Equal("value.int",restored["n1"].Type.Id);
-        Assert.Equal("value.int",restored["n2"].Type.Id);
+        Assert.Equal("value.int32",restored["n1"].Type.Id);
+        Assert.Equal("value.int32",restored["n2"].Type.Id);
         Assert.Empty(restored.Connections);
         Assert.Single(reported);
         Assert.Contains("n2.in", reported[0]);
@@ -182,7 +182,7 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var node = graph.AddNode(registry["value.int"].Create());
+        var node = graph.AddNode(registry["value.int32"].Create());
 
         var restored = WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(graph), StandardNodes.Create());
         Assert.Equal(200f, restored[node.Id].Width);
@@ -212,7 +212,7 @@ public class WorkflowTests
     [Fact]
     public void Deserialize_LegacyFileWithoutLayout_UsesDefaults()
     {
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int", "X": 10, "Y": 20 } ] }""";
+        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32", "X": 10, "Y": 20 } ] }""";
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
         var node = restored["n1"];
         Assert.Equal(200f, node.Width);
@@ -239,7 +239,7 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.CustomName = "My source";
         value.HideUnconnectedPorts = true;
 
@@ -257,7 +257,7 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 1);
         var math = graph.AddNode(MathNodeTypes.Add(typeof(int)).Create());
         var connection = graph.Connect(value.Output<int>("value"), math.GetPort("a") as InputPort ?? throw new InvalidOperationException("no input 'a'"));
@@ -278,7 +278,7 @@ public class WorkflowTests
     {
         // A workflow file written before waypoint support carries no "Points" arrays; the wire
         // must still load (with no waypoints) rather than fail.
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int" }, { "Id": "n2", "Type": "math.add.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.a" } ] }""";
+        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "math.add.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.a" } ] }""";
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
         Assert.Empty(reported);

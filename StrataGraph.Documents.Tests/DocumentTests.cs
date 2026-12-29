@@ -127,7 +127,10 @@ public sealed class DocumentTests : IDisposable
         }
         Assert.Single(doc.Fields);
         Assert.Equal(0f,f[66,33]);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Samples.Parse(typeof(UInt4),"16"));
+        Assert.Throws<OverflowException>(() => Samples.Parse(typeof(UInt4),"16"));
+        Assert.Equal(UInt4.MaxValue, Samples.ConvertNumber(typeof(UInt4), 17));
+        Assert.Equal(UInt4.MinValue, Samples.ConvertNumber(typeof(UInt4), -1));
+        Assert.Equal(new UInt4(7), Samples.ConvertNumber(typeof(UInt4), 6.75));
     }
 
     [Fact]

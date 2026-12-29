@@ -6,8 +6,7 @@ namespace StrataGraph.Engine.Core;
 /// <c>IConvertible.ToType</c>, which only knows the built-in TypeCodes — so
 /// <c>ChangeType("7", typeof(UInt4))</c> throws even though UInt4 implements IConvertible). Every
 /// conversion site (Node.SetValue, pin resolution, EvaluationContext input fetching, workflow loading,
-/// the editor UI) therefore goes through here: the engine's numeric converter table (which knows
-/// UInt4) is tried first, arrays are converted element-wise preserving shape, and everything else
+/// the editor UI) therefore goes through here: numeric conversions use the destination's scalar capabilities, arrays are converted element-wise preserving shape, and everything else
 /// falls back to <see cref="Convert.ChangeType"/>.
 /// </summary>
 public static class ValueConvert

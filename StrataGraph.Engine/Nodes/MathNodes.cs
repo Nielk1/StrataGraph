@@ -136,7 +136,7 @@ public sealed class UnaryMathNodeType : NodeType
 /// <summary>Creates the math node types for a declared element type (one per operation, "math.&lt;op&gt;.&lt;type&gt;").</summary>
 public static class MathNodeTypes
 {
-    private static string Seg(Type to) => TypeDisplay.Name(to).ToLowerInvariant();
+    private static string Seg(Type to) => TypeDisplay.Id(to);
     private static string Type(Type to) => TypeDisplay.Name(to);
 
     public static NodeType Add(Type to) => new BinaryMathNodeType($"math.add.{Seg(to)}", $"Add ({Type(to)})", to, MathBinaryOp.Add, "Adds two values element-wise.");
@@ -166,7 +166,7 @@ public static class MathNodeRegistration
     {
         foreach (var to in inputTypes.Concat(outputTypes).Distinct())
         {
-            if (!CastConvert.Supports(to)) continue;
+            if (!ScalarTypes.IsNumber(to)) continue;
             foreach (var nodeType in MathNodeTypes.All(to))
             {
                 if (existingIds.Contains(nodeType.Id)) continue;

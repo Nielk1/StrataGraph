@@ -5,7 +5,9 @@ namespace StrataGraph.Engine.Core;
 /// <summary>
 /// Marks a <b>static</b> method as a node-registration factory. The method must have the signature
 /// <c>static IEnumerable&lt;NodeType&gt; Name(ISet&lt;string&gt; existingIds, Type[] inputTypes, Type[] outputTypes)</c>:
-/// it is handed the ids already registered (so it can skip duplicates) and the data types currently in
+/// An optional fourth <c>PortSpec[]</c> parameter supplies the actual input declarations,
+/// including their editors. The three-parameter plugin contract remains valid.
+/// Each factory is handed the ids already registered (so it can skip duplicates) and the data types currently in
 /// use on the registered nodes' input and output ports, and it yields the node types it wants to add.
 /// <see cref="NodeRegistration.Build"/> drives these across assemblies to a fixed point: a factory can
 /// emit a node for a type that only becomes visible once another factory's node (or a singleton) puts
@@ -63,11 +65,14 @@ public static class NodeRegistration
     private static bool RunPass(IReadOnlyList<MethodInfo> factories, ISet<string> existing, NodeRegistry registry, Type[] inputs, Type[] outputs)
     {
         var added = false;
+        var slots = registry.All.SelectMany(n => n.Inputs).ToArray();
         foreach (var method in factories)
         {
             try
             {
-                if (method.Invoke(null, new object[] { existing, inputs, outputs }) is not IEnumerable<NodeType> candidates)
+                object[] args = method.GetParameters().Length == 4
+                    ? [existing, inputs, outputs, slots] : [existing, inputs, outputs];
+                if (method.Invoke(null, args) is not IEnumerable<NodeType> candidates)
                     continue;
                 // Enumerating is where an iterator-style factory executes (and may throw) — inside the try.
                 foreach (var nodeType in candidates)
@@ -106,7 +111,8 @@ public static class NodeRegistration
             catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t is not null).Cast<Type>().ToArray(); }
 
             foreach (var type in types.OrderBy(t => t.FullName, StringComparer.Ordinal))
-                foreach (var method in type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                foreach (var method in type.GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                    .OrderBy(m => m.Name, StringComparer.Ordinal).ThenBy(m => m.MetadataToken))
                 {
                     if (method.GetCustomAttribute<NodeRegistrationAttribute>(inherit: false) is null) continue;
                     if (!IsRegistrationFactory(method) || !seen.Add(method)) continue;
@@ -116,13 +122,13 @@ public static class NodeRegistration
         return factories;
     }
 
-    /// <summary>The exact contract a registration factory must fulfil: <c>static IEnumerable&lt;NodeType&gt; (ISet&lt;string&gt;, Type[], Type[])</c>.</summary>
+    /// <summary>Validate the factory signature, including the optional input declarations.</summary>
     private static bool IsRegistrationFactory(MethodInfo method)
     {
         var p = method.GetParameters();
         return method.IsStatic && !method.IsGenericMethod
             && method.ReturnType == typeof(IEnumerable<NodeType>)
-            && p.Length == 3
+            && (p.Length == 3 || p.Length == 4 && p[3].ParameterType == typeof(PortSpec[]))
             && p[0].ParameterType == typeof(ISet<string>)
             && p[1].ParameterType == typeof(Type[])
             && p[2].ParameterType == typeof(Type[]);
@@ -132,7 +138,7 @@ public static class NodeRegistration
     /// Adds <paramref name="type"/> (and, recursively, its element and generic-argument types — a
     /// <c>T[,]</c> port contributes both <c>T[,]</c> and <c>T</c>, and a generic <c>G&lt;A,B&gt;</c>
     /// contributes its arguments) to <paramref name="set"/>. Any-typed (<c>object</c>) ports contribute
-    /// nothing. Shared by the registration fixed-point loop and the editor's global-type scan, so both
+    /// nothing. Shared by the registration fixed-point loop and global name resolution, so both
     /// see the same flattened view of a type.
     /// </summary>
     public static void FlattenTypes(HashSet<Type> set, Type? type)

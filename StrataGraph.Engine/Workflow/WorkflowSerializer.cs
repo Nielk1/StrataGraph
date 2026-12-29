@@ -1,6 +1,5 @@
 using System.Drawing;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Nodes;
@@ -72,8 +71,8 @@ public static class WorkflowSerializer
             doc.Globals.Add(new GlobalDoc
             {
                 Name = global.Name,
-                Type = global.DataType.Name,
-                Value = ValueToText(global.Value),
+                Type = TypeDisplay.Token(global.DataType),
+                Value = global.Value == null ? null : ValueToText(global.Value),
                 Editor = EditorSpec.From(global.Editor),
             });
 
@@ -154,20 +153,7 @@ public static class WorkflowSerializer
 
         var graph = new Graph { Name = doc.Name, Category = doc.Category };
 
-        foreach (var globalDoc in doc.Globals)
-        {
-            if (string.IsNullOrWhiteSpace(globalDoc.Name))
-                throw new InvalidWorkflowException("A global variable is missing its name.");
-            var type = ResolveType(globalDoc.Type)
-                ?? throw new InvalidWorkflowException($"Unknown global variable type '{globalDoc.Type}'.");
-            graph.AddGlobal(new GlobalVariable
-            {
-                Name = globalDoc.Name,
-                DataType = type,
-                Value = globalDoc.Value is null ? null : ParseValue(globalDoc.Value, type),
-                Editor = globalDoc.Editor?.ToEditor(),
-            });
-        }
+        UpgradeValueNodes(doc, registry);
 
         void Report(string message) => reportError?.Invoke(message);
 
@@ -204,6 +190,26 @@ public static class WorkflowSerializer
                 if (nodeDoc.Params.TryGetValue(spec.Name, out var text) && text != "null")
                     node.SetValue(spec.Name, ParseParameter(text, spec.DataType));
             }
+        }
+
+        // Resolve every pin before parsing old values. A stale String declaration
+        // must not override an enum, numeric slot or file editor on the actual node.
+        foreach (var globalDoc in doc.Globals)
+        {
+            if (string.IsNullOrWhiteSpace(globalDoc.Name))
+                throw new InvalidWorkflowException("A global variable is missing its name.");
+            var binding = graph.Binding(globalDoc.Name);
+            var type = binding?.Type ?? registry.ResolveScalar(globalDoc.Type)
+                ?? throw new InvalidWorkflowException($"Unknown global variable type '{globalDoc.Type}'.");
+            graph.AddGlobal(new GlobalVariable
+            {
+                Name = globalDoc.Name,
+                DataType = type,
+                Value = globalDoc.Value is null ? null :
+                    globalDoc.Value.Length == 0 && type.IsValueType ? Activator.CreateInstance(type) :
+                    ParseValue(globalDoc.Value, type, allowLegacyDefault: false),
+                Editor = binding?.Editor ?? globalDoc.Editor?.ToEditor(),
+            });
         }
 
         foreach (var connectionDoc in doc.Connections)
@@ -272,7 +278,7 @@ public static class WorkflowSerializer
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "null",
     };
 
-    private static object ParseValue(string text, Type type)
+    private static object ParseValue(string text, Type type, bool allowLegacyDefault = true)
     {
         if (type == typeof(string)) return text;
         // An Any slot carries any value; its stored text is kept verbatim (like a string slot) rather
@@ -289,7 +295,7 @@ public static class WorkflowSerializer
         {
             return ValueConvert.Change(text, type)!;
         }
-        catch (OverflowException)
+        catch (OverflowException) when (allowLegacyDefault)
         {
             // A stored value that no longer fits the slot's type (e.g. a legacy negative 'auto'
             // sentinel loaded into a now-unsigned min/max) degrades to the type's default instead
@@ -306,51 +312,28 @@ public static class WorkflowSerializer
         return ParseValue(text, type);
     }
 
-    private static readonly Dictionary<string, Type> KnownTypes = new(StringComparer.Ordinal)
+    // Read compatibility only. The palette and all new saves use canonical IDs.
+    private static void UpgradeValueNodes(WorkflowDoc doc, NodeRegistry registry)
     {
-        ["String"] = typeof(string),
-        ["Int32"] = typeof(int),
-        ["Int64"] = typeof(long),
-        ["Int16"] = typeof(short),
-        ["UInt16"] = typeof(ushort),
-        ["Int8"] = typeof(sbyte),
-        ["UInt8"] = typeof(byte),
-        ["UInt32"] = typeof(uint),
-        ["UInt64"] = typeof(ulong),
-        ["Single"] = typeof(float),
-        ["Double"] = typeof(double),
-        ["Boolean"] = typeof(bool),
-        ["Decimal"] = typeof(decimal),
-        ["Char"] = typeof(char),
-        // "Any" is the engine's display name for object (TypeDisplay maps Object → "Any"); a global
-        // or parameter of the Any type must round-trip or a boxed workflow's nodes are dropped on load.
-        ["Any"] = typeof(object),
-        ["PreviewColorMode"] = typeof(PreviewColorMode),
-    };
-
-    private static Type? TypeByName(string name) => KnownTypes.TryGetValue(name, out var type) ? type : null;
-
-    /// <summary>
-    /// Resolves a stored type name (the CLR simple name, e.g. "PreviewColorMode") to a <see cref="Type"/>:
-    /// the <see cref="KnownTypes"/> table first (stable, unambiguous primitives), then a reflection fallback
-    /// over the loaded assemblies matching by simple name (prefering an enum). This lets a global of an
-    /// arbitrary enum or plugin type round-trip without hand-listing it in <see cref="KnownTypes"/>.
-    /// </summary>
-    private static Type? ResolveType(string name)
-    {
-        if (KnownTypes.TryGetValue(name, out var known)) return known;
-        foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+        var endpoints = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var node in doc.Nodes)
         {
-            Type? match = null;
-            try
+            if (node.Workflow != null || registry.Contains(node.Type)) continue;
+            if (node.Type == "file.path")
             {
-                foreach (var t in asm.GetTypes())
-                    if (t.IsPublic && t.Name == name && (match is null || (t.IsEnum && !match.IsEnum)))
-                        match = t;
+                node.Type = ValueNodeRegistration.IdFor(typeof(string), new FilePathEditor())!;
+                if (node.Params.Remove("path", out var value)) node.Params["value"] = value;
+                endpoints[node.Id + ".path"] = node.Id + ".value";
             }
-            catch (ReflectionTypeLoadException) { /* keep whatever we matched so far */ }
-            if (match is not null) return match;
+            else if (node.Type.StartsWith("value.", StringComparison.Ordinal) &&
+                registry.LegacyValueId(node.Type) is { } current)
+                node.Type = current;
         }
-        return null;
+        if (endpoints.Count == 0) return;
+        foreach (var edge in doc.Connections)
+        {
+            edge.From = endpoints.GetValueOrDefault(edge.From, edge.From);
+            edge.To = endpoints.GetValueOrDefault(edge.To, edge.To);
+        }
     }
 }

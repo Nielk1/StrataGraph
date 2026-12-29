@@ -87,7 +87,7 @@ public class BitPackTests
     {
         var registry = StandardNodes.Create();
         // A node type that does not override PaletteDescription: it should equal the full description (which may be null).
-        foreach (var id in new[] { "value.int", "extents.int16", "cast.int16", "split.vector3d[,].uint8[,]", "compose.vector3d[,].uint8[,]" })
+        foreach (var id in new[] { "value.int32", "extents.int16", "cast.int16", "split.vector3d[,].uint8[,]", "compose.vector3d[,].uint8[,]" })
         {
             var d = registry[id].Description;
             var p = registry[id].PaletteDescription;

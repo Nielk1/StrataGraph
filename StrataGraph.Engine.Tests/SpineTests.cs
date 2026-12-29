@@ -56,7 +56,7 @@ public class SpineTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "outputs" };
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 5);
         var output = graph.AddNode(registry["meta.output"].Create());
         output.SetValue("name", "result");
@@ -76,7 +76,7 @@ public class SpineTests
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "clone" };
         graph.AddGlobal(new GlobalVariable { Name = "x", DataType = typeof(string), Value = "hello" });
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 7);
         var coalesce = graph.AddNode(registry["null.coalesce"].Create());
         graph.Connect(value.Output<int>("value"), coalesce.Input<object>("value"));
@@ -101,7 +101,7 @@ public class SpineTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "run" };
-        var value = graph.AddNode(registry["value.float"].Create());
+        var value = graph.AddNode(registry["value.float32"].Create());
         value.SetValue("value", 3.0f);
         var output = graph.AddNode(registry["meta.output"].Create());
         output.SetValue("name", "answer");

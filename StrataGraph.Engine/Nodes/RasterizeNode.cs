@@ -152,20 +152,7 @@ public static class RasterizeNodeTypes
 {
     /// <summary>Creates the Rasterize node type for a rasterizable element type, keeping the established id scheme ("rasterize." + short name).</summary>
     public static NodeType For(Type element)
-    {
-        if (element is null) throw new ArgumentNullException(nameof(element));
-        var id = "rasterize." + (StandardNodes.RasterizeShortName(element)
-            ?? throw new ArgumentException($"No Rasterize node for element type '{element.Name}'.", nameof(element)));
-        if (element == typeof(Int8)) return new RasterizeNodeType<Int8>(id);
-        if (element == typeof(Int16)) return new RasterizeNodeType<Int16>(id);
-        if (element == typeof(Int32)) return new RasterizeNodeType<Int32>(id);
-        if (element == typeof(UInt8)) return new RasterizeNodeType<UInt8>(id);
-        if (element == typeof(UInt32)) return new RasterizeNodeType<UInt32>(id);
-        if (element == typeof(UInt4)) return new RasterizeNodeType<UInt4>(id);
-        if (element == typeof(float)) return new RasterizeNodeType<float>(id);
-        if (element == typeof(double)) return new RasterizeNodeType<double>(id);
-        throw new ArgumentException($"No Rasterize node for element type '{element.Name}'.", nameof(element));
-    }
+        => ScalarTypes.Create(typeof(RasterizeNodeType<>), "rasterize.", element);
 }
 
 /// <summary>
@@ -282,7 +269,7 @@ public sealed class RasterizeRgb24NodeType<T> : NodeType where T : struct, INumb
 
     // min/max defaults: floats default to the 0..1 range (a color/normalized range); integral
     // types default to their own MinValue/MaxValue, which the node reads as "auto" (data range).
-    private static readonly bool IsFloatingPoint = typeof(T) == typeof(float) || typeof(T) == typeof(double);
+    private static readonly bool IsFloatingPoint = ScalarTypes.Implements(typeof(T), typeof(IFloatingPoint<>));
     private static T MinDefault => IsFloatingPoint ? (T)(object)T.Zero : NumberMinMax.Min<T>();
     private static T MaxDefault => IsFloatingPoint ? (T)(object)T.One : NumberMinMax.Max<T>();
 
@@ -314,20 +301,7 @@ public static class RasterizeRgb24NodeTypes
 {
     /// <summary>Creates the RGB24 rasterizer for a rasterizable element type ("rasterize.rgb24." + short name).</summary>
     public static NodeType For(Type element)
-    {
-        if (element is null) throw new ArgumentNullException(nameof(element));
-        var id = "rasterize.rgb24." + (StandardNodes.RasterizeShortName(element)
-            ?? throw new ArgumentException($"No Rasterize RGB24 node for element type '{element.Name}'.", nameof(element)));
-        if (element == typeof(Int8)) return new RasterizeRgb24NodeType<Int8>(id);
-        if (element == typeof(Int16)) return new RasterizeRgb24NodeType<Int16>(id);
-        if (element == typeof(Int32)) return new RasterizeRgb24NodeType<Int32>(id);
-        if (element == typeof(UInt8)) return new RasterizeRgb24NodeType<UInt8>(id);
-        if (element == typeof(UInt32)) return new RasterizeRgb24NodeType<UInt32>(id);
-        if (element == typeof(UInt4)) return new RasterizeRgb24NodeType<UInt4>(id);
-        if (element == typeof(float)) return new RasterizeRgb24NodeType<float>(id);
-        if (element == typeof(double)) return new RasterizeRgb24NodeType<double>(id);
-        throw new ArgumentException($"No Rasterize RGB24 node for element type '{element.Name}'.", nameof(element));
-    }
+        => ScalarTypes.Create(typeof(RasterizeRgb24NodeType<>), "rasterize.rgb24.", element);
 }
 /// <summary>
 /// Renders four 2D channels of element type <typeparamref name="T"/> as one 8-bit RGBA image (an
@@ -384,7 +358,7 @@ public sealed class RasterizeRgba32NodeType<T> : NodeType where T : struct, INum
 
     // min/max defaults: floats default to the 0..1 range (a color/normalized range); integral
     // types default to their own MinValue/MaxValue, which the node reads as "auto" (data range).
-    private static readonly bool IsFloatingPoint = typeof(T) == typeof(float) || typeof(T) == typeof(double);
+    private static readonly bool IsFloatingPoint = ScalarTypes.Implements(typeof(T), typeof(IFloatingPoint<>));
     private static T MinDefault => IsFloatingPoint ? (T)(object)T.Zero : NumberMinMax.Min<T>();
     private static T MaxDefault => IsFloatingPoint ? (T)(object)T.One : NumberMinMax.Max<T>();
 
@@ -417,20 +391,7 @@ public static class RasterizeRgba32NodeTypes
 {
     /// <summary>Creates the RGBA32 rasterizer for a rasterizable element type ("rasterize.rgba32." + short name).</summary>
     public static NodeType For(Type element)
-    {
-        if (element is null) throw new ArgumentNullException(nameof(element));
-        var id = "rasterize.rgba32." + (StandardNodes.RasterizeShortName(element)
-            ?? throw new ArgumentException($"No Rasterize RGBA32 node for element type '{element.Name}'.", nameof(element)));
-        if (element == typeof(Int8)) return new RasterizeRgba32NodeType<Int8>(id);
-        if (element == typeof(Int16)) return new RasterizeRgba32NodeType<Int16>(id);
-        if (element == typeof(Int32)) return new RasterizeRgba32NodeType<Int32>(id);
-        if (element == typeof(UInt8)) return new RasterizeRgba32NodeType<UInt8>(id);
-        if (element == typeof(UInt32)) return new RasterizeRgba32NodeType<UInt32>(id);
-        if (element == typeof(UInt4)) return new RasterizeRgba32NodeType<UInt4>(id);
-        if (element == typeof(float)) return new RasterizeRgba32NodeType<float>(id);
-        if (element == typeof(double)) return new RasterizeRgba32NodeType<double>(id);
-        throw new ArgumentException($"No Rasterize RGBA32 node for element type '{element.Name}'.", nameof(element));
-    }
+        => ScalarTypes.Create(typeof(RasterizeRgba32NodeType<>), "rasterize.rgba32.", element);
 }
 
 /// <summary>
@@ -440,10 +401,7 @@ public static class RasterizeRgba32NodeTypes
 public static class RasterizeNodeRegistration
 {
     /// <summary>Whether a rasterizer can be built for this element type.</summary>
-    public static bool Supports(Type element) => element is not null && (
-        element == typeof(Int8) || element == typeof(Int16) || element == typeof(Int32)
-        || element == typeof(UInt8) || element == typeof(UInt32) || element == typeof(UInt4)
-        || element == typeof(float) || element == typeof(double));
+    public static bool Supports(Type element) => ScalarTypes.IsNumber(element);
 
     [NodeRegistration]
     public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)

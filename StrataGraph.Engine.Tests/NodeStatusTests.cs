@@ -14,7 +14,7 @@ public class NodeStatusTests
     [Fact]
     public void SetErrorAndClearState_ToggleThePublicState()
     {
-        var node = StandardNodes.Create()["value.int"].Create();
+        var node = StandardNodes.Create()["value.int32"].Create();
         node.SetError("outer handler fault");
         Assert.Equal(NodeStatus.Failed, node.Status);
         Assert.Equal("outer handler fault", node.StatusMessage);
@@ -29,7 +29,7 @@ public class NodeStatusTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 5);
 
         var evaluator = new GraphEvaluator(graph);
@@ -152,7 +152,7 @@ public class NodeStatusTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 5);
 
         var evaluator = new GraphEvaluator(graph);
@@ -172,7 +172,7 @@ public class NodeStatusTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 5);
 
         var evaluator = new GraphEvaluator(graph);
@@ -188,7 +188,7 @@ public class NodeStatusTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 5);
         var pass = graph.AddNode(TestGraphs.PassNode("test.pass"));
         graph.Connect(value.Output<int>("value"), pass.Input<int>("in"));

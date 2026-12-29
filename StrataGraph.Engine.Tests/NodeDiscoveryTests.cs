@@ -42,7 +42,7 @@ public class NodeDiscoveryTests
     public void Group_ComesFromTheNodeType()
     {
         var registry = StandardNodes.Create();
-        Assert.Equal("Values", registry["value.int"].Group);
+        Assert.Equal("Values", registry["value.int32"].Group);
         Assert.Equal("Null Handling", registry["null.isnull"].Group);
         Assert.Equal("Null Handling", registry["null.coalesce"].Group);
         Assert.Equal("Meta", registry["meta.note"].Group);

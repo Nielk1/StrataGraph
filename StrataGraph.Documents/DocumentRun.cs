@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
+using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Types;
 
 namespace StrataGraph.Documents;
@@ -11,7 +12,7 @@ public sealed record Scalar(string Name,string Type,string Text,string Folder = 
     {
         var item = PlugField.ScalarOf(value) ?? throw new InvalidDataException($"Missing value for {name}.");
         if (item is not (IConvertible or Guid)) throw new NotSupportedException($"Unsupported scalar {name} ({item.GetType().Name}).");
-        return new(name,item.GetType().Name,Convert.ToString(item,CultureInfo.InvariantCulture)!);
+        return new(name,TypeDisplay.Name(item.GetType()),Convert.ToString(item,CultureInfo.InvariantCulture)!);
     }
     public override string ToString() => $"{Name}  ·  {Text}";
 }

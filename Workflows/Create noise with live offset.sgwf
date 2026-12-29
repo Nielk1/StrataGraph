@@ -20,7 +20,7 @@
     },
     {
       "Name": "Amount",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "0.25"
     }
   ],
@@ -51,7 +51,7 @@
     },
     {
       "Id": "amount",
-      "Type": "value.float",
+      "Type": "value.float32",
       "X": 680,
       "Y": 210,
       "Params": {

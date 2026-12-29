@@ -218,7 +218,7 @@ public class EvaluatorTests
     {
         var graph = new Graph();
         graph.AddGlobal(new GlobalVariable { Name = "g", DataType = typeof(int) });
-        var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var value = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         value.SetValue("value", new GlobalReference("g"));
 
         var evaluator = new GraphEvaluator(graph);
@@ -234,7 +234,7 @@ public class EvaluatorTests
     public async Task Pull_Coalesce_FirstNonNullWins()
     {
         var graph = new Graph();
-        var first = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var first = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         first.SetValue("value", 7);
         var fallback = graph.AddNode(StandardNodes.Create()["value.string"].Create());
         fallback.SetValue("value", "unused");
@@ -250,7 +250,7 @@ public class EvaluatorTests
     public async Task Pull_Coalesce_FirstNull_UsesFallback()
     {
         var graph = new Graph();
-        var fallback = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var fallback = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         fallback.SetValue("value", 42);
         var coalesce = graph.AddNode(StandardNodes.Create()["null.coalesce"].Create());
         graph.Connect(fallback.Output<int>("value"), coalesce.Input<object>("fallback"));
@@ -263,7 +263,7 @@ public class EvaluatorTests
     public async Task Pull_IsNull_DetectsNullAndNonNull()
     {
         var graph = new Graph();
-        var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var value = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         value.SetValue("value", 5);
         var isNull = graph.AddNode(StandardNodes.Create()["null.isnull"].Create());
         graph.Connect(value.Output<int>("value"), isNull.Input<object>("value"));
@@ -279,7 +279,7 @@ public class EvaluatorTests
     public async Task Pull_AnyPassThrough_RuntimeTypeFeedsTypedConsumer()
     {
         var graph = new Graph();
-        var source = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var source = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         source.SetValue("value", 9);
         var coalesce = graph.AddNode(StandardNodes.Create()["null.coalesce"].Create());
         var consumer = TypedIntConsumer(graph);
@@ -320,7 +320,7 @@ public class EvaluatorTests
     {
         var graph = new Graph();
         graph.AddGlobal(new GlobalVariable { Name = "g", DataType = typeof(int) }); // no value
-        var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var value = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         value.SetValue("value", new GlobalReference("g"));
 
         var ex = await Record.ExceptionAsync(async () => await new GraphEvaluator(graph).PullAsync<int>(value.Output<int>("value")));

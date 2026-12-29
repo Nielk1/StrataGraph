@@ -101,7 +101,7 @@ public sealed class CliRunner
         }
         catch (Exception ex)
         {
-            return new ParseFailure($"Global '{globalName}' could not be read as {targetType.Name}: {ex.GetBaseException().Message}");
+            return new ParseFailure($"Global '{globalName}' could not be read as {TypeDisplay.Name(targetType)}: {ex.GetBaseException().Message}");
         }
     }
 

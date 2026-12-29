@@ -74,7 +74,7 @@ public readonly struct UInt4 :
     public static UInt4 Modulus(UInt4 left, UInt4 right) => left % right;
 
     public static UInt4 CreateChecked<TOther>(TOther value) where TOther : INumberBase<TOther>
-        => new UInt4((byte)(Convert.ToByte(value) & 0xF));
+        => TryCreate(value, out var result) ? result : throw new OverflowException("Value exceeds UInt4 range.");
 
     public static UInt4 CreateSaturating<TOther>(TOther value) where TOther : INumberBase<TOther>
     {

@@ -144,42 +144,8 @@ internal sealed class WorkflowDialog : Window
             Plan=new WorkflowPlan(_doc,_active,_graph,_jobs.SelectedItem as DocumentRun);
             foreach (var global in Plan.Graph.Globals)
             {
-                _form.Children.Add(Label($"{global.Name}  ·  {global.DataType.Name}"));
-                var row=new DockPanel();
-                _form.Children.Add(row);
-                var box=new TextBox { Text=Convert.ToString(global.Value,CultureInfo.InvariantCulture) ?? "",Padding=new Thickness(6,5,6,5) };
-                if (global.Editor is FilePathEditor file)
-                {
-                    var choose=ActionButton("Browse…");
-                    DockPanel.SetDock(choose,Dock.Right);
-                    row.Children.Add(choose);
-                    choose.Click+=(_,_) =>
-                    {
-                        try
-                        {
-                            if (file.IsDirectory)
-                            {
-                                var folder=new OpenFolderDialog();
-                                if (folder.ShowDialog(this)==true) box.Text=folder.FolderName;
-                                return;
-                            }
-                            FileDialog dialog=file.IsSave ? new SaveFileDialog() : new OpenFileDialog();
-                            dialog.Filter=file.Filter ?? "All files|*.*";
-                            if (dialog.ShowDialog(this)==true) box.Text=dialog.FileName;
-                        }
-                        catch (Exception ex) { _error.Text=ex.Message; }
-                    };
-                }
-                row.Children.Add(box);
-                _apply.Add(() =>
-                {
-                    try
-                    {
-                        if (global.Value == null && box.Text.Length==0) return;
-                        global.Value=WorkflowPlan.Parse(global.DataType,box.Text);
-                    }
-                    catch (Exception ex) { throw new ArgumentException($"{global.Name} • {ex.Message}"); }
-                });
+                _form.Children.Add(Label($"{global.Name}  ·  {TypeDisplay.Name(global.DataType)}"));
+                _form.Children.Add(GlobalInput(this,global,_apply,message=>_error.Text=message));
             }
             foreach (var key in Plan.Inputs.Keys)
             {
@@ -196,5 +162,59 @@ internal sealed class WorkflowDialog : Window
             _accept.IsEnabled=true;
         }
         catch (Exception ex) { _error.Text=ex.Message; }
+    }
+
+    internal static FrameworkElement GlobalInput(Window owner, GlobalVariable global, List<Action> apply, Action<string> showError)
+    {
+        if (global.EffectiveEditor is BooleanEditor)
+        {
+            var check=new CheckBox { IsChecked=global.Value as bool?, IsThreeState=global.Value==null };
+            apply.Add(()=>global.Value=check.IsChecked);
+            return check;
+        }
+        if (global.EffectiveEditor is EnumEditor && global.DataType.IsEnum &&
+            !global.DataType.IsDefined(typeof(FlagsAttribute),false))
+        {
+            var choice=Combo();
+            choice.ItemsSource=Enum.GetValues(global.DataType);
+            choice.SelectedItem=global.Value;
+            apply.Add(()=> { if (choice.SelectedItem!=null) global.Value=choice.SelectedItem; });
+            return choice;
+        }
+        var row=new DockPanel();
+        var box=new TextBox { Text=Convert.ToString(global.Value,CultureInfo.InvariantCulture) ?? "",Padding=new Thickness(6,5,6,5) };
+        if (global.EffectiveEditor is FilePathEditor file)
+        {
+            var choose=ActionButton("Browse…");
+            DockPanel.SetDock(choose,Dock.Right);
+            row.Children.Add(choose);
+            choose.Click+=(_,_) =>
+            {
+                try
+                {
+                    if (file.IsDirectory)
+                    {
+                        var folder=new OpenFolderDialog();
+                        if (folder.ShowDialog(owner)==true) box.Text=folder.FolderName;
+                        return;
+                    }
+                    FileDialog dialog=file.IsSave ? new SaveFileDialog() : new OpenFileDialog();
+                    dialog.Filter=file.DialogFilter;
+                    if (dialog.ShowDialog(owner)==true) box.Text=dialog.FileName;
+                }
+                catch (Exception ex) { showError(ex.Message); }
+            };
+        }
+        row.Children.Add(box);
+        apply.Add(() =>
+        {
+            try
+            {
+                if (global.Value == null && box.Text.Length==0) return;
+                global.Value=WorkflowPlan.Parse(global.DataType,box.Text);
+            }
+            catch (Exception ex) { throw new ArgumentException($"{global.Name} • {ex.Message}"); }
+        });
+        return row;
     }
 }

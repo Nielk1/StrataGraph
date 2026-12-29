@@ -15,18 +15,18 @@ public class PaletteFilterTests
     [Fact]
     public void EmptyFilter_MatchesEverythingStrongly()
     {
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), ""));
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), "   "));
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), null));
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), ""));
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), "   "));
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), null));
     }
 
     [Fact]
     public void NameMatch_IsStrong()
     {
         // "Value (Float32)" — the name contains "float".
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), "float"));
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), "Float"));   // case-insensitive
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), "value"));   // also in the id-derived group
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), "float"));
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), "Float"));   // case-insensitive
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), "value"));   // also in the id-derived group
     }
 
     [Fact]
@@ -53,19 +53,19 @@ public class PaletteFilterTests
     [Fact]
     public void NoMatch_IsNone()
     {
-        Assert.Equal(NodeMatch.None, PaletteMatch.Filter(Type("value.float"), "zzzznotanode"));
+        Assert.Equal(NodeMatch.None, PaletteMatch.Filter(Type("value.float32"), "zzzznotanode"));
     }
 
     [Fact]
     public void Filter_IsCaseInsensitive()
     {
-        Assert.Equal(PaletteMatch.Filter(Type("value.float"), "FLOAT"),
-                     PaletteMatch.Filter(Type("value.float"), "float"));
+        Assert.Equal(PaletteMatch.Filter(Type("value.float32"), "FLOAT"),
+                     PaletteMatch.Filter(Type("value.float32"), "float"));
     }
 
     [Fact]
     public void Filter_TrimsSurroundingWhitespace()
     {
-        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float"), "  float  "));
+        Assert.Equal(NodeMatch.Strong, PaletteMatch.Filter(Type("value.float32"), "  float  "));
     }
 }

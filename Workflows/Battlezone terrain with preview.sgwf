@@ -9,7 +9,7 @@
       "Value": "",
       "Editor": {
         "Kind": "file",
-        "Filter": "Battlezone terrain|*.ter|All files|*.*"
+        "Filter": "TER files (*.ter)|*.ter|All files (*.*)|*.*"
       }
     },
     {
@@ -19,12 +19,12 @@
     },
     {
       "Name": "Minimum",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "0"
     },
     {
       "Name": "Step",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "10"
     }
   ],

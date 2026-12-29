@@ -143,18 +143,6 @@ namespace StrataGraph
                 app.Dispatcher.BeginInvoke(() => ViewModel.ApplyValueHost(host));
         }
 
-        /// <summary>
-        /// A global row's type combo: commit the selected type (deferred so the row isn't rebuilt while
-        /// the combo is still mid item-generation). The view model re-coerces the global's value and
-        /// resets its editor; the no-op guard stops any repeat.
-        /// </summary>
-        private void GlobalTypeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (sender is ComboBox combo && combo.DataContext is GlobalEntry entry
-                && Application.Current is { } app)
-                app.Dispatcher.BeginInvoke(() => ViewModel.ApplyGlobalType(entry));
-        }
-
         /// <summary>A [Flags] value row: the toggle button opens/closes the checkbox dropdown; commit when it closes.</summary>
         private void FlagToggle_Click(object sender, RoutedEventArgs e)
         {

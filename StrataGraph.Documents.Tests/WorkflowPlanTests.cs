@@ -16,7 +16,7 @@ public sealed class WorkflowPlanTests : IDisposable
     private static async Task<DocumentRun> Import(FieldDocument doc,string path)
     {
         var plan=new WorkflowPlan(doc,null,Graph("Battlezone terrain"));
-        var parameter=Assert.Single(plan.Graph.Globals);
+        var parameter=plan.Graph.Globals.Single(g=>g.Name=="Terrain");
         Assert.IsType<FilePathEditor>(parameter.Editor);
         parameter.Value=path;
         return await plan.CreateAsync("Map");
@@ -32,9 +32,19 @@ public sealed class WorkflowPlanTests : IDisposable
             Assert.NotEmpty(files);
             foreach (var file in files)
             {
+                var raw=JsonNode.Parse(File.ReadAllText(file.FilePath))!;
                 var g=Graph(file.Name);
+                foreach (var node in raw["Nodes"]!.AsArray())
+                    Assert.Equal(node!["Type"]!.GetValue<string>(),g[node["Id"]!.GetValue<string>()].Type.Id);
+                foreach (var global in raw["Globals"]?.AsArray() ?? new JsonArray())
+                {
+                    var actual=g.Globals.Single(x=>x.Name==global!["Name"]!.GetValue<string>());
+                    Assert.Equal(TypeDisplay.Token(actual.DataType),global!["Type"]!.GetValue<string>());
+                }
                 Assert.Equal(kind,g.Category);
-                var copy=WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(g),StandardNodes.Create());
+                var path=Path.Combine(_dir,"copy.sgwf");
+                WorkflowSerializer.Save(g,path);
+                var copy=WorkflowSerializer.Load(path,StandardNodes.Create(),issue=>throw new InvalidDataException(issue));
                 Assert.Equal(kind,copy.Clone().Category);
                 Assert.Equal(g.Nodes.Select(n=>(n.Id,n.Type.Id)),copy.Nodes.Select(n=>(n.Id,n.Type.Id)));
             }

@@ -29,6 +29,8 @@ public sealed class Graph
             throw new DuplicateNodeIdException(node.Id);
         Nodes.Add(node);
         node.Graph = this;
+        try { RefreshPins(node); }
+        catch { Nodes.Remove(node); node.Graph = null; throw; }
         return node;
     }
 
@@ -54,6 +56,7 @@ public sealed class Graph
         }
         Nodes.Remove(node);
         node.Graph = null;
+        RefreshPins(node);
     }
 
     /// <summary>
@@ -69,6 +72,7 @@ public sealed class Graph
             variable.Name = NextFreeGlobalName();
         if (Globals.Any(g => string.Equals(g.Name, variable.Name, StringComparison.Ordinal)))
             throw new DuplicateGlobalNameException(variable.Name);
+        ApplyPins(variable);
         variable.Owner = this;
         Globals.Add(variable);
         return variable;
@@ -108,20 +112,16 @@ public sealed class Graph
         variable.NameStorage = next;
         RepaintPins(oldName, next);
     }
-    /// <summary>
-    /// Changes a global's data type in place (re-coercing its value and resetting its editor — see
-    /// <see cref="GlobalVariable.Retype"/>), then re-points every pin that binds to it: a pin whose
-    /// consuming slot expects the new type keeps its stored value as-is; a pin whose slot expects
-    /// something else is left pointing at the global (the engine converts the global's value to the
-    /// slot's type when it is read), so no pin is ever orphaned by a retype.
-    /// </summary>
+    /// <summary>Manual retyping is available only to unbound globals.</summary>
     public void ChangeGlobalType(GlobalVariable variable, Type newType)
     {
         if (variable is null) throw new ArgumentNullException(nameof(variable));
         if (newType is null) throw new ArgumentNullException(nameof(newType));
         if (!ReferenceEquals(Globals.FirstOrDefault(g => ReferenceEquals(g, variable)), variable))
             throw new MissingGlobalVariableException(variable.Name, null);
-        variable.Retype(newType);
+        if (Bindings(variable.Name).Any() && variable.DataType != newType)
+            throw new InvalidOperationException($"Unpin '{variable.Name}' before changing its type.");
+        if (variable.DataType != newType) variable.Retype(newType);
     }
 
     /// <summary>
@@ -149,14 +149,53 @@ public sealed class Graph
         }
     }
 
-    /// <summary>
-    /// The data types in use on this graph's nodes' <b>input</b> plugs — the exact set the editor's
-    /// global-type combo offers (filtered to editor-supporting types by the caller). Flattened the same
-    /// way the node-registration fixed-point loop sees port types (a <c>T[,]</c> port contributes both
-    /// <c>T[,]</c> and <c>T</c>; a generic <c>G&lt;A,B&gt;</c> contributes its arguments; any-typed
-    /// (<c>object</c>) ports contribute nothing), so a global can always carry every type its nodes
-    /// consume.
-    /// </summary>
+    private IEnumerable<PortSpec> Bindings(string name) =>
+        from node in Nodes
+        from slot in node.Type.Inputs
+        where node.GetRawValue(slot.Name) is GlobalReference pin && pin.Name == name
+            && slot.DataType != typeof(object) && ValueEditors.Supports(slot.DataType)
+        select slot;
+
+    private void RefreshPins(Node node)
+    {
+        foreach (var input in node.Inputs.OfType<InputPort>())
+            if (input.Pin != null) RefreshGlobal(input.Pin.Name);
+    }
+
+    internal void RefreshGlobal(string name)
+    {
+        var global = Globals.FirstOrDefault(g => g.Name == name);
+        if (global != null) ApplyPins(global);
+    }
+
+    // A plain text consumer can share a path. Two different concrete types or
+    // contradictory specialized editors would make the result depend on pin order.
+    internal (Type Type, IValueEditor Editor)? Binding(string name)
+    {
+        var slots = Bindings(name).ToArray();
+        if (slots.Length == 0) return null;
+        var type = slots[0].DataType;
+        if (slots.Any(s => s.DataType != type))
+            throw new InvalidWorkflowException($"Global '{name}' has incompatible input types. Use separate globals or a Cast node.");
+
+        var fallback = ValueEditors.EditorFor(type);
+        var editors = slots.Select(s => s.Editor ?? fallback)
+            .Where(e => e.VariantId != fallback.VariantId).DistinctBy(e => e.VariantId).ToArray();
+        if (editors.Length <= 1) return (type, editors.FirstOrDefault() ?? fallback);
+        if (editors.All(e => e is FilePathEditor) &&
+            editors.Cast<FilePathEditor>().Select(e => (e.IsSave, e.IsDirectory)).Distinct().Count() == 1)
+            return (type, FilePathEditor.Merge(editors.Cast<FilePathEditor>()));
+        throw new InvalidWorkflowException($"Global '{name}' has conflicting editors. Use separate globals.");
+    }
+
+    private void ApplyPins(GlobalVariable variable)
+    {
+        if (Binding(variable.Name) is not { } binding) return;
+        if (variable.DataType != binding.Type) variable.Retype(binding.Type);
+        variable.Editor = binding.Editor;
+    }
+
+    /// <summary>Input plug types, including array elements and generic arguments.</summary>
     public IReadOnlyList<Type> InputPlugTypes()
     {
         var types = new HashSet<Type>();

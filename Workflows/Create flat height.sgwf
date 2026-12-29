@@ -15,7 +15,7 @@
     },
     {
       "Name": "Elevation",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "0"
     }
   ],

@@ -33,7 +33,7 @@ public class EndToEndTests : IDisposable
     {
         // A workflow exposing a simple int output: a Value node's value wired into a named Output node.
         var graph = new Graph { Name = "echo-int" };
-        var value = graph.AddNode(_nodes["value.int"].Create());
+        var value = graph.AddNode(_nodes["value.int32"].Create());
         value.SetValue("value", 42);
         var output = graph.AddNode(_nodes["meta.output"].Create());
         output.SetValue("name", "result");
@@ -71,7 +71,7 @@ public class EndToEndTests : IDisposable
     public void Run_ProducesUsableOutput_IsExitCodeZero()
     {
         var graph = new Graph { Name = "good-output" };
-        var value = graph.AddNode(_nodes["value.int"].Create());
+        var value = graph.AddNode(_nodes["value.int32"].Create());
         value.SetValue("value", 7);
         var output = graph.AddNode(_nodes["meta.output"].Create());
         output.SetValue("name", "result");

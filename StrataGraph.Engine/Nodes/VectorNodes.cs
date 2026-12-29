@@ -184,7 +184,7 @@ public static class VectorNodeTypes
 {
     /// <summary>The id for a vector split/compose node: e.g. <c>split.vector3d[,].uint8[,]</c>.</summary>
     public static string Id(string operation, int components, Type element)
-        => $"{operation}.vector{components}d[,].{StandardNodes.RasterizeShortName(element)!}[,]";
+        => $"{operation}.vector{components}d[,].{TypeDisplay.Id(element)}[,]";
 
     /// <summary>The <see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/> closed generic type for <paramref name="components"/> of <paramref name="component"/>.</summary>
     public static Type VectorType(int components, Type component) => components switch
@@ -213,7 +213,7 @@ public static class VectorNodeTypes
     /// <summary>The split node type for <paramref name="component"/> and <paramref name="vector"/>; null if unsupported.</summary>
     public static NodeType? SplitFor(Type component, Type vector)
     {
-        if (StandardNodes.RasterizeShortName(component) is null) return null;
+        if (!ScalarTypes.IsNumber(component)) return null;
         if (ComponentCount(vector) is not (2 or 3 or 4)) return null;
         return Create(typeof(VectorSplitNodeType<,>), component, vector, Id("split", ComponentCount(vector), component));
     }
@@ -221,7 +221,7 @@ public static class VectorNodeTypes
     /// <summary>The compose node type for <paramref name="component"/> and <paramref name="vector"/>; null if unsupported.</summary>
     public static NodeType? ComposeFor(Type component, Type vector)
     {
-        if (StandardNodes.RasterizeShortName(component) is null) return null;
+        if (!ScalarTypes.IsNumber(component)) return null;
         if (ComponentCount(vector) is not (2 or 3 or 4)) return null;
         return Create(typeof(VectorComposeNodeType<,>), component, vector, Id("compose", ComponentCount(vector), component));
     }
@@ -261,7 +261,7 @@ public static class VectorNodeRegistration
         if (definition is { } def
             && (def == typeof(Vector2D<>) || def == typeof(Vector3D<>) || def == typeof(Vector4D<>)))
             element = element.GetGenericArguments()[0];
-        return StandardNodes.RasterizeShortName(element) is not null ? element : null;
+        return ScalarTypes.IsNumber(element) ? element : null;
     }
 
     [NodeRegistration]

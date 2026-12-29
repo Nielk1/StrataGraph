@@ -119,6 +119,18 @@ The preview samples original indices even on a reduced mesh. A reduced quad uses
 
 Register an `ISurfaceGeometry` with `Surface.Geometry` at host startup. For a split formula, register a `GridGeometry` with a predicate. For a different tessellation, build a mesh from `SurfaceRequest` and return positions in meters, triangle indices and normalized grid coordinates for texture sampling and brush picking. Register an `ISurfaceMaterial` with `Surface.Materials` to supply a world-space color sampler independently. The WPF viewport still picks against a 2D grid and renders triangles. A voxel editor would also need volume storage and a different picking model.
 
+## Pinning inputs and adding scalar types
+
+Pin an input in **Selected** to expose it in **Globals**. Type `$Name` in a text or numeric slot and press Enter to bind an existing global by name. The pinned plug supplies the type and editor, including open, save or directory mode and the filter. A plain string input can share a path global. Compatible file pickers combine their filters. For different concrete types or conflicting picker modes, use separate globals or wire an explicit conversion. An Any input leaves the type unconstrained.
+
+The **Values** palette includes plain strings and the file pickers discovered on registered node inputs. These nodes all use `value` for the input and output. Loading an older workflow upgrades `file.path` and its `path` wires in memory. The next save writes canonical IDs. Keep a copy of the old file if you still need to open it with an older executable.
+
+For a new node or plugin, declare the actual scalar or field type on a port. Pass the plugin assembly to `StandardNodes.Create`. The registry repeats discovery as factories expose new types. Existing factories receive the registered IDs and input and output type arrays. An optional fourth `PortSpec[]` argument provides the input declarations and editor descriptors.
+
+- Use `TypeDisplay.Name` for labels, `TypeDisplay.Token` for serialized scalar types and `TypeDisplay.Id` for generated ID segments. A float uses `Float32` and `float32`. Plugin tokens include the assembly name and full type name.
+- A numeric struct implements `INumber<T>` and `IConvertible`. Implement checked creation, invariant parsing and numeric conversions. Supply public static `MinValue` and `MaxValue` fields or properties for range-based operations. Bit packing accepts contiguous unsigned ranges up to 64 bits. Persistent document blobs still require a reviewed layout in `Samples`.
+- Declare an editor on the input's `PortSpec`. Use `ValueNodeRegistration.IdFor(type, editor)` to find its Value node. A configurable editor can expose a stable `VariantId` and a separate palette `Label`. File picker IDs use mode and filter patterns, so translating the dialog captions leaves workflows intact. A new visual control still needs a UI implementation in each host.
+
 ## Local registry and CLI
 
 Each host resolves `Workflows` relative to its executable. The combined package shares one folder. Separate Visual Studio output folders each have their own copy. To migrate old workflows, copy your `.sgwf` files and any matching `.meta.json` descriptions into the new folder. Keep unique filenames across categories and back up edits before updating the package. Older graphs default to **General**.
@@ -166,7 +178,7 @@ A band whose minimum is above its maximum selects nothing, so the node reports i
 
 ## Authoring a workflow
 
-- Expose one global per file or parameter. File-path editors get individual browse controls. Optional paths may be left blank. The graph must handle the empty value before reading that file. The supplied TER importer currently takes one file.
+- Expose one global per file or parameter. File-path editors get individual browse controls. Optional paths may be left blank. The graph must handle the empty value before reading that file. In **Battlezone terrain**, select the TER file in **Terrain**. **Map** is a separate, unused path in this graph. The TRN node has **useDefaults** enabled, so it supplies format defaults when neither a path nor a stream is connected.
 - Use **Document Field** with `@active`, a field name, a qualified path or a field GUID. Give each user-selectable role a distinct key. A fallback connection supplies data when running independently. Editor bindings override that connection. An unassigned editor input supplies null.
 - Use named **Output** nodes with unique names. A 2D result becomes a field. A simple rank-zero value becomes a typed entry under **Values**. Null outputs are skipped. The built-in TER importer also returns a hidden `template` for the original file. A matching exporter reads it through `@template`.
 - Export auto-fill checks bindings before matching names in the chosen group. Matching scalar bindings or names initialize globals such as `version`. Switching groups resets the suggested bindings. Review the assignments afterward. Fields from another group may be selected explicitly. The serializer checks required height inputs and dimensions. Use **height16** for BZ2 and **height32** for BZCC.

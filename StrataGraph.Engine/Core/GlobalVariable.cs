@@ -57,10 +57,7 @@ public sealed class GlobalVariable
     }
 
     /// <summary>
-    /// The global's data type. Setting it on an attached variable coerces the current value to the new
-    /// type and resets the editor to that type's default (so an enum global gets its dropdown, a numeric
-    /// global its field); the pins that bind to this variable keep working — a consuming node converts
-    /// the global's value to its own slot type at read time (<see cref="Node.ResolvePin"/>).
+    /// Bound globals inherit the concrete input type. An unbound global may be retyped explicitly.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="value"/> is null.</exception>
     /// <exception cref="FormatException">The current value cannot be read as the new type.</exception>
@@ -89,19 +86,21 @@ public sealed class GlobalVariable
     }
 
     /// <summary>
-    /// Changes this global's data type in place: its value is re-coerced to the new type and its
-    /// editor is reset to that type's default. Pins keep working untouched — a consuming node converts
-    /// the global's value to its own slot type at read time (<see cref="Node.ResolvePin"/>) — but the
-    /// global's own editor follows its new type, so an enum global gets a dropdown and a number global
-    /// gets a numeric field instead of a free-typed text box.
+    /// Coerce the current value before committing the type and its default editor.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="newType"/> is null.</exception>
     /// <exception cref="FormatException">The current value cannot be read as <paramref name="newType"/>.</exception>
     public void Retype(Type newType)
     {
-        _dataType = newType ?? throw new ArgumentNullException(nameof(newType));
-        Value = CoerceValue(_value, _dataType);
-        Editor = ValueEditors.EditorFor(_dataType);
+        ArgumentNullException.ThrowIfNull(newType);
+        var binding = Owner?.Binding(Name);
+        if (binding != null && binding.Value.Type != newType)
+            throw new InvalidOperationException($"Global '{Name}' inherits its type from its inputs.");
+        var next = _value is string { Length: 0 } && newType.IsValueType
+            ? Activator.CreateInstance(newType) : CoerceValue(_value, newType);
+        _dataType = newType;
+        Value = next;
+        Editor = binding?.Editor ?? ValueEditors.EditorFor(_dataType);
     }
 
     /// <summary>

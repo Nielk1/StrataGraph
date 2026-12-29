@@ -36,6 +36,16 @@ public static class NumberMinMax
     /// <summary>The type's maximum value (its static <c>MaxValue</c>; <c>default(T)</c> if it has none).</summary>
     public static T Max<T>() where T : struct, INumber<T> => Of<T>().Max;
 
-    private static object? GetBound(Type type, string fieldName)
-        => type.GetField(fieldName, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?.GetValue(null);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (double, double)> Ranges = new();
+
+    /// <summary>Bounds for clamping a brush value before converting to the sample type.</summary>
+    public static (double Min, double Max) DoubleRange(Type type) => Ranges.GetOrAdd(type, static t =>
+        (Convert.ToDouble(GetBound(t, "MinValue") ?? double.MinValue, System.Globalization.CultureInfo.InvariantCulture),
+         Convert.ToDouble(GetBound(t, "MaxValue") ?? double.MaxValue, System.Globalization.CultureInfo.InvariantCulture)));
+
+    internal static object? GetBound(Type type, string name)
+    {
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+        return type.GetField(name, flags)?.GetValue(null) ?? type.GetProperty(name, flags)?.GetValue(null);
+    }
 }

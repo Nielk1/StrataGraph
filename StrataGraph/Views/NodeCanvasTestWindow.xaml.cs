@@ -32,7 +32,7 @@ public partial class NodeCanvasTestWindow : Window
         var extents = _graph.AddNode(_registry["extents.float32"].Create());
         extents.Position = new System.Drawing.PointF(430, 60);
 
-        var value = _graph.AddNode(_registry["value.float"].Create());
+        var value = _graph.AddNode(_registry["value.float32"].Create());
         value.Position = new System.Drawing.PointF(430, 300);
         value.SetValue("value", 123.45f);
 
@@ -41,7 +41,7 @@ public partial class NodeCanvasTestWindow : Window
     }
 
     private void OnAddImport(object sender, RoutedEventArgs e) => Spawn("battlezone.ter.import");
-    private void OnAddValue(object sender, RoutedEventArgs e) => Spawn("value.float");
+    private void OnAddValue(object sender, RoutedEventArgs e) => Spawn("value.float32");
     private void OnAddExtents(object sender, RoutedEventArgs e) => Spawn("extents.float32");
 
     private void Spawn(string typeId)

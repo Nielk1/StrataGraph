@@ -10,7 +10,7 @@ public class GraphTests
     public void Connect_TypeMismatch_Throws()
     {
         var graph = new Graph();
-        var source = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var source = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         var target = graph.AddNode(new TestFunctionNodeType("test.t1",
             new[] { new PortSpec("in", typeof(string)) },
             new[] { new PortSpec("out", typeof(string)) },
@@ -25,7 +25,7 @@ public class GraphTests
     public void Connect_TypedOutput_AnyInput_Allowed()
     {
         var graph = new Graph();
-        var source = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var source = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         var coalesce = graph.AddNode(StandardNodes.Create()["null.coalesce"].Create());
 
         var connection = graph.Connect(source.Output<int>("value"), coalesce.Input<object>("value"));

@@ -101,11 +101,11 @@ public class NodeFactoriesTests
 
         // Cycle 1: PluginColor (on plugin.color's ports) triggers:
         Assert.True(registry.Contains("plugin.sizer")); // a factory in the "plugin" assembly
-        Assert.True(registry.Contains("value.plugincolor")); // the engine's built-in enum factory
+        Assert.True(registry.Contains(ValueNodeRegistration.IdFor(typeof(PluginColor))!)); // the engine's built-in enum factory
 
         // Cycle 2: plugin.sizer exposes PluginSize -> triggers only on a later cycle:
         Assert.True(registry.Contains("plugin.sizeruser"));
-        Assert.True(registry.Contains("value.pluginsize"));
+        Assert.True(registry.Contains(ValueNodeRegistration.IdFor(typeof(PluginSize))!));
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class NodeFactoriesTests
         var registry = StandardNodes.Create(typeof(PluginColorNodeType).Assembly);
         // The throwing factory above runs for PluginColor; the other factories must still have run.
         Assert.True(registry.Contains("plugin.sizer"));
-        Assert.True(registry.Contains("value.plugincolor"));
+        Assert.True(registry.Contains(ValueNodeRegistration.IdFor(typeof(PluginColor))!));
         Assert.True(registry.Contains("plugin.sizeruser"));
     }
 
@@ -123,7 +123,7 @@ public class NodeFactoriesTests
     {
         var registry = StandardNodes.Create(); // engine assembly only
         Assert.False(registry.Contains("plugin.color"));
-        Assert.False(registry.Contains("value.plugincolor"));
+        Assert.False(registry.Contains(ValueNodeRegistration.IdFor(typeof(PluginColor))!));
         Assert.False(registry.Contains("plugin.sizer"));
     }
 }

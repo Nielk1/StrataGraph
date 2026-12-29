@@ -56,7 +56,7 @@ public sealed class ExtentsNode<O> : Node where O : IComparable
 
     /// <summary>Casts a value's element to the comparable element type (identity when it already is one).</summary>
     private static O ToComparable(object value)
-        => value is O o ? o : (O)Convert.ChangeType(value, typeof(O), System.Globalization.CultureInfo.InvariantCulture);
+        => value is O o ? o : (O)ValueConvert.Change(value, typeof(O))!;
 }
 
 /// <summary>The type of an <see cref="ExtentsNode{O}"/> for comparable <typeparamref name="O"/> elements at any rank.</summary>
@@ -88,18 +88,7 @@ public static class ExtentsNodeTypes
 {
     /// <summary>Creates the Extents node type for a comparable element type, keeping the established id scheme ("extents." + short name).</summary>
     public static NodeType For(Type element)
-    {
-        if (element is null) throw new ArgumentNullException(nameof(element));
-        if (element == typeof(Int8)) return new ExtentsNodeType<Int8>("extents.int8");
-        if (element == typeof(Int16)) return new ExtentsNodeType<Int16>("extents.int16");
-        if (element == typeof(Int32)) return new ExtentsNodeType<Int32>("extents.int32");
-        if (element == typeof(UInt8)) return new ExtentsNodeType<UInt8>("extents.uint8");
-        if (element == typeof(UInt32)) return new ExtentsNodeType<UInt32>("extents.uint32");
-        if (element == typeof(UInt4)) return new ExtentsNodeType<UInt4>("extents.uint4");
-        if (element == typeof(float)) return new ExtentsNodeType<float>("extents.float32");
-        if (element == typeof(double)) return new ExtentsNodeType<double>("extents.float64");
-        throw new ArgumentException($"No Extents node for element type '{element.Name}'.", nameof(element));
-    }
+        => ScalarTypes.Create(typeof(ExtentsNodeType<>), "extents.", element);
 }
 
 /// <summary>
@@ -109,10 +98,7 @@ public static class ExtentsNodeTypes
 public static class ExtentsNodeRegistration
 {
     /// <summary>Whether an Extents node can be built for this element type.</summary>
-    public static bool Supports(Type element) => element is not null && (
-        element == typeof(Int8) || element == typeof(Int16) || element == typeof(Int32)
-        || element == typeof(UInt8) || element == typeof(UInt32) || element == typeof(UInt4)
-        || element == typeof(float) || element == typeof(double));
+    public static bool Supports(Type element) => ScalarTypes.IsNumber(element);
 
     [NodeRegistration]
     public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)

@@ -5,7 +5,7 @@
   "Globals": [
     {
       "Name": "Amount",
-      "Type": "Single",
+      "Type": "Float32",
       "Value": "5"
     }
   ],
@@ -21,7 +21,7 @@
     },
     {
       "Id": "amount",
-      "Type": "value.float",
+      "Type": "value.float32",
       "X": 40,
       "Y": 210,
       "Params": {

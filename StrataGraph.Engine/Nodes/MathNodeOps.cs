@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using StrataGraph.Engine.Core;
 using System.Globalization;
 using System.Linq;
 using StrataGraph.Engine.Types;
@@ -75,7 +78,7 @@ public static class MathOps
         return wasField && shape.Length <= 3 ? PlugField.Wrap(target) : target;
     }
 
-    /// <summary>Coerces a single element to <typeparamref name="T"/> via the engine's numeric converter table (which knows <see cref="UInt4"/>).</summary>
+    /// <summary>Coerces a single element to <typeparamref name="T"/> through the shared numeric conversion path.</summary>
     private static T Coerce<T>(object element)
     {
         if (element is T t) return t;
@@ -92,109 +95,40 @@ public static class MathOps
     private static string Describe(int[] shape) => shape.Length == 0 ? "scalar" : string.Join(" x ", shape);
 }
 
-/// <summary>
-/// Dispatches a math operation to the declared element type's natural operators (C# semantics): the small
-/// integer types widen to <c>int</c> for the arithmetic and are cast back to the declared type; the wider
-/// integers, floating-point and the custom <see cref="UInt4"/> use their own operators. Out-of-range integer
-/// results and divide/modulo by zero surface as the corresponding runtime fault (the evaluator marks the run failed).
-/// </summary>
+/// <summary>Close the generic arithmetic implementation once per declared element type.</summary>
 public static class MathDispatch
 {
-    /// <summary>Applies a binary math operation, dispatching on the target element type.</summary>
-    public static object Binary(object a, object b, Type to, MathBinaryOp op)
-        => to switch
-        {
-            Type t when t == typeof(sbyte) => MathOps.Binary(a, b, (Func<sbyte, sbyte, sbyte>)((x, y) => (sbyte)Int(op, x, y))),
-            Type t when t == typeof(byte) => MathOps.Binary(a, b, (Func<byte, byte, byte>)((x, y) => (byte)Int(op, x, y))),
-            Type t when t == typeof(short) => MathOps.Binary(a, b, (Func<short, short, short>)((x, y) => (short)Int(op, x, y))),
-            Type t when t == typeof(int) => MathOps.Binary(a, b, (Func<int, int, int>)((x, y) => Int(op, x, y))),
-            Type t when t == typeof(uint) => MathOps.Binary(a, b, (Func<uint, uint, uint>)((x, y) => UInt(op, x, y))),
-            Type t when t == typeof(ulong) => MathOps.Binary(a, b, (Func<ulong, ulong, ulong>)((x, y) => ULong(op, x, y))),
-            Type t when t == typeof(float) => MathOps.Binary(a, b, (Func<float, float, float>)((x, y) => F(op, x, y))),
-            Type t when t == typeof(double) => MathOps.Binary(a, b, (Func<double, double, double>)((x, y) => D(op, x, y))),
-            Type t when t == typeof(UInt4) => MathOps.Binary(a, b, (Func<UInt4, UInt4, UInt4>)((x, y) => U4(op, x, y))),
-            _ => throw new NotSupportedException($"Unsupported math element type '{to.Name}'.")
-        };
+    private interface IOperations
+    {
+        object Binary(object a, object b, MathBinaryOp op);
+        object Unary(object value, MathUnaryOp op);
+    }
 
-    /// <summary>Applies a unary math operation, dispatching on the target element type (unsigned types' Absolute is the identity).</summary>
-    public static object Unary(object value, Type to, MathUnaryOp op)
-        => to switch
+    private sealed class Operations<T> : IOperations where T : struct, INumber<T>
+    {
+        public object Binary(object a, object b, MathBinaryOp op) => MathOps.Binary<T>(a, b, op switch
         {
-            Type t when t == typeof(sbyte) => MathOps.Unary(value, (Func<sbyte, sbyte>)((x) => (sbyte)(op == MathUnaryOp.Negate ? -x : Math.Abs(x)))),
-            Type t when t == typeof(byte) => MathOps.Unary(value, (Func<byte, byte>)((x) => op == MathUnaryOp.Negate ? (byte)(0 - x) : x)),
-            Type t when t == typeof(short) => MathOps.Unary(value, (Func<short, short>)((x) => (short)(op == MathUnaryOp.Negate ? -x : Math.Abs(x)))),
-            Type t when t == typeof(int) => MathOps.Unary(value, (Func<int, int>)((x) => op == MathUnaryOp.Negate ? -x : Math.Abs(x))),
-            Type t when t == typeof(uint) => MathOps.Unary(value, (Func<uint, uint>)((x) => op == MathUnaryOp.Negate ? 0 - x : x)),
-            Type t when t == typeof(ulong) => MathOps.Unary(value, (Func<ulong, ulong>)((x) => op == MathUnaryOp.Negate ? 0 - x : x)),
-            Type t when t == typeof(float) => MathOps.Unary(value, (Func<float, float>)((x) => op == MathUnaryOp.Negate ? -x : Math.Abs(x))),
-            Type t when t == typeof(double) => MathOps.Unary(value, (Func<double, double>)((x) => op == MathUnaryOp.Negate ? -x : Math.Abs(x))),
-            Type t when t == typeof(UInt4) => MathOps.Unary(value, (Func<UInt4, UInt4>)((x) => op == MathUnaryOp.Negate ? -x : x)),
-            _ => throw new NotSupportedException($"Unsupported math element type '{to.Name}'.")
-        };
-    private static int Int(MathBinaryOp op, int x, int y)
-        => op switch
-        {
-            MathBinaryOp.Add => x + y,
-            MathBinaryOp.Subtract => x - y,
-            MathBinaryOp.Multiply => x * y,
-            MathBinaryOp.Divide => x / y,
-            MathBinaryOp.Modulo => x % y,
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Unknown binary math operation.")
-        };
+            MathBinaryOp.Add => static (x, y) => x + y,
+            MathBinaryOp.Subtract => static (x, y) => x - y,
+            MathBinaryOp.Multiply => static (x, y) => x * y,
+            MathBinaryOp.Divide => static (x, y) => x / y,
+            MathBinaryOp.Modulo => static (x, y) => x % y,
+            _ => throw new ArgumentOutOfRangeException(nameof(op))
+        });
 
-    private static uint UInt(MathBinaryOp op, uint x, uint y)
-        => op switch
+        public object Unary(object value, MathUnaryOp op) => MathOps.Unary<T>(value, op switch
         {
-            MathBinaryOp.Add => x + y,
-            MathBinaryOp.Subtract => x - y,
-            MathBinaryOp.Multiply => x * y,
-            MathBinaryOp.Divide => x / y,
-            MathBinaryOp.Modulo => x % y,
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Unknown binary math operation.")
-        };
+            MathUnaryOp.Negate => static x => -x,
+            MathUnaryOp.Absolute => static x => T.Abs(x),
+            _ => throw new ArgumentOutOfRangeException(nameof(op))
+        });
+    }
 
-    private static ulong ULong(MathBinaryOp op, ulong x, ulong y)
-        => op switch
-        {
-            MathBinaryOp.Add => x + y,
-            MathBinaryOp.Subtract => x - y,
-            MathBinaryOp.Multiply => x * y,
-            MathBinaryOp.Divide => x / y,
-            MathBinaryOp.Modulo => x % y,
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Unknown binary math operation.")
-        };
+    private static readonly ConcurrentDictionary<Type, IOperations> Cache = new();
+    private static IOperations For(Type type) => Cache.GetOrAdd(type, static t =>
+        ScalarTypes.IsNumber(t) ? (IOperations)Activator.CreateInstance(typeof(Operations<>).MakeGenericType(t))!
+            : throw new NotSupportedException($"Unsupported math element type '{t.Name}'."));
 
-    private static float F(MathBinaryOp op, float x, float y)
-        => op switch
-        {
-            MathBinaryOp.Add => x + y,
-            MathBinaryOp.Subtract => x - y,
-            MathBinaryOp.Multiply => x * y,
-            MathBinaryOp.Divide => x / y,
-            MathBinaryOp.Modulo => x % y,
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Unknown binary math operation.")
-        };
-
-    private static double D(MathBinaryOp op, double x, double y)
-        => op switch
-        {
-            MathBinaryOp.Add => x + y,
-            MathBinaryOp.Subtract => x - y,
-            MathBinaryOp.Multiply => x * y,
-            MathBinaryOp.Divide => x / y,
-            MathBinaryOp.Modulo => x % y,
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Unknown binary math operation.")
-        };
-
-    private static UInt4 U4(MathBinaryOp op, UInt4 x, UInt4 y)
-        => op switch
-        {
-            MathBinaryOp.Add => x + y,
-            MathBinaryOp.Subtract => x - y,
-            MathBinaryOp.Multiply => x * y,
-            MathBinaryOp.Divide => x / y,
-            MathBinaryOp.Modulo => x % y,
-            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Unknown binary math operation.")
-        };
+    public static object Binary(object a, object b, Type to, MathBinaryOp op) => For(to).Binary(a, b, op);
+    public static object Unary(object value, Type to, MathUnaryOp op) => For(to).Unary(value, op);
 }
-

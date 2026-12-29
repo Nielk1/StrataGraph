@@ -523,18 +523,8 @@
                                                                 CommandParameter="{Binding}" />
                                                     </StackPanel>
                                                 </Grid>
-                                                <Grid Margin="0,2,0,3">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="Type:" FontSize="10" Opacity="0.55" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                    <ComboBox Grid.Column="1" Style="{StaticResource ParamComboBox}" FontSize="10"
-                                                              ItemsSource="{Binding DataContext.GlobalTypeOptions, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                              SelectedItem="{Binding SelectedTypeOption, Mode=TwoWay}"
-                                                              SelectionChanged="GlobalTypeCombo_SelectionChanged"
-                                                              ToolTip="The global's data type. Changing it re-coerces its current value and switches its editor (text box ↔ enum combo)." />
-                                                </Grid>
+                                                <TextBlock Text="{Binding TypeName}" Margin="0,2,0,3" FontSize="11" Opacity="0.8"
+                                                           ToolTip="Inherited from the pinned input." />
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Content="Browse…" Padding="8,3" Margin="4,0,0,0"
                                                             Command="{Binding DataContext.BrowsePathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"

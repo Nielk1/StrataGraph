@@ -19,7 +19,7 @@ public sealed class SurfaceContractTests : IDisposable
 
     private static Node Number(Graph graph,string name,string role,float value)
     {
-        var node=graph.AddNode(StandardNodes.Create()["value.float"].Create());
+        var node=graph.AddNode(StandardNodes.Create()["value.float32"].Create());
         node.SetValue("value",value);
         var output=graph.AddNode(new OutputNodeType().Create());
         output.SetValue("name",name);
@@ -34,7 +34,7 @@ public sealed class SurfaceContractTests : IDisposable
     {
         var graph=Load("Battlezone terrain");
         graph.RemoveNode(graph["outtemplate"]);
-        graph.Globals.Single().Value=Sample;
+        graph.Globals.Single(g=>g.Name=="Terrain").Value=Sample;
         var height=graph["outheight32"];
         height.SetValue("name","Bedrock");
         height.SetValue("folder","Map/Surface");

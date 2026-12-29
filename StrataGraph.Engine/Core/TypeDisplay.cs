@@ -30,16 +30,35 @@ public static class TypeDisplay
             var arguments = string.Join(",", type.GetGenericArguments().Select(Name));
             return $"{rawName}<{arguments}>";
         }
-        return type.Name switch
-        {
-            "Object" => "Any",
-            "Single" => "Float32",
-            "Double" => "Float64",
-            "SByte" => "Int8",
-            "Byte" => "UInt8",
-            "Boolean" => "Bool",
-            _ => type.Name,
-        };
+        return ScalarName(type);
+    }
+
+    // Presentation aliases belong in one place. Use CLR identity, never a simple-name
+    // match against a potentially unrelated plugin class.
+    private static readonly Dictionary<Type,string> Aliases = new()
+    {
+        [typeof(object)] = "Any", [typeof(bool)] = "Bool",
+        [typeof(float)] = "Float32", [typeof(double)] = "Float64",
+        [typeof(sbyte)] = "Int8", [typeof(byte)] = "UInt8"
+    };
+
+    private static string ScalarName(Type type) => Aliases.GetValueOrDefault(type, type.Name);
+
+    /// <summary>Stable scalar token. Qualify extension types so independent plugins can
+    /// export types with the same short name. Assembly versions are intentionally omitted.</summary>
+    public static string Token(Type type)
+    {
+        // FullName on a closed generic embeds the assembly versions of its arguments.
+        if (type.IsConstructedGenericType)
+            return $"{Token(type.GetGenericTypeDefinition())}<{string.Join(",", type.GenericTypeArguments.Select(Token))}>";
+        return type.Assembly == typeof(object).Assembly || type.Assembly == typeof(TypeDisplay).Assembly
+            ? ScalarName(type) : $"{type.Assembly.GetName().Name}:{type.FullName}";
+    }
+
+    public static string Id(Type type)
+    {
+        var token = Token(type);
+        return token.Contains(':') ? Uri.EscapeDataString(token) : token.ToLowerInvariant();
     }
 
     /// <summary>

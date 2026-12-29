@@ -26,11 +26,33 @@ public class WorkflowRegistryStoreTests : IDisposable
         try { Directory.Delete(_directory, recursive: true); } catch (IOException) { /* best effort */ }
     }
 
+    [Fact]
+    public void FileEditorPropagatesThroughABoxAndItsParentOnReload()
+    {
+        var registry = StandardNodes.Create();
+        var child = new Graph();
+        child.AddGlobal(new GlobalVariable { Name = "path", Value = "valley.ter" });
+        child.AddNode(registry["battlezone.ter.import"].Create()).SetPin("path", "path");
+        WorkflowRegistryStore.Save("child", child);
+
+        var outer = new Graph();
+        outer.AddGlobal(new GlobalVariable { Name = "input", Value = "map.ter", Editor = new TextEditor() });
+        var box = WorkflowRegistryStore.Box(WorkflowRegistryStore.List().Single(), registry);
+        outer.AddNode(box.Create()).SetPin("path", "input");
+        WorkflowRegistryStore.Save("outer", outer);
+
+        var loaded = WorkflowRegistryStore.Load("outer", StandardNodes.Create())!;
+        var actual = Assert.IsType<FilePathEditor>(loaded.Globals.Single().EffectiveEditor);
+        Assert.Equal(Assert.IsType<FilePathEditor>(child.Globals.Single().EffectiveEditor).Filter, actual.Filter);
+        Assert.Contains("*.ter", actual.DialogFilter);
+        Assert.Equal("map.ter", loaded.Nodes.Single().GetValue("path"));
+    }
+
     private static Graph MakeGraph(string name)
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = name };
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 7);
         var coalesce = graph.AddNode(registry["null.coalesce"].Create());
         graph.Connect(value.Output<int>("value"), coalesce.Input<object>("value"));
@@ -104,7 +126,7 @@ public class WorkflowRegistryStoreTests : IDisposable
     {
         var graph = new Graph { Name = "Display name differs from registry key" };
         graph.AddGlobal(new GlobalVariable { Name = "amount", DataType = typeof(int), Value = 3 });
-        var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        var value = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         value.SetPin("value", "amount");
         var output = graph.AddNode(new OutputNodeType().Create());
         output.SetValue("name", "result");
@@ -166,7 +188,7 @@ public class WorkflowRegistryStoreTests : IDisposable
         var literal = graph.AddNode(type.Create());
         literal.SetValue("amount", 17);
         var wired = graph.AddNode(type.Create());
-        var value = graph.AddNode(registry["value.int"].Create());
+        var value = graph.AddNode(registry["value.int32"].Create());
         value.SetValue("value", 29);
         graph.Connect(value.Output<int>("value"), wired.Input<int>("amount"));
         WorkflowRegistryStore.Save("Outer", graph);
@@ -182,9 +204,9 @@ public class WorkflowRegistryStoreTests : IDisposable
     [Fact]
     public void BoxKeyCanMatchBuiltInTypeWithoutReplacingOrdinaryNodes()
     {
-        WorkflowRegistryStore.Save("value.int", Child());
-        var graph = Parent("value.int");
-        var standard = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        WorkflowRegistryStore.Save("value.int32", Child());
+        var graph = Parent("value.int32");
+        var standard = graph.AddNode(StandardNodes.Create()["value.int32"].Create());
         WorkflowRegistryStore.Save("Parent", graph);
         var loaded = WorkflowRegistryStore.Load("Parent", StandardNodes.Create())!;
         Assert.IsType<WorkflowNode>(loaded[graph.Nodes[0].Id]);

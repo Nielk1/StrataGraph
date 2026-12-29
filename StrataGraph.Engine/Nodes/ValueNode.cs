@@ -23,79 +23,55 @@ public sealed class ValueNodeType<T> : NodeType
     private readonly string _name;
 
     public ValueNodeType(string id) : this(id, null) { }
+    public ValueNodeType(string id, string? name) : this(id, name, ValueEditors.EditorFor(typeof(T))) { }
 
-    public ValueNodeType(string id, string? name = null) : base(id)
+    public ValueNodeType(string id, string? name, IValueEditor editor) : base(id)
     {
         _name = name ?? $"Value ({TypeDisplay.Name(typeof(T))})";
+        object? initial = editor is FilePathEditor ? string.Empty : default(T);
+        Inputs = [new PortSpec("value", typeof(T), initial, editor, "A constant value. Set it inline, wire it or pin it to a global.")];
     }
 
     public override string Name => _name;
     public override string Group => "Values";
     public override string? Description => "A constant value, set via the 'value' parameter or bound to a global input.";
-
-    public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
-    {
-        new PortSpec("value", typeof(T), default(T), ValueEditors.EditorFor(typeof(T)), "A constant value; wire a source, set it inline, or pin it to a global."),
-    };
-
-    public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
-    {
-        new PortSpec("value", typeof(T)),
-    };
-
+    public override IReadOnlyList<PortSpec> Inputs { get; }
+    public override IReadOnlyList<PortSpec> Outputs { get; } = [new PortSpec("value", typeof(T))];
     public override Node Create() => new ValueNode(this);
 }
 
-/// <summary>
-/// The node-registration factory for Value nodes: a value node is emitted for every value-able data
-/// type (string, bool, the integral/float scalars, and enums) that appears on a registered node's
-/// ports and does not already have one. This replaces the old hard-coded value list and the per-type
-/// <c>[NodeFactory]</c> with a single, fully dynamic rule (see <see cref="NodeRegistrationAttribute"/>).
-/// </summary>
+/// <summary>Generate one plain value per editable scalar and one per distinct specialized input editor.</summary>
 public static class ValueNodeRegistration
 {
-    /// <summary>
-    /// Whether values of <paramref name="type"/> can be edited inline — i.e. the type is string, bool,
-    /// an integral/float scalar, an enum, or <see cref="object"/> (the "Any" type: the editor treats an
-    /// Any slot as text). This is the exact set the Value-node family covers, the set a global can carry
-    /// through <see cref="StrataGraph.Engine.Core.ValueEditors"/>, and the set a saved workflow round-trips:
-    /// the editor's global-type combo and the serializer's parameter parsing all go through this predicate,
-    /// so the three lists can never drift apart. A boxed workflow's named outputs are Any-typed, so Any
-    /// must be accepted or a loaded workflow silently loses every node whose output connects to an Any plug.
-    /// </summary>
-    public static bool CanProvideEditor(Type? type)
+    public static bool CanProvideEditor(Type? type) => ValueEditors.Supports(type);
+
+    public static string? IdFor(Type type) => CanProvideEditor(type) ? "value." + TypeDisplay.Id(type) : null;
+
+    public static string? IdFor(Type type, IValueEditor? editor)
     {
-        if (type is null) return false;
-        if (type == typeof(string) || type == typeof(bool) || type == typeof(object)) return true;
-        if (type.IsEnum) return true;
-        if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
-            || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte)
-            || type == typeof(float) || type == typeof(double) || type == typeof(decimal) || type == typeof(char))
-            return true;
-        return false;
+        var id = IdFor(type);
+        if (id == null || editor == null || editor.VariantId == ValueEditors.EditorFor(type).VariantId)
+            return id;
+        return id + "." + editor.VariantId;
     }
 
-    /// <summary>The stable id for a value-able type ("value." + qualifier), or null when the type is not offered as a value node.</summary>
-    public static string? IdFor(Type type) => !CanProvideEditor(type)
-        ? null
-        : type switch
-        {
-            _ when type == typeof(string) => "value.string",
-            _ when type == typeof(bool) => "value.bool",
-            _ when type == typeof(int) => "value.int",
-            _ when type == typeof(float) => "value.float",
-            _ when type == typeof(double) => "value.double",
-            _ => "value." + type.Name.ToLowerInvariant(),
-        };
-
     [NodeRegistration]
-    public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes)
+    public static IEnumerable<NodeType> Register(ISet<string> existingIds, Type[] inputTypes, Type[] outputTypes, PortSpec[] inputs)
     {
         foreach (var type in inputTypes.Concat(outputTypes).Distinct())
         {
             var id = IdFor(type);
-            if (id is null || existingIds.Contains(id)) continue;
+            if (id == null || existingIds.Contains(id)) continue;
             yield return (NodeType)Activator.CreateInstance(typeof(ValueNodeType<>).MakeGenericType(type), id)!;
+        }
+
+        foreach (var slot in inputs.Where(s => s.Editor != null))
+        {
+            var id = IdFor(slot.DataType, slot.Editor);
+            if (id == null || id == IdFor(slot.DataType) || existingIds.Contains(id)) continue;
+            var name = $"Value ({TypeDisplay.Name(slot.DataType)} · {slot.Editor!.Label})";
+            yield return (NodeType)Activator.CreateInstance(typeof(ValueNodeType<>).MakeGenericType(slot.DataType),
+                id, name, slot.Editor)!;
         }
     }
 }

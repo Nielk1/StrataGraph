@@ -6,7 +6,7 @@ using Xunit;
 namespace StrataGraph.Engine.Tests;
 
 /// <summary>
-/// The file-path family: a settable path source (<c>file.path</c>) and the two existence probes
+/// The file-path family: a settable path source (<c>value.string.file</c>) and the two existence probes
 /// (<c>file.exists</c>, <c>file.directory.exists</c>). Each path input is a settable slot (inline, a pin
 /// to a global, or a wire), so these tests drive it every way a path can reach a node.
 /// </summary>
@@ -20,11 +20,11 @@ public class FileNodesTests
     public void FilePathFamily_IsDiscoveredAndRegistered()
     {
         var registry = Registry;
-        Assert.True(registry.Contains("file.path"));
+        Assert.True(registry.Contains("value.string.file"));
         Assert.True(registry.Contains("file.exists"));
         Assert.True(registry.Contains("file.directory.exists"));
 
-        Assert.Equal("File Path", registry["file.path"].Name);
+        Assert.IsType<ValueNodeType<string>>(registry["value.string.file"]);
         Assert.Equal("File Exists", registry["file.exists"].Name);
         Assert.Equal("Directory Exists", registry["file.directory.exists"].Name);
     }
@@ -46,28 +46,28 @@ public class FileNodesTests
     }
 
     [Fact]
-    public void FilePathNode_PathInputCarriesAFilePathEditorWithTheFilter()
+    public void FileValue_InputCarriesAFilePathEditorWithTheFilter()
     {
         // The filter lives on the node's path editor (the same mechanism the import nodes use), so the
         // browse dialog honours it. These nodes default to "*".
-        var type = Registry["file.path"];
+        var type = Registry["value.string.file"];
         var editor = Assert.IsType<FilePathEditor>(type.Inputs[0].Editor);
-        Assert.Equal("*", editor.Filter);
+        Assert.Equal("All files (*.*)|*.*", editor.DialogFilter);
         Assert.False(editor.IsSave);
         Assert.False(editor.IsDirectory);
     }
 
-    // -- file.path ---------------------------------------------------------------------------
+    // -- value.string.file ---------------------------------------------------------------------------
 
     [Fact]
     public async Task FilePath_PassesItsInlinePathThrough()
     {
         var graph = new Graph();
-        var node = graph.AddNode(Registry["file.path"].Create());
-        node.SetValue("path", "C:/some/file.ter");
+        var node = graph.AddNode(Registry["value.string.file"].Create());
+        node.SetValue("value", "C:/some/file.ter");
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
-        Assert.Equal("C:/some/file.ter", evaluator.TryGetOutput(node, "path"));
+        Assert.Equal("C:/some/file.ter", evaluator.TryGetOutput(node, "value"));
     }
 
     [Fact]
@@ -75,11 +75,11 @@ public class FileNodesTests
     {
         var graph = new Graph();
         graph.AddGlobal(new GlobalVariable { Name = "src", DataType = typeof(string), Value = "pinned.ter" });
-        var node = graph.AddNode(Registry["file.path"].Create());
-        node.SetPin("path", "src");
+        var node = graph.AddNode(Registry["value.string.file"].Create());
+        node.SetPin("value", "src");
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
-        Assert.Equal("pinned.ter", evaluator.TryGetOutput(node, "path"));
+        Assert.Equal("pinned.ter", evaluator.TryGetOutput(node, "value"));
     }
 
     [Fact]
@@ -88,10 +88,10 @@ public class FileNodesTests
         // The path slot declares an empty-string default (the Node constructor seeds it), so an unset
         // slot yields "" rather than null — a path is data, not a hard requirement, so it never faults.
         var graph = new Graph();
-        var node = graph.AddNode(Registry["file.path"].Create());
+        var node = graph.AddNode(Registry["value.string.file"].Create());
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
-        Assert.Equal("", evaluator.TryGetOutput(node, "path"));
+        Assert.Equal("", evaluator.TryGetOutput(node, "value"));
     }
 
     // -- file.exists / file.directory.exists ---------------------------------------------------
@@ -136,16 +136,16 @@ public class FileNodesTests
     [Fact]
     public async Task ExistenceNodes_AcceptAPathWiredFromUpstream()
     {
-        // The path can also arrive over a wire, not just inline: a file.path source feeding an exists probe.
+        // The path can also arrive over a wire, not just inline: a value.string.file source feeding an exists probe.
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".dat");
         await File.WriteAllTextAsync(path, "x");
         try
         {
             var graph = new Graph();
-            var source = graph.AddNode(Registry["file.path"].Create());
-            source.SetValue("path", path);
+            var source = graph.AddNode(Registry["value.string.file"].Create());
+            source.SetValue("value", path);
             var probe = graph.AddNode(Registry["file.exists"].Create());
-            graph.Connect(source.Output<string>("path"), probe.Input<string>("path"));
+            graph.Connect(source.Output<string>("value"), probe.Input<string>("path"));
             var evaluator = new GraphEvaluator(graph);
             await evaluator.PullNodeAsync(probe);
             Assert.Equal(true, evaluator.TryGetOutput(probe, "exists"));

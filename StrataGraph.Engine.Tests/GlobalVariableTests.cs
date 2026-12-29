@@ -61,8 +61,8 @@ public class GlobalVariableTests
         Assert.Equal("new", graph.Globals[0].Name);
         // The pin is re-pointed, not orphaned: reading the slot resolves through the graph.
         Assert.Equal("new", Assert.IsType<GlobalReference>(node.GetRawValue("in")).Name);
-        Assert.Equal(7, node.GetValue<int>("in")); // the int slot converts the string global's value
-        Assert.Equal("7", graph.Globals[0].Value);
+        Assert.Equal(7, node.GetValue<int>("in"));
+        Assert.Equal(7, graph.Globals[0].Value);
     }
 
     [Fact]
@@ -109,13 +109,13 @@ public class GlobalVariableTests
     }
 
     [Fact]
-    public void Retype_PinnedSlotsKeepWorking_TheirOwnTypeConvertsOnRead()
+    public void Pin_InheritsTheSlotTypeAndCoercesTheValue()
     {
         var (graph, node) = StringGraph();
         graph.AddGlobal(new GlobalVariable { Name = "g", DataType = typeof(string), Value = "42" });
-        node.SetPin("in", "g"); // the slot is an int — it converts the global's value when it reads it
+        node.SetPin("in", "g");
 
-        graph.Globals[0].DataType = typeof(int);
+        Assert.Equal(typeof(int), graph.Globals[0].DataType);
 
         Assert.Equal(42, node.GetValue<int>("in"));
         Assert.Equal(42, graph.Globals[0].Value);
@@ -138,7 +138,7 @@ public class GlobalVariableTests
         Assert.Empty(graph.Globals);
     }
 
-    // -- The dynamic global-type list (the Value-node-registration pattern) ------
+    // -- Editable scalar discovery ------
 
     [Fact]
     public void CanProvideEditor_AcceptsTheEditorSupportingTypes()
