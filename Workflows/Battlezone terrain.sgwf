@@ -1,15 +1,26 @@
 {
+  "Category": "Importer",
   "Format": "bzter.workflow/1",
   "Name": "Battlezone terrain",
-  "Category": "Importer",
   "Globals": [
+    {
+      "Name": "Map",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "text",
+        "IsSave": false,
+        "IsDirectory": false
+      }
+    },
     {
       "Name": "Terrain",
       "Type": "String",
       "Value": "",
       "Editor": {
-        "Kind": "file",
-        "Filter": "Battlezone terrain|*.ter|All files|*.*"
+        "Kind": "text",
+        "IsSave": false,
+        "IsDirectory": false
       }
     }
   ],
@@ -17,9 +28,12 @@
     {
       "Id": "ter",
       "Type": "battlezone.ter.import",
-      "X": 40,
-      "Y": 30,
-      "Width": 245,
+      "X": 76.6025,
+      "Y": 38.7846,
+      "Width": 272.62,
+      "Height": 96,
+      "SplitRatio": 0.37727213,
+      "HideUnconnectedPorts": false,
       "Params": {
         "path": "$Terrain"
       }
@@ -27,9 +41,12 @@
     {
       "Id": "outheight16",
       "Type": "meta.output",
-      "X": 420,
-      "Y": 30,
+      "X": 1839.8256,
+      "Y": 192.2662,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "height16",
         "folder": "Terrain",
@@ -43,9 +60,12 @@
     {
       "Id": "outheight32",
       "Type": "meta.output",
-      "X": 730,
-      "Y": 191,
+      "X": 1893.0225,
+      "Y": 389.20987,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "height32",
         "folder": "Terrain",
@@ -59,29 +79,39 @@
     {
       "Id": "outnormal",
       "Type": "meta.output",
-      "X": 420,
-      "Y": 353,
+      "X": 1931.1415,
+      "Y": 650.62225,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "normal",
         "folder": "Terrain",
         "semantic": "battlezone.normal",
         "binding": "normal",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outlayer0",
       "Type": "meta.output",
-      "X": 730,
-      "Y": 514,
+      "X": 1916.9459,
+      "Y": 925.00214,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "layer0",
         "folder": "Clusters",
         "semantic": "core.material-index",
         "binding": "layer0",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -90,12 +120,17 @@
       "X": 420,
       "Y": 676,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "layer1",
         "folder": "Clusters",
         "semantic": "core.material-index",
         "binding": "layer1",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -104,12 +139,17 @@
       "X": 730,
       "Y": 837,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "layer2",
         "folder": "Clusters",
         "semantic": "core.material-index",
         "binding": "layer2",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -118,12 +158,17 @@
       "X": 420,
       "Y": 999,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "layer3",
         "folder": "Clusters",
         "semantic": "core.material-index",
         "binding": "layer3",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -132,12 +177,17 @@
       "X": 730,
       "Y": 1160,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "color",
         "folder": "Terrain",
         "semantic": "core.color",
         "binding": "color",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -146,12 +196,17 @@
       "X": 420,
       "Y": 1322,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "alpha1",
         "folder": "Terrain",
         "semantic": "core.opacity",
         "binding": "alpha1",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -160,12 +215,17 @@
       "X": 730,
       "Y": 1483,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "alpha2",
         "folder": "Terrain",
         "semantic": "core.opacity",
         "binding": "alpha2",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -174,12 +234,17 @@
       "X": 420,
       "Y": 1645,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "alpha3",
         "folder": "Terrain",
         "semantic": "core.opacity",
         "binding": "alpha3",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -188,12 +253,17 @@
       "X": 730,
       "Y": 1806,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "cliff",
         "folder": "Flags",
         "semantic": "battlezone.cliff",
         "binding": "cliff",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -202,12 +272,17 @@
       "X": 420,
       "Y": 1968,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "water",
         "folder": "Flags",
         "semantic": "battlezone.water",
         "binding": "water",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -216,12 +291,17 @@
       "X": 730,
       "Y": 2129,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "building",
         "folder": "Flags",
         "semantic": "battlezone.building",
         "binding": "building",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -230,12 +310,17 @@
       "X": 420,
       "Y": 2291,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "lava",
         "folder": "Flags",
         "semantic": "battlezone.lava",
         "binding": "lava",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -244,12 +329,17 @@
       "X": 730,
       "Y": 2452,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "sloped",
         "folder": "Flags",
         "semantic": "battlezone.sloped",
         "binding": "sloped",
-        "sampling": "vertices"
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -258,12 +348,17 @@
       "X": 420,
       "Y": 2614,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "uvMode0",
         "folder": "Clusters",
         "semantic": "battlezone.uvMode0",
         "binding": "uvMode0",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -272,12 +367,17 @@
       "X": 730,
       "Y": 2775,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "uvMode1",
         "folder": "Clusters",
         "semantic": "battlezone.uvMode1",
         "binding": "uvMode1",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -286,12 +386,17 @@
       "X": 420,
       "Y": 2937,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "uvMode2",
         "folder": "Clusters",
         "semantic": "battlezone.uvMode2",
         "binding": "uvMode2",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -300,12 +405,17 @@
       "X": 730,
       "Y": 3098,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "uvMode3",
         "folder": "Clusters",
         "semantic": "battlezone.uvMode3",
         "binding": "uvMode3",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -314,12 +424,17 @@
       "X": 420,
       "Y": 3260,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "symmetry0",
         "folder": "Clusters",
         "semantic": "battlezone.symmetry0",
         "binding": "symmetry0",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -328,12 +443,17 @@
       "X": 730,
       "Y": 3421,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "symmetry1",
         "folder": "Clusters",
         "semantic": "battlezone.symmetry1",
         "binding": "symmetry1",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -342,12 +462,17 @@
       "X": 420,
       "Y": 3583,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "symmetry2",
         "folder": "Clusters",
         "semantic": "battlezone.symmetry2",
         "binding": "symmetry2",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -356,12 +481,17 @@
       "X": 730,
       "Y": 3744,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "symmetry3",
         "folder": "Clusters",
         "semantic": "battlezone.symmetry3",
         "binding": "symmetry3",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -370,12 +500,17 @@
       "X": 420,
       "Y": 3906,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "scale0",
         "folder": "Clusters",
         "semantic": "battlezone.scale0",
         "binding": "scale0",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -384,12 +519,17 @@
       "X": 730,
       "Y": 4067,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "scale1",
         "folder": "Clusters",
         "semantic": "battlezone.scale1",
         "binding": "scale1",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -398,12 +538,17 @@
       "X": 420,
       "Y": 4229,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "scale2",
         "folder": "Clusters",
         "semantic": "battlezone.scale2",
         "binding": "scale2",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
@@ -412,114 +557,211 @@
       "X": 730,
       "Y": 4390,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {
         "name": "scale3",
         "folder": "Clusters",
         "semantic": "battlezone.scale3",
         "binding": "scale3",
-        "sampling": "cells"
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outtemplate",
       "Type": "meta.output",
-      "X": 420,
-      "Y": 4552,
+      "X": 685.41174,
+      "Y": -743.06244,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "template",
-        "semantic": "core.template"
+        "folder": "",
+        "semantic": "core.template",
+        "binding": "",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outversion",
       "Type": "meta.output",
-      "X": 730,
-      "Y": 4713,
+      "X": 684.2785,
+      "Y": -675.314,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "version",
         "folder": "Values",
         "semantic": "battlezone.version",
-        "binding": "version"
+        "binding": "version",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outwidth",
       "Type": "meta.output",
-      "X": 420,
-      "Y": 4875,
+      "X": 684.797,
+      "Y": -606.14124,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "width",
         "folder": "Values",
         "semantic": "surface.width",
-        "binding": "width"
+        "binding": "width",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outheight",
       "Type": "meta.output",
-      "X": 730,
-      "Y": 5036,
+      "X": 682.539,
+      "Y": -535.39124,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "height",
         "folder": "Values",
         "semantic": "surface.height",
-        "binding": "height"
+        "binding": "height",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outgridMinX",
       "Type": "meta.output",
-      "X": 420,
-      "Y": 5198,
+      "X": 682.5323,
+      "Y": -466.4264,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "gridMinX",
         "folder": "Values",
         "semantic": "surface.minX",
-        "binding": "gridMinX"
+        "binding": "gridMinX",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outgridMaxZ",
       "Type": "meta.output",
-      "X": 730,
-      "Y": 5359,
+      "X": 680.3418,
+      "Y": -396.40268,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "gridMaxZ",
         "folder": "Values",
         "semantic": "surface.maxZ",
-        "binding": "gridMaxZ"
+        "binding": "gridMaxZ",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outspacing",
       "Type": "meta.output",
-      "X": 420,
-      "Y": 5521,
+      "X": 1194.4271,
+      "Y": -128.07376,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Values/spacing",
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "spacing",
         "folder": "Values",
         "semantic": "surface.spacing",
-        "binding": "spacing"
+        "binding": "spacing",
+        "sampling": "",
+        "topology": "",
+        "material": ""
       }
     },
     {
       "Id": "outgranularity",
       "Type": "meta.output",
-      "X": 730,
-      "Y": 5682,
+      "X": 1196.0347,
+      "Y": -37.365997,
       "Width": 245,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Values/granularity",
+      "HideUnconnectedPorts": true,
       "Params": {
         "name": "granularity",
         "folder": "Values",
         "semantic": "surface.granularity",
-        "binding": "granularity"
+        "binding": "granularity",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "n1",
+      "Type": "battlezone.trn2.import",
+      "X": 75.33133,
+      "Y": -66.52392,
+      "Width": 295.09875,
+      "Height": 96,
+      "SplitRatio": 0.29719707,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n2",
+      "Type": "Battlezone Combat Commander Grid Dimension Decoder",
+      "Workflow": "Battlezone Combat Commander Grid Dimension Decoder",
+      "X": 588.4174,
+      "Y": -51.421833,
+      "Width": 363.0136,
+      "Height": 96,
+      "SplitRatio": 0.5210838,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "Version": "0",
+        "MetersPerGrid": "0",
+        "HeightGranularity": "0"
+      }
+    },
+    {
+      "Id": "n3",
+      "Type": "file.path",
+      "X": -788.72595,
+      "Y": -8.380975,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": "$Map"
       }
     }
   ],
@@ -661,11 +903,23 @@
       "To": "outgridMaxZ.value"
     },
     {
-      "From": "ter.spacing",
+      "From": "n1.Size/MetersPerGrid",
+      "To": "n2.MetersPerGrid"
+    },
+    {
+      "From": "n1.Size/HeightGranularity",
+      "To": "n2.HeightGranularity"
+    },
+    {
+      "From": "ter.version",
+      "To": "n2.Version"
+    },
+    {
+      "From": "n2.MetersPerGrid",
       "To": "outspacing.value"
     },
     {
-      "From": "ter.granularity",
+      "From": "n2.HeightGranularity",
       "To": "outgranularity.value"
     }
   ]
