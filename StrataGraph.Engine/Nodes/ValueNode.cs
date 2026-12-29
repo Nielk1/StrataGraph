@@ -56,14 +56,17 @@ public static class ValueNodeRegistration
 {
     /// <summary>
     /// Whether values of <paramref name="type"/> can be edited inline — i.e. the type is string, bool,
-    /// an integral/float scalar, or an enum (the exact set the Value-node family covers, and the set a
-    /// global can carry through <see cref="StrataGraph.Engine.Core.ValueEditors"/>). The editor's
-    /// global-type combo offers exactly these types, so the two lists can never drift apart.
+    /// an integral/float scalar, an enum, or <see cref="object"/> (the "Any" type: the editor treats an
+    /// Any slot as text). This is the exact set the Value-node family covers, the set a global can carry
+    /// through <see cref="StrataGraph.Engine.Core.ValueEditors"/>, and the set a saved workflow round-trips:
+    /// the editor's global-type combo and the serializer's parameter parsing all go through this predicate,
+    /// so the three lists can never drift apart. A boxed workflow's named outputs are Any-typed, so Any
+    /// must be accepted or a loaded workflow silently loses every node whose output connects to an Any plug.
     /// </summary>
     public static bool CanProvideEditor(Type? type)
     {
         if (type is null) return false;
-        if (type == typeof(string) || type == typeof(bool)) return true;
+        if (type == typeof(string) || type == typeof(bool) || type == typeof(object)) return true;
         if (type.IsEnum) return true;
         if (type == typeof(int) || type == typeof(long) || type == typeof(short) || type == typeof(byte)
             || type == typeof(uint) || type == typeof(ulong) || type == typeof(ushort) || type == typeof(sbyte)

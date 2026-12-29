@@ -215,4 +215,55 @@ public class WorkflowNodeTests
         Assert.Empty(restored.Nodes);
         Assert.Contains(issues, i => i.Contains("wf"));
     }
+
+    [Fact]
+    public void RoundTrip_AnyTypedOutputConnection_SurvivesLoad()
+    {
+        // The boxed-workflow bug: a boxed workflow's named outputs are Any-typed (typeof(object)).
+        // When a parent graph's node input connects to such a plug, the stored port name resolved to
+        // null on load (CanProvideEditor rejected object), the port lookup failed, and the connection
+        // — and the whole downstream node — silently disappeared. Any must round-trip.
+        var source = MakeBoxedWorkflow("result");
+        var template = MakeTemplate("wf", source);
+        var wfType = new WorkflowNodeType(template);
+
+        var registry = Registry;
+        var graph = new Graph { Name = "parent" };
+        var wfNode = graph.AddNode(wfType.Create());
+
+        // A node whose input is wired to the boxed workflow's Any-typed output plug.
+        var coalesce = graph.AddNode(registry["null.coalesce"].Create());
+        graph.Connect(wfNode.Output<object>("result"), coalesce.Input<object>("value"));
+
+        var issues = new List<string>();
+        var restored = WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(graph), registry, issues.Add,
+            resolveNode: typeId => typeId == "wf" ? new WorkflowNodeType(template).Create() : null);
+
+        Assert.Empty(issues);
+        Assert.Equal(2, restored.Nodes.Count);
+        var rCoalesce = restored[coalesce.Id];
+        Assert.Equal("null.coalesce", rCoalesce.Type.Id);
+        Assert.True(rCoalesce.Inputs[0].IsAny);
+        // The connection to the Any-typed plug must survive, not be dropped as unresolved.
+        var connection = Assert.Single(restored.Connections);
+        Assert.Equal("result", connection.Source.Name);
+        Assert.True(connection.Source.IsAny);
+    }
+
+    [Fact]
+    public void RoundTrip_AnyTypedGlobal_RoundTrips()
+    {
+        // A global of the Any type (object) must also round-trip: the serializer stored its type as
+        // "Any" (TypeDisplay maps object → "Any"), which the KnownTypes table must resolve back.
+        var graph = new Graph { Name = "any-global" };
+        graph.AddGlobal(new GlobalVariable { Name = "anything", DataType = typeof(object), Value = "hello" });
+
+        var json = WorkflowSerializer.Serialize(graph);
+        var restored = WorkflowSerializer.Deserialize(json, Registry);
+
+        var global = Assert.Single(restored.Globals);
+        Assert.Equal("anything", global.Name);
+        Assert.Equal(typeof(object), global.DataType);
+        Assert.Equal("hello", global.Value as string);
+    }
 }

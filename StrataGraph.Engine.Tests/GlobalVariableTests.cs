@@ -156,7 +156,9 @@ public class GlobalVariableTests
     [Fact]
     public void CanProvideEditor_RejectsNonEditorTypes()
     {
-        Assert.False(ValueNodeRegistration.CanProvideEditor(typeof(object)));
+        // object ("Any") IS accepted: a boxed workflow's named outputs are Any-typed, and rejecting
+        // them made the serializer drop every node whose input connected to an Any plug on load.
+        Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(object)));
         Assert.False(ValueNodeRegistration.CanProvideEditor(typeof(int[])));
         Assert.False(ValueNodeRegistration.CanProvideEditor(typeof(List<int>)));
         Assert.False(ValueNodeRegistration.CanProvideEditor(null));
@@ -171,8 +173,10 @@ public class GlobalVariableTests
             Assert.NotNull(ValueNodeRegistration.IdFor(type));
             Assert.True(ValueNodeRegistration.CanProvideEditor(type));
         }
-        Assert.Null(ValueNodeRegistration.IdFor(typeof(object)));
-        Assert.False(ValueNodeRegistration.CanProvideEditor(typeof(object)));
+        // object ("Any") is editor-supporting (Any slots are text in the editor), so it gets an id
+        // like every other editor-supporting type — but it is not one of the canonical named ids.
+        Assert.NotNull(ValueNodeRegistration.IdFor(typeof(object)));
+        Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(object)));
     }
 
     [Fact]

@@ -261,6 +261,9 @@ public static class WorkflowSerializer
     private static object ParseValue(string text, Type type)
     {
         if (type == typeof(string)) return text;
+        // An Any slot carries any value; its stored text is kept verbatim (like a string slot) rather
+        // than parsed — the type only ever becomes concrete at run time, when a value is connected.
+        if (type == typeof(object)) return text;
         // ValueToText writes a null value as the literal "null"; read it back as null for non-string types
         // (a string global keeps its own "null" text above, so this only affects typed slots).
         if (text == "null") return type.IsValueType && Nullable.GetUnderlyingType(type) is null
@@ -305,6 +308,9 @@ public static class WorkflowSerializer
         ["Boolean"] = typeof(bool),
         ["Decimal"] = typeof(decimal),
         ["Char"] = typeof(char),
+        // "Any" is the engine's display name for object (TypeDisplay maps Object → "Any"); a global
+        // or parameter of the Any type must round-trip or a boxed workflow's nodes are dropped on load.
+        ["Any"] = typeof(object),
         ["PreviewColorMode"] = typeof(PreviewColorMode),
     };
 
