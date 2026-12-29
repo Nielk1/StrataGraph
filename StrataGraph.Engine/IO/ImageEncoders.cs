@@ -42,7 +42,7 @@ public static class ImageEncoders
     private static bool IsRgba(ImageMap8 map) => map.Format == "rgba32";
     private static int Bpp(ImageMap8 map) => IsGray(map) ? 1 : (IsRgba(map) ? 4 : 3);
 
-    // ── PNG ────────────────────────────────────────────────────────────────
+    // -- PNG ----------------------------------------------------------------
 
     private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
 
@@ -123,7 +123,7 @@ public static class ImageEncoders
         ms.Write(crc, 0, crc.Length);
     }
 
-    // ── BMP ────────────────────────────────────────────────────────────────
+    // -- BMP ----------------------------------------------------------------
 
     private static byte[] EncodeBmp(ImageMap8 map)
     {
@@ -209,7 +209,7 @@ public static class ImageEncoders
         return ms.ToArray();
     }
 
-    // ── PNM ────────────────────────────────────────────────────────────────
+    // -- PNM ----------------------------------------------------------------
 
     private static byte[] EncodePnm(ImageMap8 map)
     {
@@ -224,7 +224,7 @@ public static class ImageEncoders
         return result;
     }
 
-    // ── byte-order / CRC helpers ───────────────────────────────────────────
+    // -- byte-order / CRC helpers -------------------------------------------
 
     private static readonly uint[] CrcTable = BuildCrcTable();
 

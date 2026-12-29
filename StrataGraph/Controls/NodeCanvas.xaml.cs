@@ -792,7 +792,7 @@ public partial class NodeCanvas : UserControl
         return shell;
     }
 
-    // ── Image preview (the "image.preview" node) ───────────────────────────
+    // -- Image preview (the "image.preview" node) ---------------------------
 
     /// <summary>True when this node type opts into an on-canvas image preview (it carries the thumbnail).</summary>
     private static bool IsImagePreview(ObservableNode node) => node.Node.Type is IImagePreviewNodeType;

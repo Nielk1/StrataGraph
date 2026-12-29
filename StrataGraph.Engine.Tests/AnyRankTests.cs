@@ -14,7 +14,7 @@ namespace StrataGraph.Engine.Tests;
 /// </summary>
 public class AnyRankTests
 {
-    // ── Core: the marker type, display, and rank coercion ────────────────────────────────────
+    // -- Core: the marker type, display, and rank coercion ------------------------------------
 
     [Fact]
     public void Marker_MakeAndExtractElement()
@@ -73,7 +73,7 @@ public class AnyRankTests
         Assert.Equal(new bool[1, 3] { { true, false, true } }, stripe);
     }
 
-    // ── Connection rules ────────────────────────────────────────────────────────────────────────
+    // -- Connection rules ------------------------------------------------------------------------
 
     [Fact]
     public void Connection_AnyRankFlowsWithAnyRankOfSameElement()
@@ -102,7 +102,7 @@ public class AnyRankTests
         Assert.False(Graph.PortTypesCompatible(Out(typeof(bool[])), In(typeof(bool[,]))));
     }
 
-    // ── Not node (Bool[*] in, Bool[*] out) ──────────────────────────────────────────────────────
+    // -- Not node (Bool[*] in, Bool[*] out) ------------------------------------------------------
 
     [Fact]
     public async Task Not_ScalarInverts()
@@ -182,7 +182,7 @@ public class AnyRankTests
         Assert.Equal("Bool[*]", type.Inputs[0].TypeName);
     }
 
-    // ── test node helpers ───────────────────────────────────────────────────────────────────────
+    // -- test node helpers -----------------------------------------------------------------------
 
     private static Node BoolScalarSource(Graph graph, bool value)
         => graph.AddNode(new TestFunctionNodeType("test.bool", null, new[] { new PortSpec("value", typeof(bool)) },

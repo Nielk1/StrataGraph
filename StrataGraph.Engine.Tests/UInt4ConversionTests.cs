@@ -16,7 +16,7 @@ namespace StrataGraph.Engine.Tests;
 /// </summary>
 public class UInt4ConversionTests
 {
-    // ── Type-level API ──────────────────────────────────────────────────────────────────────────
+    // -- Type-level API --------------------------------------------------------------------------
 
     [Fact]
     public void TryParse_TwoArg_MatchesBclShape()
@@ -45,7 +45,7 @@ public class UInt4ConversionTests
         Assert.ThrowsAny<Exception>(() => Convert.ChangeType("7", typeof(UInt4), System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    // ── ValueConvert: the engine's conversion bridge ────────────────────────────────────────────
+    // -- ValueConvert: the engine's conversion bridge --------------------------------------------
 
     [Theory]
     [InlineData("0", 0)]
@@ -85,7 +85,7 @@ public class UInt4ConversionTests
         Assert.Equal("7", ValueConvert.Change(7, typeof(string)));
     }
 
-    // ── Engine surfaces that used to fail on UInt4 ──────────────────────────────────────────────
+    // -- Engine surfaces that used to fail on UInt4 ----------------------------------------------
 
     [Fact]
     public void NodeSetValue_Text_On_UInt4Slot_StoresUInt4()

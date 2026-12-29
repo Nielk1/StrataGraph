@@ -246,7 +246,7 @@ public abstract class Node
     /// </summary>
     public virtual object? GetContentFingerprint() => null;
 
-    // ── Run status (display only — never serialized) ────────────────────────────────────────
+    // -- Run status (display only — never serialized) ----------------------------------------
 
     /// <summary>The outcome of this node's most recent run (drives the editor's green/blue/red display).</summary>
     public NodeStatus Status { get; private set; } = NodeStatus.None;

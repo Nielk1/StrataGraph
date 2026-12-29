@@ -41,7 +41,7 @@ public sealed class Transformed2D<T> : IPlugField2D<T>
         }
     }
 
-    // ── presets ────────────────────────────────────────────────────────────────
+    // -- presets ----------------------------------------------------------------
 
     /// <summary>Invert the Y axis: row 0 becomes the last row of the source.  Shape unchanged.</summary>
     public static Transformed2D<T> FlipY(IPlugField2D<T> f)
@@ -59,7 +59,7 @@ public sealed class Transformed2D<T> : IPlugField2D<T>
     public static Transformed2D<T> Transpose(IPlugField2D<T> f)
         => new(f, f.Cols, f.Rows, (y, x) => (x, y));
 
-    // ── helpers ────────────────────────────────────────────────────────────────
+    // -- helpers ----------------------------------------------------------------
 
     /// <summary>
     /// Bakes the transformation into a fresh native <c>T[,]</c> array (top-first if this view is

@@ -237,7 +237,7 @@ public sealed class StringPreviewNodeType : NodeType, IStringPreviewNodeType
     public override Node Create() => new StringPreviewNode(this);
 }
 
-// ── The string family ──────────────────────────────────────────────────────────────────────────────
+// -- The string family ------------------------------------------------------------------------------
 //
 // Every node below declares its value port String[*] (AnyRank<string>), so one node serves a single
 // string, a string[], a string[,] and a string plug field alike: the operation is applied element-wise
@@ -616,7 +616,7 @@ public sealed class TrimEndStringsNodeType : StringNodeType
 
     public override Node Create() => new TrimEndStringsNode(this);
 }
-// ── The node implementations ─────────────────────────────────────────────────────────────────────
+// -- The node implementations ---------------------------------------------------------------------
 
 /// <summary>
 /// Shared plumbing for the string.path.* nodes that apply a single operation to each path element:

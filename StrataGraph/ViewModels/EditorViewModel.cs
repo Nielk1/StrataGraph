@@ -88,7 +88,7 @@ public class EditorViewModel : INotifyPropertyChanged
         BuildPalette();
     }
 
-    // ── Palette filtering ──────────────────────────────────────────────────
+    // -- Palette filtering --------------------------------------------------
 
     private string _paletteFilter = "";
 
@@ -139,7 +139,7 @@ public class EditorViewModel : INotifyPropertyChanged
         NodeGroups = groups.Where(g => g.NodeTypes.Any(e => e.Match != NodeMatch.None)).ToList();
     }
 
-    // ── Commands ───────────────────────────────────────────────────────────
+    // -- Commands -----------------------------------------------------------
     public ICommand NewCommand { get; }
     public ICommand OpenCommand { get; }
     public ICommand SaveCommand { get; }
@@ -169,7 +169,7 @@ public class EditorViewModel : INotifyPropertyChanged
     /// <summary>Commits one value-editor row's edit (a node parameter or a global) — the shared Enter/commit path.</summary>
     public ICommand ApplyValueHostCommand { get; }
 
-    // ── Workflow registry commands ─────────────────────────────────────────
+    // -- Workflow registry commands -----------------------------------------
     /// <summary>Re-lists the shared registry folder into <see cref="SavedWorkflows"/>.</summary>
     public ICommand RefreshRegistryCommand { get; }
     /// <summary>Stores the current graph into the registry under its name (prompted when unsaved/untitled).</summary>
@@ -193,7 +193,7 @@ public class EditorViewModel : INotifyPropertyChanged
         set { _selectedSavedWorkflow = value; OnPropertyChanged(); CommandManager.InvalidateRequerySuggested(); }
     }
 
-    // ── Live image previews ────────────────────────────────────────────────
+    // -- Live image previews ------------------------------------------------
     /// <summary>Raised after a run has finished (whether fully or partially), on the UI thread. Lets live views (image thumbnails, an open preview window) refresh.</summary>
     public event EventHandler? RunCompleted;
 
@@ -201,7 +201,7 @@ public class EditorViewModel : INotifyPropertyChanged
     public object? GetNodeOutput(StrataGraph.Engine.Presentation.ObservableNode node, string outputName)
         => _evaluator.TryGetOutput(node.Node, outputName);
 
-    // ── Bindable state ─────────────────────────────────────────────────────
+    // -- Bindable state -----------------------------------------------------
     /// <summary>The node palette grouped by family (the "Nodes" tab): one header per node type family.</summary>
     public IReadOnlyList<NodeGroup> NodeGroups
     {
@@ -231,7 +231,7 @@ public class EditorViewModel : INotifyPropertyChanged
     public ObservableCollection<GlobalEntry> Globals => _globals;
     public string DeleteLabel { get => _deleteLabel; private set { _deleteLabel = value; OnPropertyChanged(); } }
 
-    // ── Workflow lifecycle ─────────────────────────────────────────────────
+    // -- Workflow lifecycle -------------------------------------------------
     public void New()
     {
         SetGraph(new Graph { Name = "Untitled" });
@@ -317,7 +317,7 @@ public class EditorViewModel : INotifyPropertyChanged
         }
     }
 
-    // ── Workflow registry (name-keyed pool, no file dialogs) ──────────────
+    // -- Workflow registry (name-keyed pool, no file dialogs) --------------
 
     /// <summary>Re-lists the registry folder into <see cref="SavedWorkflows"/>.</summary>
     public IEnumerable<WorkflowCategory> Categories => Enum.GetValues<WorkflowCategory>();
@@ -542,7 +542,7 @@ public class EditorViewModel : INotifyPropertyChanged
         return specs;
     }
 
-    // ── Editing ────────────────────────────────────────────────────────────
+    // -- Editing ------------------------------------------------------------
     public void AddNode(NodeType? type)
     {
         if (type is null) return;
@@ -686,7 +686,7 @@ public class EditorViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
-    // ── Run ────────────────────────────────────────────────────────────────
+    // -- Run ----------------------------------------------------------------
     /// <summary>
     /// Runs the workflow through the engine's single headless path (<see cref="WorkflowRunner"/>), so the
     /// editor, a CLI host, and a sub-workflow node all share one execution. Per-node problems are reported
@@ -711,7 +711,7 @@ public class EditorViewModel : INotifyPropertyChanged
         RunCompleted?.Invoke(this, EventArgs.Empty);
     }
 
-    // ── Selection ──────────────────────────────────────────────────────────
+    // -- Selection ----------------------------------------------------------
     private void OnObservablePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ObservableGraph.SelectedNode) ||
@@ -889,8 +889,8 @@ public class EditorViewModel : INotifyPropertyChanged
     }
 
 
-    // ── INotifyPropertyChanged ─────────────────────────────────────────────
-    // ── Globals (work panel) ───────────────────────────────────────────────
+    // -- INotifyPropertyChanged ---------------------------------------------
+    // -- Globals (work panel) -----------------------------------------------
     private void ReloadGlobals()
     {
         _globals.Clear();
@@ -1078,7 +1078,7 @@ public class EditorViewModel : INotifyPropertyChanged
         CommandManager.InvalidateRequerySuggested();
     }
 
-    // ── Pin / unpin / browse (per node parameter) ──────────────────────────
+    // -- Pin / unpin / browse (per node parameter) --------------------------
     private void TogglePinParameter(ParameterEditor? pe)
     {
         if (pe is null) return;

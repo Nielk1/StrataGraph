@@ -138,7 +138,7 @@ public class GlobalVariableTests
         Assert.Empty(graph.Globals);
     }
 
-    // ── The dynamic global-type list (the Value-node-registration pattern) ──────
+    // -- The dynamic global-type list (the Value-node-registration pattern) ------
 
     [Fact]
     public void CanProvideEditor_AcceptsTheEditorSupportingTypes()

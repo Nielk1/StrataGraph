@@ -14,7 +14,7 @@ namespace StrataGraph.Engine.Tests;
 /// </summary>
 public class NodeFactoriesTests
 {
-    // ── "Plugin" fixtures: the test assembly plays the role of a plugin assembly. ──
+    // -- "Plugin" fixtures: the test assembly plays the role of a plugin assembly. --
 
     public enum PluginColor { Red, Green, Blue }
     public enum PluginSize { Small, Large }
@@ -75,7 +75,7 @@ public class NodeFactoriesTests
         yield break;
     }
 
-    // ── Tests ──
+    // -- Tests --
 
     [Fact]
     public void BuiltinEnumsOnPorts_GetValueNodes()

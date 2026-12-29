@@ -339,7 +339,7 @@ public class RasterizeNodesTests
         Assert.Equal(original.Pixels, image.Pixels);
     }
 
-    // ── Typed rasterizer min/max: defaults are the type's own bounds; the default pair means "auto" ──
+    // -- Typed rasterizer min/max: defaults are the type's own bounds; the default pair means "auto" --
 
     [Fact]
     public void TypedRasterizers_DefaultMinMax_ToTypeBounds()
@@ -431,7 +431,7 @@ public class RasterizeNodesTests
         Assert.Equal(255, image.Pixels[2]);
     }
 
-    // ── colorMode regression: a changed colorMode must be reflected when the graph is re-run ──
+    // -- colorMode regression: a changed colorMode must be reflected when the graph is re-run --
 
     [Fact]
     public async Task Uint4_ColorModeChange_IsReflectedOnRerun()

@@ -73,7 +73,7 @@ public class BranchNodesTests
     /// </summary>
     private const string NullCondition = "null or unconnected";
 
-    // ── flow.branch ────────────────────────────────────────────────────────────────────────────────
+    // -- flow.branch --------------------------------------------------------------------------------
 
     [Fact]
     public async Task Branch_ScalarSelectsOneOfTwoValues()
@@ -130,7 +130,7 @@ public class BranchNodesTests
         Assert.Equal("no", await Pull("flow.branch",
             Of(("condition", new[] { false, true }), ("true", "yes"), ("false", "no")), "value"));
     }
-    // ── flow.switch ────────────────────────────────────────────────────────────────────────────────
+    // -- flow.switch --------------------------------------------------------------------------------
 
     [Fact]
     public async Task Switch_ScalarMask_SelectsOneWholeOperand()
@@ -175,7 +175,7 @@ public class BranchNodesTests
         Assert.Null(outputs["condition"]);
     }
 
-    // ── flow.inrange / flow.notinrange ────────────────────────────────────────────────────────────
+    // -- flow.inrange / flow.notinrange ------------------------------------------------------------
 
     [Fact]
     public async Task InRange_Scalar_TestsTheInclusiveBand()
@@ -228,7 +228,7 @@ public class BranchNodesTests
         return text.ToString();
     }
 
-    // ── compare.between ────────────────────────────────────────────────────────────────────────────
+    // -- compare.between ----------------------------------------------------------------------------
 
     [Fact]
     public async Task Between_Scalar_AndArray()
@@ -253,7 +253,7 @@ public class BranchNodesTests
         Assert.Equal(new[] { false, true, false }, Assert.IsType<bool[]>(evaluator.TryGetOutput(node, "value")));
     }
 
-    // ── registry / palette ─────────────────────────────────────────────────────────────────────────
+    // -- registry / palette -------------------------------------------------------------------------
 
     [Fact]
     public void BranchNodes_AreRegisteredInTheFlowGroup()
