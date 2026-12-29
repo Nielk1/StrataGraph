@@ -45,7 +45,7 @@ public class EditorViewModel : INotifyPropertyChanged
     private readonly ObservableCollection<GlobalEntry> _globals = new();
     private readonly ObservableCollection<RegisteredWorkflow> _savedWorkflows = new();
     private RegisteredWorkflow? _selectedSavedWorkflow;
-    private readonly WorkflowNodeTemplateRegistry _workflowTemplates = new();
+    private string? _registeredPath;
 
     public EditorViewModel()
     {
@@ -242,6 +242,7 @@ public class EditorViewModel : INotifyPropertyChanged
 
     private void SetGraph(Graph graph)
     {
+        _registeredPath = null;
         _observable.PropertyChanged -= OnObservablePropertyChanged;
         _observable.Nodes.CollectionChanged -= OnObservableNodesChanged;
         _graph = graph;
@@ -308,6 +309,7 @@ public class EditorViewModel : INotifyPropertyChanged
         {
             WorkflowSerializer.Save(_graph, path);
             _filePath = path;
+            _registeredPath = null;
             OnPropertyChanged(nameof(FilePath));
             Status = $"Saved {Path.GetFileName(path)}.";
         }
@@ -359,6 +361,8 @@ public class EditorViewModel : INotifyPropertyChanged
                 "Save workflow",MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             _graph.Name = name;
             WorkflowRegistryStore.Save(name, _graph, existing?.Description);
+            _registeredPath = Path.Combine(WorkflowRegistryStore.GetRegistryDirectory(),
+                WorkflowRegistryStore.KeyFor(name) + WorkflowRegistryStore.WorkflowExtension);
             RefreshRegistry();
             SelectedSavedWorkflow = _savedWorkflows.FirstOrDefault(w =>
                 string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -411,6 +415,7 @@ public class EditorViewModel : INotifyPropertyChanged
             var issues = new List<string>();
             var graph = WorkflowSerializer.Load(entry.FilePath, _registry, issues.Add);
             SetGraph(graph);
+            _registeredPath = entry.FilePath;
             _filePath = null;
             OnPropertyChanged(nameof(FilePath));
             Status = issues.Count == 0
@@ -464,82 +469,25 @@ public class EditorViewModel : INotifyPropertyChanged
 
     /// <summary>
     /// Boxes a registered workflow as a reusable node in the current graph: its globals become the node's
-    /// input pins and its named outputs become output plugs. The node's type is materialized once per
-    /// workflow (a per-instance <see cref="WorkflowNodeType"/>), so adding the same workflow twice reuses
-    /// the shape. A reference cycle — boxing a workflow that (transitively) contains itself — is rejected.
+    /// input pins and its named outputs become output plugs. Reject references back to this file.
     /// </summary>
     public void BoxWorkflowAsNode(RegisteredWorkflow? entry)
     {
         if (entry is null) return;
         try
         {
-            // Load the boxed workflow's shape: its globals are the node's inputs, its named outputs its outputs.
-            var template = EnsureWorkflowTemplate(entry, out var graph);
-            if (_workflowTemplates.HasCycle(template.Id, _graph))
-            {
-                Status = $"'{entry.Name}' would create a reference cycle (it references itself); not boxed.";
-                return;
-            }
-
-            var type = new WorkflowNodeType(template);
+            var type = WorkflowRegistryStore.Box(entry, _registry, _registeredPath ?? _filePath);
             // Place the node in the middle of the current view (pan + zoom aware) so it is always visible.
             Point c = ViewportCenterProvider is not null ? ViewportCenterProvider() : new Point(640, 360);
             int step = (_addCounter++ % 6) * 34;
             _observable.AddNode(type, c.X - 120 + step, c.Y - 80 + step);
-            Status = $"Boxed '{entry.Name}' as a node ({template.Inputs.Count} input(s), {template.Outputs.Count} output(s)).";
+            Status = $"Boxed '{entry.Name}' as a node ({type.Inputs.Count} input(s), {type.Outputs.Count} output(s)).";
             CommandManager.InvalidateRequerySuggested();
         }
         catch (Exception ex)
         {
             Status = "Box workflow failed: " + ex.GetBaseException().Message;
         }
-    }
-
-    /// <summary>
-    /// Loads the registered workflow <paramref name="entry"/> and returns (or creates) its boxed-workflow
-    /// template — the node's port shape (one input per global, one output per named output). The template's
-    /// graph factory re-loads the workflow from disk on each instantiation, so the boxed node always runs
-    /// the workflow's current on-disk content. The loaded <paramref name="graph"/> is returned for the
-    /// caller's inspection (it is not retained).
-    /// </summary>
-    private WorkflowNodeTemplate EnsureWorkflowTemplate(RegisteredWorkflow entry, out Graph graph)
-    {
-        graph = WorkflowSerializer.Load(entry.FilePath, _registry, _ => { })
-            ?? throw new InvalidOperationException($"Registry workflow '{entry.Name}' could not be loaded.");
-
-        if (_workflowTemplates.Contains(entry.Name))
-            return _workflowTemplates[entry.Name];
-
-        var template = new WorkflowNodeTemplate(entry.Name, entry.Name, entry.Description,
-            MaterializeInputSpecs(graph), MaterializeOutputSpecs(graph))
-        {
-            // Each boxed node instance re-loads the workflow from disk, so it always reflects current content.
-            Template = () => WorkflowSerializer.Load(entry.FilePath, _registry, _ => { }) ?? new Graph(),
-        };
-        _workflowTemplates.Add(template);
-        return template;
-    }
-
-    /// <summary>The node's input port specs: one per global of the boxed workflow (its named inputs).</summary>
-    private static IReadOnlyList<PortSpec> MaterializeInputSpecs(Graph graph) => graph.Globals
-        .Select(g => new PortSpec(g.Name, g.DataType, g.Value, g.Editor, $"Global input '{g.Name}' of the boxed workflow."))
-        .ToList();
-
-    /// <summary>
-    /// The node's output port specs: one per named output of the boxed workflow. Each is an Any-typed plug
-    /// (the workflow's <see cref="OutputNode"/> exposes any value), named after the output.
-    /// </summary>
-    private static IReadOnlyList<PortSpec> MaterializeOutputSpecs(Graph graph)
-    {
-        var specs = new List<PortSpec>();
-        foreach (var node in graph.Nodes)
-        {
-            if (node.Type is not INamedOutputNodeType output) continue;
-            var name = node.GetRawValue(output.NameParameter) as string;
-            if (string.IsNullOrWhiteSpace(name)) continue;
-            specs.Add(PortSpec.Any(name, $"Named output '{name}' of the boxed workflow."));
-        }
-        return specs;
     }
 
     // -- Editing ------------------------------------------------------------

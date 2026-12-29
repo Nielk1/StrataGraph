@@ -1,4 +1,5 @@
 using StrataGraph.Engine.Core;
+using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Workflow;
 using Xunit;
@@ -97,5 +98,111 @@ public class WorkflowRegistryStoreTests : IDisposable
         Assert.DoesNotContain("*", key);
         Assert.DoesNotContain("?", key);
         Assert.Null(WorkflowRegistryStore.KeyFor("   "));
+    }
+
+    private static Graph Child()
+    {
+        var graph = new Graph { Name = "Display name differs from registry key" };
+        graph.AddGlobal(new GlobalVariable { Name = "amount", DataType = typeof(int), Value = 3 });
+        var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        value.SetPin("value", "amount");
+        var output = graph.AddNode(new OutputNodeType().Create());
+        output.SetValue("name", "result");
+        graph.Connect(value.Output<int>("value"), output.Input<object>("value"));
+        return graph;
+    }
+
+    private static Graph Parent(string key)
+    {
+        var graph = new Graph { Name = "Parent" };
+        graph.AddGlobal(new GlobalVariable { Name = "amount", DataType = typeof(int), Value = 42 });
+        var template = new WorkflowNodeTemplate(key, key, null,
+            [new PortSpec("amount", typeof(int))], [PortSpec.Any("result")]);
+        var box = graph.AddNode(new WorkflowNodeType(template).Create());
+        box.SetPin("amount", "amount");
+        box.CustomName = "My instance";
+        var output = graph.AddNode(new OutputNodeType().Create());
+        output.SetValue("name", "result");
+        graph.Connect(box.Output<object>("result"), output.Input<object>("value"));
+        return graph;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BoxedWorkflow_ReopensWithFreshRegistryAndRuns(bool fromRegistry)
+    {
+        WorkflowRegistryStore.Save("Child workflow", Child(), "Registered child");
+        var parent = Parent("Child workflow");
+        var path = Path.Combine(_directory, "standalone.json");
+        if (fromRegistry) WorkflowRegistryStore.Save("Parent", parent);
+        else WorkflowSerializer.Save(parent, path);
+
+        // No custom hook or warm template cache, just the two load paths used by the hosts.
+        var issues = new List<string>();
+        var loaded = fromRegistry
+            ? WorkflowRegistryStore.Load("Parent", StandardNodes.Create(), issues.Add)!
+            : WorkflowSerializer.Load(path, StandardNodes.Create(), issues.Add);
+        Assert.Empty(issues);
+        var box = Assert.IsType<WorkflowNode>(loaded[parent.Nodes[0].Id]);
+        Assert.Equal("My instance", box.CustomName);
+        Assert.Equal("Registered child", box.Type.Description);
+        Assert.Equal("amount", Assert.IsType<GlobalReference>(box.GetRawValue("amount")).Name);
+        Assert.Same(box.Output<object>("result"), Assert.Single(loaded.Connections).Source);
+        var run = await WorkflowRunner.RunAsync(loaded);
+        Assert.True(run.Success, string.Join(", ", run.Errors));
+        Assert.Equal(42, run.Outputs["result"]);
+    }
+
+    [Fact]
+    public async Task NestedBoxes_KeepIndependentInlineAndWiredInputs()
+    {
+        WorkflowRegistryStore.Save("Leaf", Child());
+        WorkflowRegistryStore.Save("Middle", Parent("Leaf"));
+        var entry = WorkflowRegistryStore.List().Single(w => w.Key == "Middle");
+        var registry = StandardNodes.Create();
+        var type = WorkflowRegistryStore.Box(entry, registry);
+        var graph = new Graph();
+        var literal = graph.AddNode(type.Create());
+        literal.SetValue("amount", 17);
+        var wired = graph.AddNode(type.Create());
+        var value = graph.AddNode(registry["value.int"].Create());
+        value.SetValue("value", 29);
+        graph.Connect(value.Output<int>("value"), wired.Input<int>("amount"));
+        WorkflowRegistryStore.Save("Outer", graph);
+
+        var restored = WorkflowRegistryStore.Load("Outer", StandardNodes.Create())!;
+        var evaluator = new GraphEvaluator(restored);
+        var run = await WorkflowRunner.RunAsync(restored, evaluator);
+        Assert.True(run.Success, string.Join(", ", run.Errors));
+        Assert.Equal(17, evaluator.TryGetOutput(restored[literal.Id], "result"));
+        Assert.Equal(29, evaluator.TryGetOutput(restored[wired.Id], "result"));
+    }
+
+    [Fact]
+    public void BoxKeyCanMatchBuiltInTypeWithoutReplacingOrdinaryNodes()
+    {
+        WorkflowRegistryStore.Save("value.int", Child());
+        var graph = Parent("value.int");
+        var standard = graph.AddNode(StandardNodes.Create()["value.int"].Create());
+        WorkflowRegistryStore.Save("Parent", graph);
+        var loaded = WorkflowRegistryStore.Load("Parent", StandardNodes.Create())!;
+        Assert.IsType<WorkflowNode>(loaded[graph.Nodes[0].Id]);
+        Assert.IsType<ValueNode>(loaded[standard.Id]);
+    }
+
+    [Fact]
+    public void MissingOrCyclicDependencyCannotProduceAPartialGraph()
+    {
+        WorkflowRegistryStore.Save("Outer", Parent("Missing"));
+        var registry = StandardNodes.Create();
+        var error = Assert.Throws<InvalidWorkflowException>(() => WorkflowRegistryStore.Load("Outer", registry));
+        Assert.Contains("Missing", error.Message);
+
+        WorkflowRegistryStore.Save("Missing", Parent("Outer"));
+        var cycle = Assert.Throws<InvalidWorkflowException>(() => WorkflowRegistryStore.Load("Outer", registry));
+        Assert.Contains("cycle", cycle.Message);
+        WorkflowRegistryStore.Save("Missing", Child());
+        Assert.IsType<WorkflowNode>(WorkflowRegistryStore.Load("Outer", registry)!.Nodes[0]);
     }
 }

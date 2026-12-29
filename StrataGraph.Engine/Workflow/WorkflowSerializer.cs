@@ -137,6 +137,13 @@ public static class WorkflowSerializer
     /// </param>
     public static Graph Deserialize(string json, NodeRegistry registry, Action<string>? reportError = null, Func<string, Node?>? resolveNode = null)
     {
+        return Read(json, registry, reportError, resolveNode, null);
+    }
+
+    // In-memory callers (including restricted live recipes) never consult the filesystem.
+    internal static Graph Read(string json, NodeRegistry registry, Action<string>? reportError,
+        Func<string, Node?>? resolveNode, Func<string, Node>? resolveWorkflow)
+    {
         if (json is null) throw new ArgumentNullException(nameof(json));
         if (registry is null) throw new ArgumentNullException(nameof(registry));
 
@@ -171,9 +178,12 @@ public static class WorkflowSerializer
                 Report("A node is missing its id; it was skipped.");
                 continue;
             }
-            // A workflow-node's per-instance type is not in the registry: let the host hook re-materialize
-            // it from the boxed workflow's id. Null falls back to the registry (and its unknown-type report).
-            var node = resolveNode?.Invoke(nodeDoc.Type) ?? (registry.Contains(nodeDoc.Type) ? registry.Get(nodeDoc.Type).Create() : null);
+            // Only an explicit Workflow reference denotes a box. A registry key can also be
+            // a built-in type ID, so resolve the reference before looking up ordinary types.
+            var node = nodeDoc.Workflow is { } key && resolveWorkflow != null
+                ? resolveWorkflow(key)
+                : resolveNode?.Invoke(nodeDoc.Workflow ?? nodeDoc.Type)
+                    ?? (registry.Contains(nodeDoc.Type) ? registry.Get(nodeDoc.Type).Create() : null);
             if (node is null)
             {
                 Report($"Node '{nodeDoc.Id}' has unknown type '{nodeDoc.Type}'; it was skipped.");
@@ -225,8 +235,12 @@ public static class WorkflowSerializer
 
     public static void Save(Graph graph, string path) => File.WriteAllText(path, Serialize(graph));
 
+    /// <summary>Open a file with its registered workflow dependencies. A supplied host resolver
+    /// keeps full control of custom node resolution, as in <see cref="Deserialize"/>.</summary>
     public static Graph Load(string path, NodeRegistry registry, Action<string>? reportError = null, Func<string, Node?>? resolveNode = null)
-        => Deserialize(File.ReadAllText(path), registry, reportError, resolveNode);
+        => resolveNode != null
+            ? Deserialize(File.ReadAllText(path), registry, reportError, resolveNode)
+            : new WorkflowRegistryStore.FileLoader(registry, reportError).Load(path);
 
     private static bool TryResolveEndpoint(string? endpoint, Graph graph, out Port port, bool expectInput)
     {

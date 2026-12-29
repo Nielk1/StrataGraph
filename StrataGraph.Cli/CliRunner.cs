@@ -37,9 +37,7 @@ public sealed class CliRunner
             throw new ArgumentException("Workflow name must not be empty.", nameof(workflowName));
         if (arguments is null) throw new ArgumentNullException(nameof(arguments));
 
-        // Load a fresh instance of the workflow. The registry store resolves sub-workflow nodes by id and
-        // reports (rather than throws on) unresolvable references, so a workflow with an optional
-        // sub-workflow still loads.
+        // Load the complete workflow. Missing or cyclic boxed references fail before execution.
         var graph = WorkflowRegistryStore.Load(workflowName, _nodeRegistry);
         if (graph is null)
             throw new UnknownWorkflowException(workflowName);

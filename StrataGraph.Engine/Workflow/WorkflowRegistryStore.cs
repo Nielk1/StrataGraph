@@ -90,6 +90,62 @@ public static class WorkflowRegistryStore
         return File.Exists(path) ? WorkflowSerializer.Load(path, registry, reportIssue) : null;
     }
 
+    /// <summary>Box a registry entry using the same port declarations as a saved workflow reference.</summary>
+    public static WorkflowNodeType Box(RegisteredWorkflow entry, NodeRegistry registry, string? parentPath = null)
+        => new FileLoader(registry, null, parentPath).Resolve(entry.Key);
+
+    // One dependency walk per open. Completed types are shared by sibling instances, while
+    // only a reference to a file still being read constitutes a cycle.
+    internal sealed class FileLoader(NodeRegistry registry, Action<string>? reportIssue, string? parentPath = null)
+    {
+        private readonly Dictionary<string, WorkflowNodeType> _types = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _active = new(StringComparer.OrdinalIgnoreCase);
+
+        public Graph Load(string path)
+        {
+            path = Path.GetFullPath(path);
+            if (string.Equals(parentPath, path, StringComparison.OrdinalIgnoreCase) || !_active.Add(path))
+                throw new InvalidWorkflowException($"Boxed workflow cycle involving '{Path.GetFileName(path)}'.");
+            try
+            {
+                return WorkflowSerializer.Read(File.ReadAllText(path), registry, reportIssue, null,
+                    key => Resolve(key).Create());
+            }
+            finally { _active.Remove(path); }
+        }
+
+        public WorkflowNodeType Resolve(string key)
+        {
+            if (_types.TryGetValue(key, out var existing)) return existing;
+
+            // Workflow IDs are registry keys, never paths supplied by the parent file.
+            if (KeyFor(key) != key)
+                throw new InvalidWorkflowException($"Invalid boxed workflow key '{key}'.");
+            var path = Path.Combine(GetRegistryDirectory(), key + WorkflowExtension);
+            if (!File.Exists(path))
+                throw new InvalidWorkflowException($"Boxed workflow '{key}' is missing. Restore '{path}' before opening its parent.");
+
+            var graph = Load(path);
+            var inputs = graph.Globals.Select(g => new PortSpec(g.Name, g.DataType, g.Value, g.EffectiveEditor,
+                $"Global input '{g.Name}' of the boxed workflow.")).ToList();
+            var outputs = new List<PortSpec>();
+            foreach (var node in graph.Nodes)
+            {
+                if (node.Type is not INamedOutputNodeType output) continue;
+                var name = node.GetRawValue(output.NameParameter) as string;
+                if (!string.IsNullOrWhiteSpace(name))
+                    outputs.Add(PortSpec.Any(name, $"Named output '{name}' of the boxed workflow."));
+            }
+
+            // Each execution gets a fresh graph from disk, including any nested boxes.
+            var template = new WorkflowNodeTemplate(key, key, DescriptionFor(key, path), inputs, outputs)
+            {
+                Template = () => WorkflowSerializer.Load(path, registry)
+            };
+            return _types[key] = new WorkflowNodeType(template);
+        }
+    }
+
     /// <summary>Deletes the registered workflow <paramref name="name"/>; false when it is not registered.</summary>
     public static bool Delete(string name)
     {

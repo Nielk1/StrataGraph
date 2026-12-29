@@ -156,35 +156,32 @@ public sealed class WorkflowNodeType : NodeType, IWorkflowReference
 
 /// <summary>
 /// A node that boxes a registered workflow: its input ports are the workflow's globals and its output
-/// ports are the workflow's named outputs. At compute time it binds each pinned input to the same-named
-/// global of the parent graph, runs the boxed workflow through <see cref="WorkflowRunner"/> (the engine's
-/// single run path), and exposes the workflow's named outputs as its own output ports.
+/// ports are the workflow's named outputs. Each instance binds its resolved inputs to a fresh child graph.
 /// </summary>
 public sealed class WorkflowNode : Node
 {
     internal WorkflowNode(NodeType type) : base(type) { }
 
-    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
+    public override async ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
         if (Type is not WorkflowNodeType workflowType)
             throw new NodeConfigurationException(this, "WorkflowNode requires a WorkflowNodeType.");
         var template = workflowType.Template;
-        var graph = Graph ?? throw new NodeConfigurationException(this, "The workflow node has no graph.");
 
-        // Each pinned input pin is bound to the same-named global of the parent graph, so a boxed
-        // workflow reads its inputs from the enclosing graph exactly as a global would.
+        // Use the same wire, pin and inline precedence as every other node. A slot with no
+        // configured value keeps the child's default, while a connected null is explicit.
         var inputs = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var spec in Type.Inputs)
+        foreach (var port in Inputs.OfType<InputPort>())
         {
-            var pin = GetRawValue(spec.Name) as GlobalReference;
-            if (pin is null) continue;
-            var global = graph.Globals.FirstOrDefault(g => string.Equals(g.Name, pin.Name, StringComparison.Ordinal))
-                ?? throw new MissingGlobalVariableException(pin.Name, this);
-            inputs[spec.Name] = global.Value;
+            if (!port.IsConnected && port.Value is null) continue;
+            ctx.TryGetInput<object>(port.Name, out var value);
+            inputs[port.Name] = value;
         }
 
-        var result = WorkflowRunner.RunAsync(template.Create(), inputs, cancellation);
-        return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(result.GetAwaiter().GetResult().Outputs);
+        var result = await WorkflowRunner.RunAsync(template.Create(), inputs, cancellation).ConfigureAwait(false);
+        if (!result.Success)
+            throw new NodeConfigurationException(this, $"Boxed workflow '{template.Id}' failed: {string.Join(" ", result.Errors)}");
+        return result.Outputs;
     }
 }

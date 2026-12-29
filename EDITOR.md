@@ -125,6 +125,8 @@ Each host resolves `Workflows` relative to its executable. The combined package 
 
 In the graph editor, use the **Workflows** tab to load an entry. Set **Current workflow category**, then **Save to registry…** under a new name to keep the original. The category is serialized in the graph. Reopen the field editor's workflow picker to see changes.
 
+**Box as node** saves a reference to the selected workflow by its registry filename without the extension. When sharing a parent workflow, include its child workflows in the receiving program's `Workflows` folder under the same names. Open rebuilds each box from the child's globals and named outputs before reconnecting the wires. A missing child or a reference cycle stops the load so you cannot accidentally save an incomplete parent over the original.
+
 | Category | Bundled workflows | Contract |
 | --- | --- | --- |
 | General | Noise preview | Regular graphs and CLI automation. |
@@ -169,7 +171,7 @@ A band whose minimum is above its maximum selects nothing, so the node reports i
 - Use named **Output** nodes with unique names. A 2D result becomes a field. A simple rank-zero value becomes a typed entry under **Values**. Null outputs are skipped. The built-in TER importer also returns a hidden `template` for the original file. A matching exporter reads it through `@template`.
 - Export auto-fill checks bindings before matching names in the chosen group. Matching scalar bindings or names initialize globals such as `version`. Switching groups resets the suggested bindings. Review the assignments afterward. Fields from another group may be selected explicitly. The serializer checks required height inputs and dimensions. Use **height16** for BZ2 and **height32** for BZCC.
 - With the same version and dimensions, the TER exporter retains source bounds and preserves unassigned optional inputs from the template. Changing version or dimensions creates a fresh map. Convert the fields and cluster resolution before changing format. Replacing a field copies samples by index, without resampling.
-- **Load .sgwf…** loads a graph from disk. **Use graph** takes a snapshot from the workflow window. Refresh the snapshot after editing the graph. Use top-level Document Field nodes, named outputs and trusted workflows. Standalone graph loading uses the standard node registry. Custom boxed nodes may require the graph host.
+- **Load .sgwf…** loads a graph from disk. **Use graph** takes a snapshot from the workflow window. Refresh the snapshot after editing the graph. Use top-level Document Field nodes, named outputs and trusted workflows. Standalone graph loading resolves boxed workflows from the local registry. Their internal nodes must be available to the host.
 
 ## Implementation and limits
 
