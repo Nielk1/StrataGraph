@@ -1,0 +1,279 @@
+{
+  "Category": "General",
+  "Format": "bzter.workflow/1",
+  "Name": "Battlezone Combat Commander Grid Dimension Decoder",
+  "Globals": [
+    {
+      "Name": "Version",
+      "Type": "Int32",
+      "Value": "0",
+      "Editor": {
+        "Kind": "number",
+        "IsSave": false,
+        "IsDirectory": false
+      }
+    },
+    {
+      "Name": "MetersPerGrid",
+      "Type": "Single",
+      "Value": "0",
+      "Editor": {
+        "Kind": "number",
+        "IsSave": false,
+        "IsDirectory": false
+      }
+    },
+    {
+      "Name": "HeightGranularity",
+      "Type": "Single",
+      "Value": "0",
+      "Editor": {
+        "Kind": "number",
+        "IsSave": false,
+        "IsDirectory": false
+      }
+    }
+  ],
+  "Nodes": [
+    {
+      "Id": "n2",
+      "Type": "compare.greaterequal",
+      "X": 392.80975,
+      "Y": -527.98883,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Version \u003E= 4",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n3",
+      "Type": "value.int",
+      "X": 91.755974,
+      "Y": -443.04285,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Const 4",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "4"
+      }
+    },
+    {
+      "Id": "n4",
+      "Type": "math.multiply.float32",
+      "X": 386.6136,
+      "Y": -323.41608,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "BZCC MetersPerGrid",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n5",
+      "Type": "math.multiply.float32",
+      "X": 390.88596,
+      "Y": -42.62699,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "BZCC HeightGranularity",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n6",
+      "Type": "value.float",
+      "X": 90.65918,
+      "Y": -323.79535,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Const 0.25",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "0.25"
+      }
+    },
+    {
+      "Id": "n7",
+      "Type": "value.float",
+      "X": 89.560326,
+      "Y": -45.626038,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Const 10",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "0"
+      }
+    },
+    {
+      "Id": "n1",
+      "Type": "value.float",
+      "X": -239.91039,
+      "Y": 27.709183,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "HeightGranularity",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$HeightGranularity"
+      }
+    },
+    {
+      "Id": "n8",
+      "Type": "value.float",
+      "X": -235.99007,
+      "Y": -247.32921,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "MetersPerGrid",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$MetersPerGrid"
+      }
+    },
+    {
+      "Id": "n9",
+      "Type": "value.int",
+      "X": -241.50589,
+      "Y": -528.2056,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Version",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$Version"
+      }
+    },
+    {
+      "Id": "n10",
+      "Type": "meta.output",
+      "X": 1200.2985,
+      "Y": -294.85446,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "MetersPerGrid",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "MetersPerGrid",
+        "folder": "",
+        "semantic": "",
+        "binding": "",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "n11",
+      "Type": "meta.output",
+      "X": 1201.7383,
+      "Y": -15.95734,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "HeightGranularity",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "HeightGranularity",
+        "folder": "",
+        "semantic": "",
+        "binding": "",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "n12",
+      "Type": "flow.branch",
+      "X": 828.9367,
+      "Y": -272.1583,
+      "Width": 246.1,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n13",
+      "Type": "flow.branch",
+      "X": 827.16815,
+      "Y": 4.9579043,
+      "Width": 242.8,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    }
+  ],
+  "Connections": [
+    {
+      "From": "n3.value",
+      "To": "n2.b"
+    },
+    {
+      "From": "n9.value",
+      "To": "n2.a"
+    },
+    {
+      "From": "n2.value",
+      "To": "n12.condition"
+    },
+    {
+      "From": "n2.value",
+      "To": "n13.condition"
+    },
+    {
+      "From": "n4.value",
+      "To": "n12.true"
+    },
+    {
+      "From": "n5.value",
+      "To": "n13.true"
+    },
+    {
+      "From": "n8.value",
+      "To": "n12.false"
+    },
+    {
+      "From": "n1.value",
+      "To": "n13.false"
+    },
+    {
+      "From": "n12.value",
+      "To": "n10.value"
+    },
+    {
+      "From": "n13.value",
+      "To": "n11.value"
+    },
+    {
+      "From": "n8.value",
+      "To": "n4.b"
+    },
+    {
+      "From": "n6.value",
+      "To": "n4.a"
+    },
+    {
+      "From": "n7.value",
+      "To": "n5.a"
+    },
+    {
+      "From": "n1.value",
+      "To": "n5.b"
+    }
+  ]
+}
