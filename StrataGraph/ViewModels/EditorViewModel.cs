@@ -69,6 +69,9 @@ public class EditorViewModel : INotifyPropertyChanged
         RemoveGlobalCommand = new RelayCommand(p => RemoveGlobal(p as GlobalEntry), p => p is GlobalEntry);
         MoveGlobalUpCommand = new RelayCommand(p => MoveGlobal(p as GlobalEntry, -1), p => p is GlobalEntry);
         MoveGlobalDownCommand = new RelayCommand(p => MoveGlobal(p as GlobalEntry, +1), p => p is GlobalEntry);
+        SetGlobalTypeCommand = new RelayCommand(p => SetGlobalType(p as GlobalEntry, p is GlobalEntryTypeOption opt ? opt.Type : null),
+                                               p => p is GlobalEntryTypeOption);
+        CommitGlobalNameCommand = new RelayCommand(p => CommitGlobalName(p as GlobalEntry), p => p is GlobalEntry);
         TogglePinCommand = new RelayCommand(p => TogglePinParameter(p as ParameterEditor), p => p is ParameterEditor);
         BrowsePathCommand = new RelayCommand(BrowsePath, p => p is ParameterEditor or GlobalEntry);
         ApplyOneCommand = new RelayCommand(p => ApplyOne(p as ParameterEditor), p => p is ParameterEditor);
@@ -154,6 +157,10 @@ public class EditorViewModel : INotifyPropertyChanged
     public ICommand RemoveGlobalCommand { get; }
     public ICommand MoveGlobalUpCommand { get; }
     public ICommand MoveGlobalDownCommand { get; }
+    /// <summary>Changes a global's data type (its value is re-coerced and its editor reset).</summary>
+    public ICommand SetGlobalTypeCommand { get; }
+    /// <summary>Commits a global's name box (Enter / focus-loss): renames it through the owning graph, re-pointing every pin that binds to it.</summary>
+    public ICommand CommitGlobalNameCommand { get; }
     public ICommand TogglePinCommand { get; }
     public ICommand BrowsePathCommand { get; }
     public ICommand ApplyOneCommand { get; }
@@ -601,7 +608,10 @@ public class EditorViewModel : INotifyPropertyChanged
     private void ApplyOne(ParameterEditor? pe)
     {
         if (pe is null || pe.Node is not Node node) return;
-        if (pe.IsPinned)
+        // A pinned slot normally refuses a literal edit — but a "$name" entry renames the pin itself
+        // (re-pointing every GlobalReference that binds the old name), so that path stays open.
+        var text = (pe.Text ?? string.Empty).Trim();
+        if (pe.IsPinned && !text.StartsWith('$'))
         {
             Status = $"'{pe.ParamName}' is pinned to '{pe.PinnedTo}'; unpin it to edit the value.";
             return;
@@ -638,7 +648,6 @@ public class EditorViewModel : INotifyPropertyChanged
             return;
         }
 
-        var text = (pe.Text ?? string.Empty).Trim();
         try
         {
             if (text.StartsWith('$'))
@@ -852,6 +861,12 @@ public class EditorViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Public entry point for the global row's type combo (see <c>MainWindow.GlobalTypeCombo_SelectionChanged</c>):
+    /// applies the row's currently selected type option.
+    /// </summary>
+    public void ApplyGlobalType(GlobalEntry? entry) => SetGlobalType(entry, entry?.SelectedTypeOption?.Type);
+
     private static string DisplayValue(object? raw, PortSpec spec)
     {
         if (raw is not null)
@@ -890,11 +905,19 @@ public class EditorViewModel : INotifyPropertyChanged
     {
         var variable = new GlobalVariable
         {
-            Name = $"global_{_globals.Count + 1}",
+            Name = "",   // an empty name makes Graph.AddGlobal assign a unique "global_N" that avoids collisions
             DataType = typeof(string),
             Value = string.Empty,
         };
-        _graph.Globals.Add(variable);
+        try
+        {
+            _graph.AddGlobal(variable);
+        }
+        catch (Exception ex)
+        {
+            Status = "Add global failed: " + ex.GetBaseException().Message;
+            return;
+        }
         _globals.Add(new GlobalEntry(variable));
         Status = $"Added global '{variable.Name}' — pin a node input to it from the Selected tab.";
         CommandManager.InvalidateRequerySuggested();
@@ -903,7 +926,7 @@ public class EditorViewModel : INotifyPropertyChanged
     private void RemoveGlobal(GlobalEntry? entry)
     {
         if (entry is null) return;
-        var name = entry.Name;
+        var name = entry.Variable.Name;
         // Unpin any node inputs bound to this global so we don't leave dangling references
         // (a pinned input whose global is missing would otherwise fail at run time).
         foreach (var node in _graph.Nodes)
@@ -917,6 +940,7 @@ public class EditorViewModel : INotifyPropertyChanged
                 }
             }
         }
+        entry.Variable.Owner = null; // detach: the variable no longer routes edits through the graph
         _graph.Globals.Remove(entry.Variable);
         _globals.Remove(entry);
         if (_observable.SelectedNode is not null) UpdateSelection();
@@ -939,6 +963,61 @@ public class EditorViewModel : INotifyPropertyChanged
         var ordered = _globals.Select(g => g.Variable).ToList();
         _graph.Globals.Clear();
         foreach (var g in ordered) _graph.Globals.Add(g);
+    }
+
+    /// <summary>
+    /// The data types a global can be switched between from the work panel's type combo. Chosen to
+    /// cover what a workflow input realistically is (text, numbers, bool, an enum); the engine itself
+    /// accepts any Type, so nothing here is a hard limit. Shared by every global row.
+    /// </summary>
+    public static IReadOnlyList<GlobalEntryTypeOption> GlobalTypeOptions { get; } = new GlobalEntryTypeOption[]
+    {
+        new("string", typeof(string), "Text"),
+        new("int", typeof(int), "Int32"),
+        new("float64", typeof(double), "Float64"),
+        new("bool", typeof(bool), "Bool"),
+        new("enum:UVMode", typeof(StrataGraph.Engine.Types.UVMode), "Enum (UV mode)"),
+    };
+
+    /// <summary>Changes a global's data type: its value is re-coerced and its editor reset to the new type's default.</summary>
+    private void SetGlobalType(GlobalEntry? entry, Type? type)
+    {
+        if (entry is null || type is null) return;
+        try
+        {
+            entry.Variable.DataType = type; // routes through Graph.ChangeGlobalType → GlobalVariable.Retype
+            entry.RebuildFromVariable();
+            Status = $"'{entry.Name}' is now {TypeDisplay.Name(type)}.";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Type change failed: {ex.GetBaseException().Message}";
+        }
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    /// <summary>
+    /// Commits a global's name box (Enter or focus-loss): renames it through the owning graph, which
+    /// re-points every <see cref="GlobalReference"/> pin across the graph's nodes. An empty or
+    /// duplicate name is reported in the status bar and the box reverts to the committed name.
+    /// </summary>
+    private void CommitGlobalName(GlobalEntry? entry)
+    {
+        if (entry is null) return;
+        var typed = entry.Name?.Trim() ?? "";
+        if (string.Equals(typed, entry.Variable.Name, StringComparison.Ordinal)) return;
+        try
+        {
+            entry.Variable.Name = typed; // routes through Graph.RenameGlobal (re-points pins); throws on empty/duplicate
+            entry.Name = entry.Variable.Name;
+            Status = $"'{typed}' renamed; its pins follow automatically.";
+        }
+        catch (Exception ex)
+        {
+            Status = $"Rename failed: {ex.GetBaseException().Message}";
+            entry.Name = entry.Variable.Name; // revert the box to the committed name
+        }
+        CommandManager.InvalidateRequerySuggested();
     }
 
     // ── Pin / unpin / browse (per node parameter) ──────────────────────────
@@ -978,7 +1057,7 @@ public class EditorViewModel : INotifyPropertyChanged
             };
         if (_graph.Globals.All(x => !string.Equals(x.Name, g.Name, StringComparison.OrdinalIgnoreCase)))
         {
-            _graph.Globals.Add(g);
+            _graph.AddGlobal(g);
             _globals.Add(new GlobalEntry(g));
         }
         node.SetValue(pe.ParamName, new GlobalReference(g.Name));
@@ -1001,7 +1080,7 @@ public class EditorViewModel : INotifyPropertyChanged
         if (existing is null)
         {
             existing = new GlobalVariable { Name = trimmed, DataType = type, Value = initial, Editor = spec?.Editor };
-            _graph.Globals.Add(existing);
+            _graph.AddGlobal(existing);
             _globals.Add(new GlobalEntry(existing));
         }
         node.SetValue(paramName, new GlobalReference(existing.Name));
@@ -1216,6 +1295,12 @@ public sealed class EnumOption : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
+/// <summary>One selectable data type in a global's type combo (its label and the Type it stands for).</summary>
+public sealed record GlobalEntryTypeOption(string Id, Type Type, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// UI wrapper for an engine <see cref="GlobalVariable"/> in the "Globals" work panel. Implements the same
 /// <see cref="IValueEditorHost"/> surface as <see cref="ParameterEditor"/>, so the shared value-editor XAML
@@ -1236,16 +1321,28 @@ public sealed class GlobalEntry : IValueEditorHost
     private bool _canBrowse;
     private bool _isSave;
     private bool _isDirectory;
+    private GlobalEntryTypeOption? _selectedTypeOption;
 
     public GlobalEntry(GlobalVariable variable)
     {
         Variable = variable ?? throw new ArgumentNullException(nameof(variable));
         _name = variable.Name;
+        RebuildFromVariable();
+    }
 
+    /// <summary>
+    /// Re-reads the variable's current type/value into this row's cached editor state (the enum
+    /// options, the text box, the browse flags). Called after the variable's type changes, so the row
+    /// switches to the right control (text box ↔ enum combo) with the value re-coerced to the new type.
+    /// </summary>
+    public void RebuildFromVariable()
+    {
         var editor = Variable.EffectiveEditor;
         _canBrowse = editor is FilePathEditor;
         _isSave = (editor as FilePathEditor)?.IsSave ?? false;
         _isDirectory = (editor as FilePathEditor)?.IsDirectory ?? false;
+        _selectedTypeOption = EditorViewModel.GlobalTypeOptions.FirstOrDefault(o => o.Type == Variable.DataType);
+        OnPropertyChanged(nameof(SelectedTypeOption));
 
         if (Variable.DataType.IsEnum && editor is EnumEditor)
         {
@@ -1253,15 +1350,46 @@ public sealed class GlobalEntry : IValueEditorHost
             (_enumOptions, _selectedEnumOption, _isFlags) =
                 EnumEditors.BuildEnumOptions(Variable.DataType, Variable.Value);
             _flagsSummary = _isFlags ? EnumEditors.ComputeFlagsSummary(_enumOptions) : "(none)";
+            OnPropertyChanged(nameof(IsEnum));
+            OnPropertyChanged(nameof(IsSingleEnum));
+            OnPropertyChanged(nameof(IsFlagsEnum));
+            OnPropertyChanged(nameof(IsNotEnum));
+            OnPropertyChanged(nameof(EnumOptions));
+            OnPropertyChanged(nameof(EnumType));
+            OnPropertyChanged(nameof(SelectedEnumOption));
+            OnPropertyChanged(nameof(FlagsSummary));
         }
         else
         {
+            _enumType = null;
+            _enumOptions = Array.Empty<EnumOption>();
+            _selectedEnumOption = null;
+            _isFlags = false;
             _text = Variable.Value?.ToString() ?? "";
+            OnPropertyChanged(nameof(IsEnum));
+            OnPropertyChanged(nameof(IsSingleEnum));
+            OnPropertyChanged(nameof(IsFlagsEnum));
+            OnPropertyChanged(nameof(IsNotEnum));
+            OnPropertyChanged(nameof(Text));
         }
+        OnPropertyChanged(nameof(CanBrowse));
+        OnPropertyChanged(nameof(IsSave));
+        OnPropertyChanged(nameof(IsDirectory));
+        OnPropertyChanged(nameof(TypeName));
     }
 
     public GlobalVariable Variable { get; }
     public string TypeName => TypeDisplay.Name(Variable.DataType);
+
+    /// <summary>
+    /// The type-combo selection for this row (set by the view through <see cref="GlobalEntryTypeOption"/>'s
+    /// record equality); <see cref="EditorViewModel.SetGlobalType"/> reads it when the combo's command fires.
+    /// </summary>
+    public GlobalEntryTypeOption? SelectedTypeOption
+    {
+        get => _selectedTypeOption;
+        set { if (!ReferenceEquals(_selectedTypeOption, value)) { _selectedTypeOption = value; OnPropertyChanged(); } }
+    }
 
     /// <summary>True when this global is rendered as an enum editor (single-select or [Flags]).</summary>
     public bool IsEnum => _enumType is not null;
@@ -1274,10 +1402,23 @@ public sealed class GlobalEntry : IValueEditorHost
     public bool IsDirectory => _isDirectory;
     public Type? EnumType => _enumType;
 
+    /// <summary>
+    /// The global's name. Setting it renames the underlying variable through its owning graph, which
+    /// re-points every <see cref="GlobalReference"/> pin across all of the graph's nodes — the engine
+    /// resolves pins by an ordinal name comparison, so a rename that skipped this step would leave
+    /// every pin dangling (the global would read as missing at run time).
+    /// </summary>
     public string Name
     {
         get => _name;
-        set { _name = value ?? ""; Variable.Name = _name; OnPropertyChanged(); }
+        set
+        {
+            var next = value ?? "";
+            if (string.Equals(_name, next, StringComparison.Ordinal)) return;
+            Variable.Name = next; // routes through Graph.RenameGlobal (re-points pins); throws on empty/duplicate
+            _name = Variable.Name;
+            OnPropertyChanged();
+        }
     }
 
     public string Text

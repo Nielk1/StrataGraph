@@ -34,8 +34,8 @@ public class CliRunnerTests : IDisposable
     private static Graph MakeWorkflowWithGlobals()
     {
         var graph = new Graph { Name = "process-dem" };
-        graph.Globals.Add(new GlobalVariable { Name = "input", DataType = typeof(string) });
-        graph.Globals.Add(new GlobalVariable { Name = "threshold", DataType = typeof(int) });
+        graph.AddGlobal(new GlobalVariable { Name = "input", DataType = typeof(string) });
+        graph.AddGlobal(new GlobalVariable { Name = "threshold", DataType = typeof(int) });
         return graph;
     }
 
@@ -93,7 +93,7 @@ public class CliRunnerTests : IDisposable
         // A global whose type is an enum binds from its name (case-insensitive), proving the string-parsing
         // path reaches typed globals, not just strings.
         var graph = new Graph { Name = "enum-workflow" };
-        graph.Globals.Add(new GlobalVariable { Name = "mode", DataType = typeof(PreviewColorMode) });
+        graph.AddGlobal(new GlobalVariable { Name = "mode", DataType = typeof(PreviewColorMode) });
         WorkflowRegistryStore.Save("enum-workflow", graph);
 
         var runner = new CliRunner();

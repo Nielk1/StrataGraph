@@ -41,23 +41,23 @@ public class CompanionImportTests : IDisposable
         using var ms = new MemoryStream();
         using var w = new BinaryWriter(ms, Encoding.Default, leaveOpen: true);
         w.Write(0.25f); w.Write(0.5f); w.Write(0.75f); w.Write(1f); // fogColor
-        w.Write(100f); w.Write(200f); w.Write(1000f);                 // FogStart/End/VisibilityRange
-        w.Write(0f); w.Write(0f); w.Write(0f); w.Write(0f);            // sun scalars
-        w.Write(1f); w.Write(1f); w.Write(1f); w.Write(1f);            // SunColor
-        w.Write(1f); w.Write(1f); w.Write(1f); w.Write(1f);            // AmbientColor
-        w.Write(2);                                                     // SkyType
-        w.Write(0f);                                                        // SkyHeight
-        w.Write(new byte[32]);                                           // SkyTextureName
-        w.Write(new byte[4]);                                              // SkyColor
-        w.Write(0);                                                            // SkyModulate
-        w.Write(new byte[32]);                                           // SunTextureName
-        w.Write(0f); w.Write(0f);                                           // USpeed, VSpeed
-        w.Write(0f);                                                        // TileSize
-        w.Write(0x23);                                                       // SkyFlags
-        w.Write(0f); w.Write(0f);                                           // PlanetDistance, PlanetAzim
-        w.Write(0.5f);                                                       // FogBreak
-        w.Write(0f); w.Write(0f); w.Write(0f);                           // SunSize, SunDistance, FloatDummy
-        w.Write(0); w.Write(0); w.Write(0); w.Write(0);                   // IntDummy
+        w.Write(100f); w.Write(200f); w.Write(1000f);               // FogStart/End/VisibilityRange
+        w.Write(0f); w.Write(0f); w.Write(0f); w.Write(0f);         // sun scalars
+        w.Write(1f); w.Write(1f); w.Write(1f); w.Write(1f);         // SunColor
+        w.Write(1f); w.Write(1f); w.Write(1f); w.Write(1f);         // AmbientColor
+        w.Write(2);                                                 // SkyType
+        w.Write(0f);                                                // SkyHeight
+        w.Write(new byte[32]);                                      // SkyTextureName
+        w.Write(new byte[4]);                                       // SkyColor
+        w.Write(0);                                                 // SkyModulate
+        w.Write(new byte[32]);                                      // SunTextureName
+        w.Write(0f); w.Write(0f);                                   // USpeed, VSpeed
+        w.Write(0f);                                                // TileSize
+        w.Write(0x23);                                              // SkyFlags
+        w.Write(0f); w.Write(0f);                                   // PlanetDistance, PlanetAzim
+        w.Write(0.5f);                                              // FogBreak
+        w.Write(0f); w.Write(0f); w.Write(0f);                      // SunSize, SunDistance, FloatDummy
+        w.Write(0); w.Write(0); w.Write(0); w.Write(0);             // IntDummy
         return ms.ToArray();
     }
 

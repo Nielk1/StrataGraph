@@ -15,8 +15,8 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "roundtrip" };
-        graph.Globals.Add(new GlobalVariable { Name = "input1", DataType = typeof(string) });
-        graph.Globals.Add(new GlobalVariable { Name = "scale", DataType = typeof(double), Value = 2.5 });
+        graph.AddGlobal(new GlobalVariable { Name = "input1", DataType = typeof(string) });
+        graph.AddGlobal(new GlobalVariable { Name = "scale", DataType = typeof(double), Value = 2.5 });
 
         var import = graph.AddNode(registry["battlezone.ter.import"].Create());
         import.SetValue("path", new GlobalReference("input1"));

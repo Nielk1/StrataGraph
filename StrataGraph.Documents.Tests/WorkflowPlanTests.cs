@@ -215,7 +215,7 @@ public sealed class WorkflowPlanTests : IDisposable
         var graph=new Graph { Name="Inputs",Category=WorkflowCategory.Importer };
         foreach (var k in new[]{"First","Second"})
         {
-            graph.Globals.Add(new GlobalVariable { Name=k,DataType=typeof(string),Value="",Editor=new FilePathEditor() });
+            graph.AddGlobal(new GlobalVariable { Name=k,DataType=typeof(string),Value="",Editor=new FilePathEditor() });
             var source=graph.AddNode(StandardNodes.Create()["value.string"].Create());
             source.SetPin("value",k);
             var output=graph.AddNode(new OutputNodeType().Create());

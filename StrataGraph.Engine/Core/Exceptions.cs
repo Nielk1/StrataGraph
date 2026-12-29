@@ -39,6 +39,12 @@ public sealed class DuplicateNodeIdException : GraphException
     public DuplicateNodeIdException(string id) : base($"A node with id '{id}' already exists in the graph.") { }
 }
 
+/// <summary>Tried to add a global variable whose name is already taken (global names identify a workflow's inputs and must be unique).</summary>
+public sealed class DuplicateGlobalNameException : GraphException
+{
+    public DuplicateGlobalNameException(string name) : base($"A global variable named '{name}' already exists in the workflow.") { }
+}
+
 public sealed class NodeNotFoundException : GraphException
 {
     public NodeNotFoundException(string id) : base($"No node with id '{id}' in the graph.") { }

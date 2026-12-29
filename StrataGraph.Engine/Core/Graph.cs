@@ -57,6 +57,99 @@ public sealed class Graph
     }
 
     /// <summary>
+    /// Adds a global variable to the graph's global list (wiring its owning-graph back-pointer so its
+    /// name/type edits route through the graph). A null/whitespace <paramref name="name"/> is replaced
+    /// with a unique auto-name ("global_1", "global_2", …) that avoids the names already in use.
+    /// </summary>
+    /// <exception cref="DuplicateGlobalNameException">A global with that (ordinal) name already exists.</exception>
+    public GlobalVariable AddGlobal(GlobalVariable variable)
+    {
+        if (variable is null) throw new ArgumentNullException(nameof(variable));
+        if (string.IsNullOrWhiteSpace(variable.Name))
+            variable.Name = NextFreeGlobalName();
+        if (Globals.Any(g => string.Equals(g.Name, variable.Name, StringComparison.Ordinal)))
+            throw new DuplicateGlobalNameException(variable.Name);
+        variable.Owner = this;
+        Globals.Add(variable);
+        return variable;
+    }
+
+    /// <summary>A unique "global_N" name that no current global uses.</summary>
+    private string NextFreeGlobalName()
+    {
+        for (int i = 1; ; i++)
+        {
+            var name = "global_" + i;
+            if (!Globals.Any(g => string.Equals(g.Name, name, StringComparison.Ordinal)))
+                return name;
+        }
+    }
+
+    /// <summary>
+    /// Renames a global variable from <paramref name="oldName"/> to <paramref name="newName"/>, re-pointing
+    /// every <see cref="GlobalReference"/> pin across every node that bound to it. This is the one
+    /// atomic entry point for a rename: the engine resolves pins by an ordinal name comparison, so a
+    /// rename that does not re-point the pins would leave them dangling (the global would read as
+    /// missing at run time). Callers that rename through <see cref="GlobalVariable.Name"/> get this
+    /// for free; call it directly when mutating the list yourself.
+    /// </summary>
+    /// <exception cref="DuplicateGlobalNameException">Another global already owns <paramref name="newName"/>.</exception>
+    public void RenameGlobal(string oldName, string newName)
+    {
+        var next = newName ?? "";
+        var variable = Globals.FirstOrDefault(g => string.Equals(g.Name, oldName, StringComparison.Ordinal))
+            ?? throw new MissingGlobalVariableException(oldName, null);
+        if (string.IsNullOrWhiteSpace(next))
+            throw new ArgumentException("Global name must not be empty.", nameof(newName));
+        if (!string.Equals(oldName, next, StringComparison.Ordinal)
+            && Globals.Any(g => !ReferenceEquals(g, variable) && string.Equals(g.Name, next, StringComparison.Ordinal)))
+            throw new DuplicateGlobalNameException(next);
+
+        variable.NameStorage = next;
+        RepaintPins(oldName, next);
+    }
+    /// <summary>
+    /// Changes a global's data type in place (re-coercing its value and resetting its editor — see
+    /// <see cref="GlobalVariable.Retype"/>), then re-points every pin that binds to it: a pin whose
+    /// consuming slot expects the new type keeps its stored value as-is; a pin whose slot expects
+    /// something else is left pointing at the global (the engine converts the global's value to the
+    /// slot's type when it is read), so no pin is ever orphaned by a retype.
+    /// </summary>
+    public void ChangeGlobalType(GlobalVariable variable, Type newType)
+    {
+        if (variable is null) throw new ArgumentNullException(nameof(variable));
+        if (newType is null) throw new ArgumentNullException(nameof(newType));
+        if (!ReferenceEquals(Globals.FirstOrDefault(g => ReferenceEquals(g, variable)), variable))
+            throw new MissingGlobalVariableException(variable.Name, null);
+        variable.Retype(newType);
+    }
+
+    /// <summary>
+    /// Re-points every <see cref="GlobalReference"/> pin on every node whose stored name matches
+    /// <paramref name="oldName"/> (ordinal — the same comparison the engine uses to resolve pins) to
+    /// <paramref name="newName"/>, and clears the run state of the affected nodes so their last
+    /// results are not replayed from a stale cache.
+    /// </summary>
+    internal void RepaintPins(string oldName, string newName)
+    {
+        if (string.Equals(oldName, newName, StringComparison.Ordinal)) return;
+        foreach (var node in Nodes)
+        {
+            var touched = false;
+            foreach (var port in node.Inputs)
+            {
+                if (port is InputPort { Value: GlobalReference { Name: var pinName } reference }
+                    && string.Equals(pinName, oldName, StringComparison.Ordinal))
+                {
+                    reference.Name = newName;
+                    touched = true;
+                }
+            }
+            if (touched) node.ClearState();
+        }
+    }
+
+    /// <summary>
     /// Connects <paramref name="source"/> to <paramref name="target"/>.
     /// Rejects type mismatches and cycles; replaces any existing connection feeding the target.
     /// </summary>
@@ -211,7 +304,7 @@ public sealed class Graph
     {
         var clone = new Graph { Name = Name, Category = Category };
         foreach (var global in Globals)
-            clone.Globals.Add(new GlobalVariable
+            clone.AddGlobal(new GlobalVariable
             {
                 Name = global.Name,
                 DataType = global.DataType,

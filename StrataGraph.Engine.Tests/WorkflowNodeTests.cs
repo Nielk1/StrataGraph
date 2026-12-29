@@ -21,7 +21,7 @@ public class WorkflowNodeTests
     {
         var registry = Registry;
         var graph = new Graph { Name = "boxed" };
-        graph.Globals.Add(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 0 });
+        graph.AddGlobal(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 0 });
         var value = graph.AddNode(registry["value.int"].Create());
         value.SetPin("value", "in");
         var output = graph.AddNode(registry["meta.output"].Create());
@@ -44,7 +44,7 @@ public class WorkflowNodeTests
     public void NodeType_MaterializesPortsFromTemplate()
     {
         var source = MakeBoxedWorkflow();
-        source.Globals.Add(new GlobalVariable { Name = "scale", DataType = typeof(double), Value = 1.0 });
+        source.AddGlobal(new GlobalVariable { Name = "scale", DataType = typeof(double), Value = 1.0 });
         var template = MakeTemplate("wf", source,
             inputs: new[]
             {
@@ -71,7 +71,7 @@ public class WorkflowNodeTests
         var type = new WorkflowNodeType(template);
 
         var graph = new Graph { Name = "parent" };
-        graph.Globals.Add(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 42 });
+        graph.AddGlobal(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 42 });
         var node = (WorkflowNode)graph.AddNode(type.Create());
         node.SetPin("in", "in");
 
@@ -182,7 +182,7 @@ public class WorkflowNodeTests
         var type = new WorkflowNodeType(template);
 
         var graph = new Graph { Name = "parent" };
-        graph.Globals.Add(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 7 });
+        graph.AddGlobal(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 7 });
         var node = graph.AddNode(type.Create());
         node.SetPin("in", "in");
 

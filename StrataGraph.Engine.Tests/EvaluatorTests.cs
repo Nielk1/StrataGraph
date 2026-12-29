@@ -217,7 +217,7 @@ public class EvaluatorTests
     public async Task Pull_GlobalReference_ResolvesAndInvalidates()
     {
         var graph = new Graph();
-        graph.Globals.Add(new GlobalVariable { Name = "g", DataType = typeof(int) });
+        graph.AddGlobal(new GlobalVariable { Name = "g", DataType = typeof(int) });
         var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
         value.SetValue("value", new GlobalReference("g"));
 
@@ -319,7 +319,7 @@ public class EvaluatorTests
     public async Task Pull_MissingGlobal_Throws()
     {
         var graph = new Graph();
-        graph.Globals.Add(new GlobalVariable { Name = "g", DataType = typeof(int) }); // no value
+        graph.AddGlobal(new GlobalVariable { Name = "g", DataType = typeof(int) }); // no value
         var value = graph.AddNode(StandardNodes.Create()["value.int"].Create());
         value.SetValue("value", new GlobalReference("g"));
 

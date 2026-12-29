@@ -503,7 +503,14 @@
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
                                                     <TextBox Grid.Column="0" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
-                                                             VerticalContentAlignment="Center" />
+                                                             VerticalContentAlignment="Center"
+                                                             ToolTip="The global's name. Press Enter (or leave the box) to commit — renaming re-points every node input pinned to it.">
+                                                        <TextBox.InputBindings>
+                                                            <KeyBinding Key="Return"
+                                                                        Command="{Binding DataContext.CommitGlobalNameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        CommandParameter="{Binding}" />
+                                                        </TextBox.InputBindings>
+                                                    </TextBox>
                                                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                                                         <Button Content="↑" MinWidth="29" MinHeight="27" Padding="4,1" FontSize="16" Margin="4,0,0,0" ToolTip="Move up"
                                                                 Command="{Binding DataContext.MoveGlobalUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
@@ -516,7 +523,18 @@
                                                                 CommandParameter="{Binding}" />
                                                     </StackPanel>
                                                 </Grid>
-                                                <TextBlock Text="{Binding TypeName}" FontSize="10" Opacity="0.55" Margin="0,2,0,3" />
+                                                <Grid Margin="0,2,0,3">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="Type:" FontSize="10" Opacity="0.55" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <ComboBox Grid.Column="1" Style="{StaticResource ParamComboBox}" FontSize="10"
+                                                              ItemsSource="{Binding DataContext.GlobalTypeOptions, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                              SelectedItem="{Binding SelectedTypeOption, Mode=TwoWay}"
+                                                              SelectionChanged="GlobalTypeCombo_SelectionChanged"
+                                                              ToolTip="The global's data type. Changing it re-coerces its current value and switches its editor (text box ↔ enum combo)." />
+                                                </Grid>
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Content="Browse…" Padding="8,3" Margin="4,0,0,0"
                                                             Command="{Binding DataContext.BrowsePathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"

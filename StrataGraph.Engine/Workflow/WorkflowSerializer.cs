@@ -153,7 +153,7 @@ public static class WorkflowSerializer
                 throw new InvalidWorkflowException("A global variable is missing its name.");
             var type = ResolveType(globalDoc.Type)
                 ?? throw new InvalidWorkflowException($"Unknown global variable type '{globalDoc.Type}'.");
-            graph.Globals.Add(new GlobalVariable
+            graph.AddGlobal(new GlobalVariable
             {
                 Name = globalDoc.Name,
                 DataType = type,

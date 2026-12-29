@@ -34,7 +34,7 @@ public class SpineTests
         // UVMode is an enum that is NOT in the serializer's KnownTypes table, so this also proves the
         // reflection type-resolution fallback (and the editor descriptor) both survive a round-trip.
         var graph = new Graph { Name = "globals" };
-        graph.Globals.Add(new GlobalVariable
+        graph.AddGlobal(new GlobalVariable
         {
             Name = "mode",
             DataType = typeof(UVMode),
@@ -75,7 +75,7 @@ public class SpineTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "clone" };
-        graph.Globals.Add(new GlobalVariable { Name = "x", DataType = typeof(string), Value = "hello" });
+        graph.AddGlobal(new GlobalVariable { Name = "x", DataType = typeof(string), Value = "hello" });
         var value = graph.AddNode(registry["value.int"].Create());
         value.SetValue("value", 7);
         var coalesce = graph.AddNode(registry["null.coalesce"].Create());
@@ -119,8 +119,8 @@ public class SpineTests
     public async Task Runner_BindsInputsToGlobals()
     {
         var graph = new Graph { Name = "bind" };
-        graph.Globals.Add(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 0 });
-        graph.Globals.Add(new GlobalVariable { Name = "mode", DataType = typeof(UVMode) });
+        graph.AddGlobal(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 0 });
+        graph.AddGlobal(new GlobalVariable { Name = "mode", DataType = typeof(UVMode) });
 
         var result = await WorkflowRunner.RunAsync(graph, new Dictionary<string, object?>
         {

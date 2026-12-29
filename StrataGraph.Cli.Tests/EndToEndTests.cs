@@ -89,7 +89,7 @@ public class EndToEndTests : IDisposable
     {
         // --in:, --i: and a bare --name all bind the same global; the runner sees them as inputs.
         var graph = new Graph { Name = "prefixed" };
-        graph.Globals.Add(new GlobalVariable { Name = "threshold", DataType = typeof(int) });
+        graph.AddGlobal(new GlobalVariable { Name = "threshold", DataType = typeof(int) });
         WorkflowRegistryStore.Save("prefixed", graph);
 
         var runner = new CliRunner(_nodes);
