@@ -474,6 +474,37 @@ public sealed class PathGetTempFileNameNodeType : StringNodeType
 
     public override Node Create() => new PathGetTempFileNameNode(this);
 }
+
+/// <summary>
+/// The "string.path.changeextension" node type: each path element's extension is replaced by the given
+/// one (Path.ChangeExtension), keeping the input's rank. An empty/unset extension removes the extension
+/// entirely; a leading dot is optional (".txt" and "txt" are equivalent).
+/// </summary>
+[NodeExport]
+public sealed class PathChangeExtensionNodeType : StringNodeType
+{
+    public PathChangeExtensionNodeType() : base("string.path.changeextension") { }
+
+    public override string Name => "Path Change Extension";
+    public override string? Description =>
+        "Replaces each path element's extension with the given one (Path.ChangeExtension), keeping the " +
+        "input's rank. An empty or unset extension removes the extension; a leading dot is optional.";
+
+    public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
+    {
+        PortSpec.AnyRank("value", typeof(string), "The path(s) (String[*])."),
+        new PortSpec("extension", typeof(string), string.Empty, null,
+            "The new extension (with or without a leading dot); empty removes the extension."),
+    };
+
+    public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
+    {
+        new PortSpec("path", typeof(string), "The changed path(s), at the input's rank."),
+    };
+
+    public override Node Create() => new PathChangeExtensionNode(this);
+}
+
 /// <summary>The "string.join" node type: joins flattened elements with an optional separator.</summary>
 [NodeExport]
 public sealed class JoinStringsNodeType : StringNodeType
@@ -695,6 +726,29 @@ internal sealed class PathGetTempFileNameNode : Node
         // The element count comes from the input's shape; a scalar yields one path, an array one per element.
         var paths = StringOps.Flatten(value).Select(_ => Path.GetTempFileName()).ToArray();
         return ValueTask.FromResult(StringOps.Report(new[] { "path" }, paths));
+    }
+}
+
+/// <summary>
+/// The string.path.changeextension node: replaces each element's extension with the "extension" parameter
+/// (Path.ChangeExtension). The parameter is read once — it is a single value broadcast across the elements,
+/// like the separator on the join/split nodes — while the map preserves the input's rank (null in, null out).
+/// </summary>
+internal sealed class PathChangeExtensionNode : Node
+{
+    internal PathChangeExtensionNode(NodeType type) : base(type) { }
+
+    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        // Path.ChangeExtension takes the extension with or without a leading dot. Unlike the raw BCL
+        // call, an empty or unset extension removes the extension here: a null extension stays null so
+        // Path.ChangeExtension strips it, and an empty string is normalised to null first (left as ""
+        // the BCL would yield "file." with a dangling dot).
+        var extension = StringOps.Param(ctx, "extension");
+        if (extension is not null && extension.Length == 0) extension = null;
+        return ValueTask.FromResult(StringOps.Map(ctx, cancellation,
+            element => element is null ? null : Path.ChangeExtension(element, extension), "path"));
     }
 }
 /// <summary>The string.join node: joins every element (flattened) with the separator parameter.</summary>

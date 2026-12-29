@@ -47,7 +47,7 @@ public class StringNodesTests
         {
             "string.convert", "string.preview",
             "string.path.split", "string.path.join", "string.path.directory", "string.path.filename",
-            "string.path.extension", "string.path.basename", "string.path.fullpath", "string.path.tempfilename",
+            "string.path.extension", "string.path.changeextension", "string.path.basename", "string.path.fullpath", "string.path.tempfilename",
             "string.join", "string.split", "string.concat",
             "string.trim", "string.trimstart", "string.trimend",
         })
@@ -121,6 +121,36 @@ public class StringNodesTests
 
         var fileName = Assert.IsType<string[]>(await Pull("string.path.filename", new[] { path }));
         Assert.Equal("file.txt", fileName[0]);
+    }
+
+    [Fact]
+    public async Task ChangeExtension_ReplacesExtension_elementwise()
+    {
+        // A leading dot is optional: ".txt" and "txt" are equivalent (Path.ChangeExtension's own rule).
+        Assert.Equal("file.md", await Pull("string.path.changeextension", "file.txt",
+            n => n.SetValue("extension", ".md")));
+        Assert.Equal("file.md", await Pull("string.path.changeextension", "file.txt",
+            n => n.SetValue("extension", "md")));
+
+        // Element-wise over an array, preserving rank.
+        var changed = Assert.IsType<string[]>(await Pull("string.path.changeextension",
+            new[] { "a.txt", "b.log" }, n => n.SetValue("extension", ".dat")));
+        Assert.Equal(new[] { "a.dat", "b.dat" }, changed);
+
+        // An empty or unset extension removes the extension entirely (no dangling dot).
+        Assert.Equal("file", await Pull("string.path.changeextension", "file.txt",
+            n => n.SetValue("extension", string.Empty)));
+        Assert.Equal("file", await Pull("string.path.changeextension", "file.txt"));
+    }
+
+    [Fact]
+    public async Task ChangeExtension_NullElements_StayNull()
+    {
+        // null-in/null-out: a null element stays null rather than becoming a changed path.
+        var changed = Assert.IsType<string[]>(await Pull("string.path.changeextension",
+            new string?[] { null, "a.txt" }, n => n.SetValue("extension", ".dat")));
+        Assert.Null(changed[0]);
+        Assert.Equal("a.dat", changed[1]);
     }
 
     [Fact]
