@@ -22,34 +22,9 @@ public sealed class NotNode : Node
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = null });
 
-        var result = MapBool(value, b => !b);
+        var result = Broadcast.Map(typeof(bool), [value], cell => !ToBool(cell[0]), cancellation);
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = result });
-    }
-
-    /// <summary>Maps every element of a rank-agnostic bool value (scalar, array, or plug field) with <paramref name="map"/>, preserving its shape.</summary>
-    private static object MapBool(object value, Func<bool, bool> map)
-    {
-        var shape = Types.PlugField.ShapeOf(value);
-        if (shape.Length == 0)
-            return map(ToBool(Types.PlugField.Materialize(value, typeof(bool))));   // a scalar, or a 0D field: one value
-
-        bool wasField = Types.PlugField.TryFieldInfo(value, out _, out _);
-        int rank = shape.Length;
-        var target = global::System.Array.CreateInstance(typeof(bool), shape);
-        var index = new int[rank];
-        long total = 1;
-        foreach (var len in shape) total *= len;
-        for (long n = 0; n < total; n++)
-        {
-            target.SetValue(map(ToBool(Types.PlugField.IndexAt(value, index)!)), index);
-            for (int d = rank - 1; d >= 0; d--)
-            {
-                if (++index[d] < shape[d]) break;
-                index[d] = 0;
-            }
-        }
-        return wasField && rank <= 3 ? Types.PlugField.Wrap(target) : target;   // a field input → a field output; otherwise a native array
     }
 
     private static bool ToBool(object? element)
@@ -81,3 +56,46 @@ public sealed class NotNodeType : NodeType
 
     public override Node Create() => new NotNode(this);
 }
+
+/// <summary>Reduce an entire mask to one decision, stopping at the first decisive element.</summary>
+public sealed class BooleanReductionNode(NodeType type, bool all) : Node(type)
+{
+    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        bool? result = null;
+        if (ctx.TryGetInput<object>("value", out var value))
+        {
+            result = all;
+            foreach (var element in Broadcast.Elements(value))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (element is not bool flag)
+                    throw new NodeConfigurationException(this, "Expected a boolean value or mask.");
+                if (flag == all) continue;
+                result = flag;
+                break;
+            }
+        }
+        return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
+            new Dictionary<string, object?> { ["value"] = result });
+    }
+}
+
+public abstract class BooleanReductionNodeType(string id, bool all) : NodeType(id)
+{
+    public override string Group => "Logic";
+    public override string Name => all ? "All (AND)" : "Any (OR)";
+    public override string Description => all
+        ? "True if every element is true. An empty mask gives true. Missing input gives null."
+        : "True if at least one element is true. An empty mask gives false. Missing input gives null.";
+    public override IReadOnlyList<PortSpec> Inputs { get; } = [PortSpec.AnyRank("value", typeof(bool))];
+    public override IReadOnlyList<PortSpec> Outputs { get; } = [new PortSpec("value", typeof(bool))];
+    public override Node Create() => new BooleanReductionNode(this, all);
+}
+
+[NodeExport]
+public sealed class AllNodeType() : BooleanReductionNodeType("logic.all", true);
+
+[NodeExport]
+public sealed class AnyNodeType() : BooleanReductionNodeType("logic.any", false);

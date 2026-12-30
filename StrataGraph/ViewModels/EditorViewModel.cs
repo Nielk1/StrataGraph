@@ -730,7 +730,7 @@ public class EditorViewModel : INotifyPropertyChanged
             Name = spec.Name,
             ParamName = spec.Name,
             TypeName = spec.TypeName,
-            DataType = spec.DataType,
+            DataType = spec.LiteralType,
             Description = spec.Description ?? string.Empty,
             Editor = spec.Editor,
             Node = node,
@@ -744,12 +744,12 @@ public class EditorViewModel : INotifyPropertyChanged
 
         // Enum slots render as a combo (single-select) or a checkbox multi-select ([Flags]); the
         // options are discovered generically from the slot's enum type at edit time.
-        if (spec.Editor is EnumEditor && spec.DataType.IsEnum)
+        if (spec.Editor is EnumEditor && spec.LiteralType.IsEnum)
         {
             pe.IsEnum = true;
-            pe.EnumType = spec.DataType;
+            pe.EnumType = spec.LiteralType;
             (pe.EnumOptions, pe.SelectedEnumOption, pe.IsFlags) =
-                EnumEditors.BuildEnumOptions(spec.DataType, ResolveEnumCurrent(node, spec, raw, pinned));
+                EnumEditors.BuildEnumOptions(spec.LiteralType, ResolveEnumCurrent(node, spec, raw, pinned));
             if (pe.IsFlags)
             {
                 pe.FlagsSummary = EnumEditors.ComputeFlagsSummary(pe.EnumOptions);
@@ -770,8 +770,8 @@ public class EditorViewModel : INotifyPropertyChanged
         try
         {
             object? value = pinned ? node.GetValue(spec.Name) : raw;
-            if (value is not null && value.GetType() != spec.DataType)
-                value = ValueConvert.Change(value, spec.DataType);
+            if (value is not null && value.GetType() != spec.LiteralType)
+                value = ValueConvert.Change(value, spec.LiteralType);
             return value;
         }
         catch { return null; }
@@ -957,7 +957,7 @@ public class EditorViewModel : INotifyPropertyChanged
         if (trimmed.Length == 0) { Status = "Global name cannot be empty."; return; }
 
         var spec = node.Type.Inputs.FirstOrDefault(p => p.Name == paramName);
-        var type = spec?.DataType ?? typeof(string);
+        var type = spec?.LiteralType ?? typeof(string);
         object? initial;
         try { initial = node.GetValue(paramName); } catch { initial = null; }
 
@@ -985,7 +985,7 @@ public class EditorViewModel : INotifyPropertyChanged
             ? _graph.Globals.FirstOrDefault(g => string.Equals(g.Name, gr.Name, StringComparison.OrdinalIgnoreCase))?.Value
             : null;
         if (literal is null) literal = spec?.DefaultValue;
-        if (literal is null) literal = SafeDefault(spec?.DataType ?? typeof(string));
+        if (literal is null) literal = SafeDefault(spec?.LiteralType ?? typeof(string));
 
         node.SetValue(pe.ParamName, literal);
         RefreshBindings();

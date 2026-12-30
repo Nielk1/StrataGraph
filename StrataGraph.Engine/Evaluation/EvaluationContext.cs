@@ -41,7 +41,7 @@ public sealed class EvaluationContext
     /// </summary>
     public T GetInput<T>(string portName)
     {
-        object? value = CoerceAnyRank(portName, GetInput(portName), typeof(T));
+        object? value = GetInput(portName);
         if (value is T typed)
             return typed;
         try
@@ -59,29 +59,11 @@ public sealed class EvaluationContext
     /// <summary>Resolves an input slot's value; returns false (and default) when there is none.</summary>
     public bool TryGetInput<T>(string portName, out T value)
     {
-        var raw = CoerceAnyRank(portName, ResolveInput(portName), typeof(T));
+        var raw = ResolveInput(portName);
         if (raw is null) { value = default!; return false; }
         if (raw is T typed) { value = typed; return true; }
         try { value = (T)ValueConvert.Change(raw, typeof(T))!; return true; }
         catch { value = default!; return false; }
-    }
-
-    /// <summary>
-    /// When the input's value comes from a rank-agnostic plug (T[*]), re-expresses its rank to <paramref name="target"/>
-    /// — higher→lower takes the first element, lower→higher broadcasts — so a <c>Bool[*]</c> can feed a concrete
-    /// <c>bool</c>, <c>bool[]</c> or <c>bool[,]</c>. A value from a concrete plug is returned unchanged (its rank
-    /// must already match), and null stays null.
-    /// </summary>
-    private object? CoerceAnyRank(string portName, object? value, Type target)
-    {
-        if (value is null) return value;
-        // A rank-agnostic read (object, or a T[*]) handles the value's own rank at read time (via PlugField),
-        // so it must get the raw value — coercing to RankOf(object)==0 would collapse an array to a scalar.
-        if (target == typeof(object) || Types.AnyRank.IsAnyRankType(target)) return value;
-        var input = _node.Inputs.OfType<InputPort>().FirstOrDefault(p => p.Name == portName);
-        if (input?.Upstream is { } upstream && Types.AnyRank.IsAnyRankType(upstream.DataType))
-            return Types.AnyRank.Coerce(value, Types.AnyRank.RankOf(target));
-        return value;
     }
 
     /// <summary>The connected upstream's value, or the slot's configured (pin/inline) value when unconnected; null when there is none.</summary>
@@ -91,7 +73,23 @@ public sealed class EvaluationContext
         if (input is null)
             return null;
         if (input.Upstream is { } upstream)
-            return _evaluator.GetCachedValue(upstream.Owner, upstream.Name);
+        {
+            var value = _evaluator.GetCachedValue(upstream.Owner, upstream.Name);
+            // Dynamically typed sources (e.g. Document Field) have no element
+            // declaration to check while wiring. Convert without changing rank.
+            if (upstream.IsAny && Types.AnyRank.IsAnyRankType(input.DataType))
+                return ValueConvert.Change(value, input.DataType);
+            // Adapt at the receiving port, including untyped reads (e.g. Value nodes).
+            // A wildcard or Any consumer must see the original shape.
+            if (value != null && Types.AnyRank.IsAnyRankType(upstream.DataType)
+                && !input.IsAny && input.DataType != typeof(object) && !Types.AnyRank.IsAnyRankType(input.DataType))
+            {
+                int rank = Types.AnyRank.RankOf(input.DataType);
+                value = Types.AnyRank.Coerce(value, rank);
+                if (rank == 0 && value != null) value = Types.PlugField.ScalarOf(value);
+            }
+            return value;
+        }
         return _node.GetValue(portName);
     }
 }

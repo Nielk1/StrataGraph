@@ -89,13 +89,15 @@ public sealed class StreamHasContentNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        var hasContent = ctx.TryGetInput<StreamValue>("stream", out var stream) && stream.HasContent;
+        ctx.TryGetInput<object>("stream", out var streams);
+        var hasContent = Broadcast.Map(typeof(bool), [streams],
+            cell => cell[0] is StreamValue stream && stream.HasContent, cancellation);
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["hasContent"] = hasContent });
     }
 }
 
-/// <summary>The type of a <see cref="StreamHasContentNode"/>: stream (Any) -> hasContent (Bool).</summary>
+/// <summary>The type of a <see cref="StreamHasContentNode"/>: StreamValue[*] -> Bool[*].</summary>
 [NodeExport]
 public sealed class StreamHasContentNodeType : NodeType
 {
@@ -107,12 +109,12 @@ public sealed class StreamHasContentNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
-        PortSpec.Any("stream", "The stream to test."),
+        PortSpec.AnyRank("stream", typeof(StreamValue), "One or more streams to test."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("hasContent", typeof(bool)),
+        PortSpec.AnyRank("hasContent", typeof(bool)),
     };
 
     public override Node Create() => new StreamHasContentNode(this);

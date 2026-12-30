@@ -40,6 +40,14 @@ public sealed class GraphEvaluator
         return value is T t ? t : default;
     }
 
+    /// <summary>Pull the actual scalar, array or field. AnyRank is a declaration, never the result.</summary>
+    public async ValueTask<object?> PullAsync<T>(OutputPort<Types.AnyRank<T>> port, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(port);
+        await PullNodeAsync(port.Owner, cancellationToken).ConfigureAwait(false);
+        return GetCachedValue(port.Owner, port.Name);
+    }
+
     /// <summary>Runs a node (and its upstream cone) to completion, without pulling a specific output.</summary>
     public async ValueTask PullNodeAsync(Node node, CancellationToken cancellationToken = default)
     {

@@ -55,13 +55,19 @@ public sealed class WorkflowPlan
     public static object Parse(Type type,string text) => type.IsEnum ? Enum.Parse(type,text,true) :
         type == typeof(string) ? text : ValueConvert.Change(text,type)!;
 
-    // Constrain menus where a Document Field directly feeds concrete typed ports.
-    // Any and rank-polymorphic operators keep their full choice of inputs.
+    // Any leaves the choice open. A wildcard rank still constrains the element type.
     public bool Accepts(string key, Field field)
     {
         foreach (var edge in Graph.Connections)
         {
             if (edge.SourceNode is not DocumentFieldNode node || node.GetValue<string>("field") != key) continue;
+            if (edge.Target.IsAny) continue;
+            if (AnyRank.ElementOf(edge.Target.DataType) is { } expected)
+            {
+                if (expected != field.ElementType && !expected.IsAssignableFrom(field.ElementType)
+                    && !(field.Numeric && ScalarTypes.IsNumber(expected))) return false;
+                continue;
+            }
             if (!PlugField.TryShape(edge.Target.DataType,out var rank,out var element) || rank != 2 || element == null) continue;
             if (element == field.ElementType) continue;
             if (!field.Numeric || !(element.IsPrimitive && element != typeof(bool) && element != typeof(char))) return false;

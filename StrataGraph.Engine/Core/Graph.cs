@@ -155,7 +155,7 @@ public sealed class Graph
         from node in Nodes
         from slot in node.Type.Inputs
         where node.GetRawValue(slot.Name) is GlobalReference pin && pin.Name == name
-            && slot.DataType != typeof(object) && ValueEditors.Supports(slot.DataType)
+            && slot.LiteralType != typeof(object) && ValueEditors.Supports(slot.LiteralType)
         select slot;
 
     private void RefreshPins(Node node)
@@ -176,8 +176,8 @@ public sealed class Graph
     {
         var slots = Bindings(name).ToArray();
         if (slots.Length == 0) return null;
-        var type = slots[0].DataType;
-        if (slots.Any(s => s.DataType != type))
+        var type = slots[0].LiteralType;
+        if (slots.Any(s => s.LiteralType != type))
             throw new InvalidWorkflowException($"Global '{name}' has incompatible input types. Use separate globals or a Cast node.");
 
         var fallback = ValueEditors.EditorFor(type);
@@ -307,37 +307,20 @@ public sealed class Graph
     /// <summary>
     /// Whether a value produced by <paramref name="source"/> can feed <paramref name="target"/>:
     /// identical types, or one side is Any (the concrete type is then checked when the value is
-    /// consumed, at evaluation time). A scalar element type also matches an array of that element
-    /// (and vice versa): a "To X" cast declares X but yields an X array when it is given one. An
-    /// interface-typed input accepts any output whose concrete type implements that interface
-    /// (polymorphic input — the value is checked against the interface when it is consumed).
+    /// consumed at evaluation time). Concrete ports must agree on rank. A wildcard rank
+    /// defers the rank decision but still checks the element type.
     /// </summary>
     internal static bool PortTypesCompatible(Port source, Port target)
     {
         if (source.IsAny || target.IsAny)
             return true;
-        // A rank-agnostic plug (T[*]) flows with the same element at any rank — a T, T[], T[,], or another T[*] —
-        // so one node serves every dimension. A concrete T[] into a T[,] has no such magic: it falls through
-        // below and is rejected (the element alone never implies a rank change for a concrete plug).
-        if (Types.AnyRank.IsAnyRankType(source.DataType) || Types.AnyRank.IsAnyRankType(target.DataType))
-        {
-            var anySource = Types.AnyRank.LeafElement(source.DataType);
-            var anyTarget = Types.AnyRank.LeafElement(target.DataType);
-            return anySource is not null && anySource == anyTarget;
-        }
-        if (source.DataType == target.DataType)
-            return true;
-        if (source.DataType == target.DataType.GetElementType()
-            || target.DataType == source.DataType.GetElementType())
-            return true;
-        // A plug field is interchangeable with its native array: same dimensionality and an element
-        // that matches (or an interface element the concrete element implements — polymorphic input).
-        if (Types.PlugField.TryShape(source.DataType, out int sourceDim, out Type? sourceElement)
-            && Types.PlugField.TryShape(target.DataType, out int targetDim, out Type? targetElement)
-            && sourceDim == targetDim && sourceElement is not null && targetElement is not null
-            && (sourceElement == targetElement || (targetElement.IsInterface && targetElement.IsAssignableFrom(sourceElement))))
-            return true;
-        return target.DataType.IsInterface && target.DataType.IsAssignableFrom(source.DataType);
+        if (source.DataType == target.DataType ||
+            (target.DataType.IsInterface && target.DataType.IsAssignableFrom(source.DataType))) return true;
+        var from = Types.AnyRank.LeafElement(source.DataType)!;
+        var to = Types.AnyRank.LeafElement(target.DataType)!;
+        bool rankOpen = Types.AnyRank.IsAnyRankType(source.DataType) || Types.AnyRank.IsAnyRankType(target.DataType);
+        return (rankOpen || Types.AnyRank.RankOf(source.DataType) == Types.AnyRank.RankOf(target.DataType))
+            && (from == to || (to.IsInterface && to.IsAssignableFrom(from)));
     }
 
     /// <summary>Validates the whole graph (connection types and acyclicity), throwing on the first problem.</summary>

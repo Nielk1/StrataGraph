@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Linq;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Types;
@@ -8,49 +7,17 @@ namespace StrataGraph.Engine.Nodes;
 
 /// <summary>
 /// Element-wise boolean logic over rank-agnostic values (<c>bool</c>, <c>bool[]</c>, <c>bool[,]</c>, a plug
-/// field, …). A scalar operand broadcasts to the other's shape; otherwise the two operand shapes must match.
+/// field, …). A missing or singleton axis repeats to match the other operand.
 /// </summary>
 public static class LogicOps
 {
     /// <summary>Applies <paramref name="op"/> element-wise to two rank-agnostic boolean values.</summary>
     public static object BinaryBool(object a, object b, Func<bool, bool, bool> op)
-    {
-        var shapeA = PlugField.ShapeOf(a);
-        var shapeB = PlugField.ShapeOf(b);
-        int[] shape; bool scalarA = false, scalarB = false;
-        if (SameShape(shapeA, shapeB)) { shape = shapeA; }
-        else if (shapeA.Length == 0) { shape = shapeB; scalarA = true; }
-        else if (shapeB.Length == 0) { shape = shapeA; scalarB = true; }
-        else throw new InvalidOperationException($"Incompatible operand shapes {Describe(shapeA)} and {Describe(shapeB)}.");
-
-        bool wasField = PlugField.TryFieldInfo(a, out _, out _) || PlugField.TryFieldInfo(b, out _, out _);
-        if (shape.Length == 0)
-            return op(ToBool(a), ToBool(b));
-
-        var target = global::System.Array.CreateInstance(typeof(bool), shape);
-        var index = new int[shape.Length];
-        long total = 1;
-        foreach (var len in shape) total *= len;
-        for (long n = 0; n < total; n++)
-        {
-            target.SetValue(op(ToBool(scalarA ? a : PlugField.IndexAt(a, index)!),
-                             ToBool(scalarB ? b : PlugField.IndexAt(b, index)!)), index);
-            for (int d = shape.Length - 1; d >= 0; d--)
-            {
-                if (++index[d] < shape[d]) break;
-                index[d] = 0;
-            }
-        }
-        return wasField && shape.Length <= 3 ? PlugField.Wrap(target) : target;
-    }
+        => Broadcast.Map(typeof(bool), [a, b], cell => op(ToBool(cell[0]), ToBool(cell[1])))!;
 
     private static bool ToBool(object? element)
         => element is bool b ? b : Convert.ToBoolean(element, CultureInfo.InvariantCulture);
 
-    private static bool SameShape(int[] a, int[] b)
-        => a.Length == b.Length && a.Zip(b).All(pair => pair.First == pair.Second);
-
-    private static string Describe(int[] shape) => shape.Length == 0 ? "scalar" : string.Join(" x ", shape);
 }
 
 /// <summary>A binary boolean-logic node: two <c>Bool[*]</c> operands, one <c>Bool[*]</c> result.</summary>
@@ -95,8 +62,7 @@ public abstract class BinaryBoolNodeType : NodeType
     public override string Group => "Logic";
     public override string Name => _name;
     public override string? Description =>
-        $"{_description} Operands may be a scalar, an array, or any rank (Bool[*]); a scalar broadcasts to the " +
-        $"other's shape. The result is Bool at the inputs' rank.";
+        $"{_description} Missing leading axes and length-one axes repeat to match the other input.";
     public override string? PaletteDescription => $"{Name}: element-wise, any rank.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
@@ -107,7 +73,7 @@ public abstract class BinaryBoolNodeType : NodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        PortSpec.AnyRank("value", typeof(bool), "The result, at the same rank as the inputs."),
+        PortSpec.AnyRank("value", typeof(bool), "The result, at the highest input rank."),
     };
 
     public override Node Create() => new BinaryBoolNode(this, _op);

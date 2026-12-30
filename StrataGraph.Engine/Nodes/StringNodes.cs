@@ -5,10 +5,7 @@ using StrataGraph.Engine.Types;
 namespace StrataGraph.Engine.Nodes;
 
 /// <summary>
-/// Shared plumbing for the <c>string.*</c> family. Every node here declares its value port
-/// <c>String[*]</c> (<see cref="AnyRank{T}"/> over a <see cref="string"/> element), so one node serves a
-/// single string, a <c>string[]</c>, a <c>string[,]</c> and a string plug field alike: the operation is
-/// applied element-wise and the result comes back at the input's rank (see <see cref="StringValues"/>).
+/// Shared element-wise and row-major sequence operations for string nodes.
 /// </summary>
 internal static class StringOps
 {
@@ -23,7 +20,7 @@ internal static class StringOps
     {
         cancellation.ThrowIfCancellationRequested();
         var value = ctx.TryGetInput<object>("value", out var input) ? input : null;
-        return Report(outputs, StringValues.Map(value, operation));
+        return Report(outputs, StringValues.Map(value, operation, cancellation));
     }
 
     /// <summary>Reports the same value on each named output.</summary>
@@ -37,15 +34,13 @@ internal static class StringOps
 
     /// <summary>Reads a string parameter slot (an inline value, a pin to a global, or a wire) as text.</summary>
     public static string? Param(EvaluationContext ctx, string name)
-        => ctx.TryGetInput<object>(name, out var value) && value is not null ? value.ToString() : null;
+        => ctx.TryGetInput<string>(name, out var value) ? value : null;
 
     /// <summary>Reads a string-array parameter slot (an inline array, a single string, or a wire) as a list.</summary>
     public static string[]? ParamArray(EvaluationContext ctx, string name)
     {
         if (!ctx.TryGetInput<object>(name, out var value) || value is null) return null;
-        return value is global::System.Array array
-            ? array.Cast<object?>().Select(e => e?.ToString() ?? string.Empty).ToArray()
-            : new[] { value.ToString() ?? string.Empty };
+        return Flatten(value);
     }
 
     /// <summary>The separators <c>Split Path</c> uses when none are given: the platform's own.</summary>
@@ -63,24 +58,7 @@ internal static class StringOps
     public static string[] Flatten(object? value)
     {
         if (value is null) return Array.Empty<string>();
-        var shape = Types.PlugField.ShapeOf(value);
-        if (shape.Length == 0)
-            return new[] { (string?)Types.PlugField.ScalarOf(value) ?? string.Empty };
-
-        var parts = new List<string>();
-        var index = new int[shape.Length];
-        long total = 1;
-        foreach (var length in shape) total *= length;
-        for (long n = 0; n < total; n++)
-        {
-            parts.Add((string?)Types.PlugField.IndexAt(value, index) ?? string.Empty);
-            for (int d = shape.Length - 1; d >= 0; d--)
-            {
-                if (++index[d] < shape[d]) break;
-                index[d] = 0;
-            }
-        }
-        return parts.ToArray();
+        return Broadcast.Elements(value).Select(item => (string?)item ?? string.Empty).ToArray();
     }
 }
 
@@ -118,39 +96,10 @@ internal static class ValueToString
     {
         if (value is null) return "null";
         if (value is ImageMap8 img) return $"Image {img.W}×{img.H} · {img.Format}";
-        if (value is global::System.Array arr)
-            return $"{TypeDisplay.Name(arr.GetType().GetElementType()!)}[{Lengths(arr)}]";
-        if (TryField(value, out string field)) return field;
-        return value.ToString() ?? string.Empty;
+        if (PlugField.TryShape(value, out int rank, out var element) && rank > 0)
+            return $"{TypeDisplay.Name(element!)}[{string.Join(",", PlugField.ShapeOf(value))}]";
+        return PlugField.ScalarOf(value)?.ToString() ?? string.Empty;
     }
-
-    private static string Lengths(global::System.Array arr)
-    {
-        int rank = arr.Rank;
-        var parts = new string[rank];
-        for (int i = 0; i < rank; i++) parts[i] = arr.GetLength(i).ToString();
-        return string.Join(",", parts);
-    }
-
-    /// <summary>The "Element[m,n,â€¦]" description of a plug field, or false when it is not one.</summary>
-    private static bool TryField(object value, out string shape)
-    {
-        shape = string.Empty;
-        foreach (var iface in value.GetType().GetInterfaces())
-        {
-            if (!iface.IsGenericType) continue;
-            var def = iface.GetGenericTypeDefinition();
-            if (def == typeof(IPlugField1D<>))
-            { shape = $"{Elem(iface)}[{(int)iface.GetProperty("Length")!.GetValue(value)!}]"; return true; }
-            if (def == typeof(IPlugField2D<>))
-            { shape = $"{Elem(iface)}[{(int)iface.GetProperty("Rows")!.GetValue(value)!},{(int)iface.GetProperty("Cols")!.GetValue(value)!}]"; return true; }
-            if (def == typeof(IPlugField3D<>))
-            { shape = $"{Elem(iface)}[{(int)iface.GetProperty("D0")!.GetValue(value)!},{(int)iface.GetProperty("D1")!.GetValue(value)!},{(int)iface.GetProperty("D2")!.GetValue(value)!}]"; return true; }
-        }
-        return false;
-    }
-
-    private static string Elem(Type iface) => TypeDisplay.Name(iface.GetGenericArguments()[0]);
 }
 
 /// <summary>
@@ -290,7 +239,7 @@ public sealed class SplitPathNodeType : StringNodeType
             return new[]
             {
                 PortSpec.AnyRank("value", typeof(string), "The path(s) to split (String[*])."),
-                new PortSpec("separators", typeof(string[]), Array.Empty<string>(), null,
+                PortSpec.AnyRank("separators", typeof(string),
                     "Optional separators (e.g. \"\\\\\" or \"/\"); empty means the platform's path separators."),
             };
         }
@@ -305,9 +254,7 @@ public sealed class SplitPathNodeType : StringNodeType
 }
 
 /// <summary>
-/// The "string.path.join" node type: a list of path segments in, one path out. The segments are
-/// combined with the platform's directory separator character. A String[*] input is joined
-/// element-wise (one path per element, reported back at the input's rank).
+/// Join path segments in row-major order to form one path.
 /// </summary>
 [NodeExport]
 public sealed class JoinPathNodeType : StringNodeType
@@ -316,8 +263,7 @@ public sealed class JoinPathNodeType : StringNodeType
 
     public override string Name => "Join Path";
     public override string? Description =>
-        "Combines path segments into one path using the platform's directory separator character. A String[*] " +
-        "input is joined element-wise, yielding one path per element at the input's rank.";
+        "Combines all segments in row-major order using the platform directory separator.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
@@ -326,7 +272,7 @@ public sealed class JoinPathNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), "The joined path, at the input's rank."),
+        new PortSpec("path", typeof(string), "One path joined in row-major order."),
     };
 
     public override Node Create() => new JoinPathNode(this);
@@ -350,7 +296,7 @@ public sealed class PathDirectoryNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), "The directory part(s), at the input's rank."),
+        PortSpec.AnyRank("path", typeof(string), "The directory part(s), at the input's rank."),
     };
 
     public override Node Create() => new PathDirectoryNode(this);
@@ -374,7 +320,7 @@ public sealed class PathFilenameNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), "The file name(s), at the input's rank."),
+        PortSpec.AnyRank("path", typeof(string), "The file name(s), at the input's rank."),
     };
 
     public override Node Create() => new PathFilenameNode(this);
@@ -398,7 +344,7 @@ public sealed class PathExtensionNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("extension", typeof(string), "The extension(s), at the input's rank."),
+        PortSpec.AnyRank("extension", typeof(string), "The extension(s), at the input's rank."),
     };
 
     public override Node Create() => new PathExtensionNode(this);
@@ -421,7 +367,7 @@ public sealed class PathFileNameWithoutExtensionNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("name", typeof(string), "The base name(s), at the input's rank."),
+        PortSpec.AnyRank("name", typeof(string), "The base name(s), at the input's rank."),
     };
 
     public override Node Create() => new PathFileNameWithoutExtensionNode(this);
@@ -445,7 +391,7 @@ public sealed class PathGetFullPathNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), "The fully qualified path(s), at the input's rank."),
+        PortSpec.AnyRank("path", typeof(string), "The fully qualified path(s), at the input's rank."),
     };
 
     public override Node Create() => new PathGetFullPathNode(this);
@@ -469,7 +415,7 @@ public sealed class PathGetTempFileNameNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), "The temporary file path(s), at the input's rank."),
+        PortSpec.AnyRank("path", typeof(string), "The temporary file path(s), at the input's rank."),
     };
 
     public override Node Create() => new PathGetTempFileNameNode(this);
@@ -487,19 +433,18 @@ public sealed class PathChangeExtensionNodeType : StringNodeType
 
     public override string Name => "Path Change Extension";
     public override string? Description =>
-        "Replaces each path element's extension with the given one (Path.ChangeExtension), keeping the " +
-        "input's rank. An empty or unset extension removes the extension; a leading dot is optional.";
+        "Broadcasts paths and extensions. An empty extension removes the extension. A leading dot is optional.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         PortSpec.AnyRank("value", typeof(string), "The path(s) (String[*])."),
-        new PortSpec("extension", typeof(string), string.Empty, null,
+        new PortSpec("extension", typeof(AnyRank<string>), string.Empty, new TextEditor(),
             "The new extension (with or without a leading dot); empty removes the extension."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("path", typeof(string), "The changed path(s), at the input's rank."),
+        PortSpec.AnyRank("path", typeof(string), "The changed paths at the highest input rank."),
     };
 
     public override Node Create() => new PathChangeExtensionNode(this);
@@ -573,7 +518,7 @@ public sealed class ConcatStringsNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("text", typeof(string), "The concatenation, at the first input's rank."),
+        PortSpec.AnyRank("text", typeof(string), "The concatenation, at the highest input rank."),
     };
 
     public override Node Create() => new ConcatStringsNode(this);
@@ -596,7 +541,7 @@ public sealed class TrimStringsNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("text", typeof(string), "The trimmed string(s), at the input's rank."),
+        PortSpec.AnyRank("text", typeof(string), "The trimmed string(s), at the input's rank."),
     };
 
     public override Node Create() => new TrimStringsNode(this);
@@ -619,7 +564,7 @@ public sealed class TrimStartStringsNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("text", typeof(string), "The trimmed string(s), at the input's rank."),
+        PortSpec.AnyRank("text", typeof(string), "The trimmed string(s), at the input's rank."),
     };
 
     public override Node Create() => new TrimStartStringsNode(this);
@@ -642,7 +587,7 @@ public sealed class TrimEndStringsNodeType : StringNodeType
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        new PortSpec("text", typeof(string), "The trimmed string(s), at the input's rank."),
+        PortSpec.AnyRank("text", typeof(string), "The trimmed string(s), at the input's rank."),
     };
 
     public override Node Create() => new TrimEndStringsNode(this);
@@ -652,8 +597,7 @@ public sealed class TrimEndStringsNodeType : StringNodeType
 /// <summary>
 /// Shared plumbing for the string.path.* nodes that apply a single operation to each path element:
 /// the element-wise map is written once (<see cref="StringOps.Map"/> over <see cref="StringValues.Map"/>)
-/// and each node supplies only the operation. Outputs are reported under every plausible name so the
-/// node's declared output port always resolves.
+/// and each node supplies the operation and a single declared output.
 /// </summary>
 internal abstract class StringPathNodeBase : Node
 {
@@ -663,7 +607,7 @@ internal abstract class StringPathNodeBase : Node
     protected abstract string? Apply(string? element);
 
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
-        => ValueTask.FromResult(StringOps.Map(ctx, cancellation, Apply, "path", "text", "extension", "name"));
+        => ValueTask.FromResult(StringOps.Map(ctx, cancellation, Apply, Type.Outputs.Single().Name));
 }
 
 /// <summary>The string.path.join node: joins the flattened elements with the platform separator.</summary>
@@ -677,9 +621,8 @@ internal sealed class JoinPathNode : Node
         var value = ctx.TryGetInput<object>("value", out var input) ? input : null;
         // Every element is a path; joining is the inverse of Split Path — the segments of one element
         // are recombined with the platform's directory separator.
-        var joined = StringOps.Flatten(value).Length == 0
-            ? (object?)null
-            : string.Join(Path.DirectorySeparatorChar.ToString(), StringOps.Flatten(value));
+        var segments = StringOps.Flatten(value);
+        var joined = segments.Length == 0 ? null : string.Join(Path.DirectorySeparatorChar, segments);
         return ValueTask.FromResult(StringOps.Report(new[] { "path" }, joined));
     }
 }
@@ -724,15 +667,14 @@ internal sealed class PathGetTempFileNameNode : Node
         cancellation.ThrowIfCancellationRequested();
         var value = ctx.TryGetInput<object>("value", out var input) ? input : null;
         // The element count comes from the input's shape; a scalar yields one path, an array one per element.
-        var paths = StringOps.Flatten(value).Select(_ => Path.GetTempFileName()).ToArray();
+        var paths = value is null ? null : Broadcast.Map(typeof(string), [value],
+            _ => Path.GetTempFileName(), cancellation);
         return ValueTask.FromResult(StringOps.Report(new[] { "path" }, paths));
     }
 }
 
 /// <summary>
-/// The string.path.changeextension node: replaces each element's extension with the "extension" parameter
-/// (Path.ChangeExtension). The parameter is read once — it is a single value broadcast across the elements,
-/// like the separator on the join/split nodes — while the map preserves the input's rank (null in, null out).
+/// Replaces each extension, broadcasting either operand.
 /// </summary>
 internal sealed class PathChangeExtensionNode : Node
 {
@@ -741,14 +683,12 @@ internal sealed class PathChangeExtensionNode : Node
     public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        // Path.ChangeExtension takes the extension with or without a leading dot. Unlike the raw BCL
-        // call, an empty or unset extension removes the extension here: a null extension stays null so
-        // Path.ChangeExtension strips it, and an empty string is normalised to null first (left as ""
-        // the BCL would yield "file." with a dangling dot).
-        var extension = StringOps.Param(ctx, "extension");
-        if (extension is not null && extension.Length == 0) extension = null;
-        return ValueTask.FromResult(StringOps.Map(ctx, cancellation,
-            element => element is null ? null : Path.ChangeExtension(element, extension), "path"));
+        ctx.TryGetInput<object>("value", out var paths);
+        ctx.TryGetInput<object>("extension", out var extensions);
+        var result = paths is null ? null : Broadcast.Map(typeof(string), [paths, extensions],
+            cell => Path.ChangeExtension((string?)cell[0], cell[1] is string { Length: > 0 } ext ? ext : null),
+            cancellation);
+        return ValueTask.FromResult(StringOps.Report(["path"], result));
     }
 }
 /// <summary>The string.join node: joins every element (flattened) with the separator parameter.</summary>
@@ -798,13 +738,8 @@ internal sealed class ConcatStringsNode : Node
         if (first is null && second is null)
             return ValueTask.FromResult(StringOps.Report(new[] { "text" }, (string?)null));
 
-        // Flatten both sides; the result follows the first input's rank (broadcast when one side is scalar).
-        var left = StringOps.Flatten(first);
-        var right = StringOps.Flatten(second);
-        var count = Math.Max(left.Length, right.Length);
-        var result = new string[count];
-        for (var i = 0; i < count; i++)
-            result[i] = (i < left.Length ? left[i] : string.Empty) + (i < right.Length ? right[i] : string.Empty);
+        var result = Broadcast.Map(typeof(string), [first, second],
+            cell => string.Concat((string?)cell[0], (string?)cell[1]), cancellation);
         return ValueTask.FromResult(StringOps.Report(new[] { "text" }, result));
     }
 }

@@ -100,6 +100,12 @@ public class AnyRankTests
     {
         // no [*] plug → no magic: a concrete bool[] does NOT feed a concrete bool[,]
         Assert.False(Graph.PortTypesCompatible(Out(typeof(bool[])), In(typeof(bool[,]))));
+        Assert.False(Graph.PortTypesCompatible(Out(typeof(bool)), In(typeof(bool[]))));
+        Assert.False(Graph.PortTypesCompatible(Out(typeof(bool[])), In(typeof(bool))));
+        Assert.True(Graph.PortTypesCompatible(Out(typeof(IPlugField3D<bool>)), In(typeof(AnyRank<bool>))));
+        Assert.True(Graph.PortTypesCompatible(Out(typeof(AnyRank<bool>)), In(typeof(IPlugField3D<bool>))));
+        Assert.Equal(-1, AnyRank.RankOf(typeof(AnyRank<bool>)));
+        Assert.False(PlugField.TryShape(typeof(AnyRank<bool>), out _, out _));
     }
 
     // -- Not node (Bool[*] in, Bool[*] out) ------------------------------------------------------

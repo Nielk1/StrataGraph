@@ -162,7 +162,7 @@ public class BranchNodesTests
         var (evaluator, node) = Run("flow.switch", Of(
             ("condition", new[] { true, false }),
             ("whenTrue", new[] { 1, 2 }),
-            ("whenFalse", new int[,] { { 1, 2 } })));
+            ("whenFalse", new int[,] { { 1, 2, 3 } })));
         await Assert.ThrowsAnyAsync<Exception>(async () => await evaluator.PullNodeAsync(node));
         Assert.Equal(NodeStatus.Failed, node.Status);
     }

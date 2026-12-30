@@ -162,7 +162,7 @@ public abstract class Node
         object? stored;
         if (value is null)
         {
-            if (spec.DataType.IsValueType)
+            if (spec.LiteralType.IsValueType)
                 throw new ArgumentException($"Input '{spec.Name}' ({spec.DataType.Name}) cannot be set to null.", nameof(value));
             stored = null;
         }
@@ -174,11 +174,11 @@ public abstract class Node
         {
             stored = value;
         }
-        else if (spec.DataType.IsEnum)
+        else if (spec.LiteralType.IsEnum && value is IConvertible)
         {
             stored = value is string enumName
-                ? Enum.Parse(spec.DataType, enumName, ignoreCase: true)
-                : Enum.ToObject(spec.DataType, Convert.ToInt32(value, CultureInfo.InvariantCulture));
+                ? Enum.Parse(spec.LiteralType, enumName, ignoreCase: true)
+                : Enum.ToObject(spec.LiteralType, Convert.ToInt32(value, CultureInfo.InvariantCulture));
         }
         else
         {

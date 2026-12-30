@@ -1,5 +1,3 @@
-using StrataGraph.Engine.Core;
-
 namespace StrataGraph.Engine.Types;
 
 /// <summary>
@@ -19,32 +17,12 @@ public static class StringValues
     /// becoming the empty string, so null data keeps flowing through a graph instead of aborting it.
     /// </summary>
     public static object? Map(object? value, Func<string?, string?> operation)
+        => Map(value, operation, default);
+
+    internal static object? Map(object? value, Func<string?, string?> operation, CancellationToken cancellation)
     {
         if (value is null) return null;
 
-        var shape = PlugField.ShapeOf(value);
-        if (shape.Length == 0)
-            return operation((string?)PlugField.ScalarOf(value));
-
-        // Build the result with the value's own element type, so a string[,]-in yields a string[,]-out.
-        var elementType = AnyRank.LeafElement(value.GetType()) ?? typeof(string);
-        var target = global::System.Array.CreateInstance(elementType, shape);
-        var index = new int[shape.Length];
-        long total = 1;
-        foreach (var length in shape) total *= length;
-        for (long n = 0; n < total; n++)
-        {
-            target.SetValue(operation((string?)PlugField.IndexAt(value, index)), index);
-            for (int d = shape.Length - 1; d >= 0; d--)
-            {
-                if (++index[d] < shape[d]) break;
-                index[d] = 0;
-            }
-        }
-        // A plug field in yields the matching field out (a native array yields a native array), the same
-        // kind-preserving rule the cast/extent nodes use.
-        return PlugField.TryFieldInfo(value, out _, out _) && shape.Length is >= 1 and <= 3
-            ? PlugField.Wrap(target)
-            : target;
+        return Broadcast.Map(typeof(string), [value], cell => operation((string?)cell[0]), cancellation);
     }
 }

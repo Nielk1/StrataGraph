@@ -58,6 +58,9 @@ public sealed class PortSpec
     public string Name { get; }
     public Type DataType { get; }
 
+    /// <summary>The type of a literal or global. A T[*] wire still has a scalar T editor.</summary>
+    public Type LiteralType => Types.AnyRank.ElementOf(DataType) ?? DataType;
+
     /// <summary>
     /// An optional, human-friendly label for the port's data type, shown instead of
     /// <see cref="TypeDisplay.Name(Type)"/> when set. Null means: derive the label from <see cref="DataType"/>.

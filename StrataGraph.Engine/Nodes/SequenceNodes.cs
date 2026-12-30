@@ -20,25 +20,7 @@ internal static class SeqOps
     /// </summary>
     public static object?[] Flatten(object? value)
     {
-        if (value is null) return Array.Empty<object?>();
-        var shape = PlugField.ShapeOf(value);
-        if (shape.Length == 0)
-            return new object?[] { PlugField.ScalarOf(value) };
-
-        var index = new int[shape.Length];
-        long total = 1;
-        foreach (var length in shape) total *= length;
-        var parts = new object?[total];
-        for (long n = 0; n < total; n++)
-        {
-            parts[n] = PlugField.IndexAt(value, index);
-            for (int d = shape.Length - 1; d >= 0; d--)
-            {
-                if (++index[d] < shape[d]) break;
-                index[d] = 0;
-            }
-        }
-        return parts;
+        return value is null ? [] : Broadcast.Elements(value).ToArray();
     }
 
     /// <summary>The element count of a value's sequence view (0 for null).</summary>
@@ -290,7 +272,7 @@ public sealed class SeqTakeNodeType : SequenceFunctionNodeType
     public SeqTakeNodeType() : base("seq.take", "Take", "The first N elements of a sequence (N is clamped to the sequence length), as an array.",
         new[] { PortSpec.Any("value", "The sequence (any rank)."),
                 new PortSpec("count", typeof(int), 1, new NumberEditor(), "How many elements to take.") },
-        new[] { new PortSpec("values", typeof(object), "The taken elements, as an array.") },
+        new[] { PortSpec.Any("values", "The taken elements, as an array.") },
         (ctx, ct) => { ct.ThrowIfCancellationRequested();
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(SeqNodeHelpers.One("values", SeqOps.Take(SeqNodeHelpers.Pick(ctx), SeqNodeHelpers.Int(ctx, "count")))); }) { }
 }
@@ -302,7 +284,7 @@ public sealed class SeqSkipNodeType : SequenceFunctionNodeType
     public SeqSkipNodeType() : base("seq.skip", "Skip", "All but the first N elements of a sequence (N is clamped to the sequence length), as an array.",
         new[] { PortSpec.Any("value", "The sequence (any rank)."),
                 new PortSpec("count", typeof(int), 1, new NumberEditor(), "How many elements to skip.") },
-        new[] { new PortSpec("values", typeof(object), "The remaining elements, as an array.") },
+        new[] { PortSpec.Any("values", "The remaining elements, as an array.") },
         (ctx, ct) => { ct.ThrowIfCancellationRequested();
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(SeqNodeHelpers.One("values", SeqOps.Skip(SeqNodeHelpers.Pick(ctx), SeqNodeHelpers.Int(ctx, "count")))); }) { }
 }
@@ -313,7 +295,7 @@ public sealed class SeqReverseNodeType : SequenceFunctionNodeType
 {
     public SeqReverseNodeType() : base("seq.reverse", "Reverse", "A sequence's elements in reverse order, as an array.",
         new[] { PortSpec.Any("value", "The sequence (any rank).") },
-        new[] { new PortSpec("values", typeof(object), "The reversed elements, as an array.") },
+        new[] { PortSpec.Any("values", "The reversed elements, as an array.") },
         (ctx, ct) => { ct.ThrowIfCancellationRequested();
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(SeqNodeHelpers.One("values", SeqOps.Reverse(SeqNodeHelpers.Pick(ctx)))); }) { }
 }
@@ -324,7 +306,7 @@ public sealed class SeqDistinctNodeType : SequenceFunctionNodeType
 {
     public SeqDistinctNodeType() : base("seq.distinct", "Distinct", "A sequence's distinct elements, in first-occurrence order, as an array.",
         new[] { PortSpec.Any("value", "The sequence (any rank).") },
-        new[] { new PortSpec("values", typeof(object), "The distinct elements, as an array.") },
+        new[] { PortSpec.Any("values", "The distinct elements, as an array.") },
         (ctx, ct) => { ct.ThrowIfCancellationRequested();
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(SeqNodeHelpers.One("values", SeqOps.Distinct(SeqNodeHelpers.Pick(ctx)))); }) { }
 }
@@ -348,7 +330,7 @@ public sealed class SeqRepeatNodeType : SequenceFunctionNodeType
     public SeqRepeatNodeType() : base("seq.repeat", "Repeat", "A sequence of N copies of a value, as an array.",
         new[] { PortSpec.Any("value", "The value to repeat."),
                 new PortSpec("count", typeof(int), 1, new NumberEditor(), "How many copies.") },
-        new[] { new PortSpec("values", typeof(object), "The repeated values, as an array.") },
+        new[] { PortSpec.Any("values", "The repeated values, as an array.") },
         (ctx, ct) => { ct.ThrowIfCancellationRequested();
             return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(SeqNodeHelpers.One("values", SeqOps.Repeat(SeqNodeHelpers.Pick(ctx), SeqNodeHelpers.Int(ctx, "count")))); }) { }
 }

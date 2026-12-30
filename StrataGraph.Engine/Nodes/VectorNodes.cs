@@ -6,18 +6,8 @@ using StrataGraph.Engine.Types;
 namespace StrataGraph.Engine.Nodes;
 
 /// <summary>
-/// Generic split/compose nodes for vector fields, created reflectively for every numeric element type
-/// the engine already uses (see <see cref="VectorNodeRegistration"/>). A vector field is a <b>2D</b> grid
-/// of fixed-count vectors — an <see cref="IPlugField2D{T}"/> whose element is a
-/// <see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/> — so a colour map is
-/// <c>IPlugField2D&lt;Vector3D&lt;byte&gt;&gt;</c> (a 2D grid of three-byte vectors), not a 3D array of bytes.
-/// A split node takes one such field and emits its component channels (<c>x</c>, <c>y</c>, <c>z</c>, <c>w</c>),
-/// each a scalar <see cref="IPlugField2D{T}"/> map; a compose node takes those channels back and weaves them
-/// into a vector field. These replace the old hand-written colour split/compose nodes: we split vectors, not
-/// colours.
+/// Vector components belong to each element, independent of the axes of the field.
 /// </summary>
-
-/// <summary>Component channel names, index 0..3 (x, y, z, w).</summary>
 internal static class VectorChannels
 {
     private static readonly string[] Names = { "x", "y", "z", "w" };
@@ -108,39 +98,21 @@ public sealed class VectorComposeNode<T, V> : Node where T : struct where V : st
             channels[i] = channel;
         }
 
-        // A rank-agnostic per-entry compose: at each cell, weave the channels' elements into one vector,
-        // preserving the channels' rank (a scalar → a Vector, a T[,] → a V[,], a T field → a V field, …).
-        // All channels must share a shape (as before, generalized from 2D to any rank).
-        var shape = Types.PlugField.ShapeOf(channels[0]!);
-        for (int i = 1; i < components; i++)
-            if (!Types.PlugField.ShapeOf(channels[i]!).SequenceEqual(shape))
-                throw new NodeConfigurationException(this, "All channels must be the same size.");
-
-        if (shape.Length == 0)
+        try
         {
-            V vector = default;
-            for (int c = 0; c < components; c++)
-                vector[c] = (T)Types.PlugField.ScalarOf(channels[c]!)!;
-            return VectorOutputs.Vector(vector);
+            var result = Broadcast.Map(typeof(V), channels, cell =>
+            {
+                V vector = default;
+                for (int c = 0; c < components; c++)
+                    vector[c] = (T)cell[c]!;
+                return vector;
+            }, cancellation);
+            return VectorOutputs.Vector(result);
         }
-
-        var field = global::System.Array.CreateInstance(typeof(V), shape);
-        var index = new int[shape.Length];
-        long total = 1;
-        foreach (var len in shape) total *= len;
-        for (long n = 0; n < total; n++)
+        catch (InvalidOperationException ex)
         {
-            V vector = default;
-            for (int c = 0; c < components; c++)
-                vector[c] = (T)Types.PlugField.IndexAt(channels[c]!, index)!;
-            field.SetValue(vector, index);
-            for (int d = shape.Length - 1; d >= 0; d--) { if (++index[d] < shape[d]) break; index[d] = 0; }
+            throw new NodeConfigurationException(this, ex.Message, ex);
         }
-        // Preserve the channels' kind: field channels → a vector field, array channels → a vector array.
-        object result = channels.Any(c => c is not null && Types.PlugField.TryFieldInfo(c, out _, out _))
-            ? Types.PlugField.Wrap(field)
-            : field;
-        return VectorOutputs.Vector(result);
     }
 }
 
@@ -161,13 +133,13 @@ public sealed class VectorComposeNodeType<T, V> : NodeType where T : struct wher
     public override string Group => "Vector";
 
     public override string? Description =>
-        $"Composes its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels (same size) into a {default(V).Count}-component vector, at any rank.";
+        $"Composes its {string.Join(", ", VectorChannels.UpTo(default(V).Count))} channels (broadcast to a common shape) into a {default(V).Count}-component vector, at any rank.";
 
     public override IReadOnlyList<PortSpec> Inputs => _inputs;
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        PortSpec.AnyRank("vector", typeof(V), "The composed vector, at the same rank as the channels."),
+        PortSpec.AnyRank("vector", typeof(V), "The composed vector, at the highest channel rank."),
     };
 
     public override Node Create() => new VectorComposeNode<T, V>(this);
@@ -229,33 +201,14 @@ public static class VectorNodeTypes
 
 /// <summary>
 /// The node-registration factory for the vector split/compose families: for every numeric element type in
-/// use (the channel/component type of some 2D port), a split and a compose node are emitted in each
+/// use, a split and a compose node are emitted in each
 /// dimension 2, 3 and 4 (see <see cref="NodeRegistrationAttribute"/>).
 /// </summary>
 public static class VectorNodeRegistration
 {
-    /// <summary>
-    /// The scalar element a type participates with as a vector/channel field, or null: for a 2D field, its
-    /// element — which, if it is a <see cref="Vector2D{T}"/>/<see cref="Vector3D{T}"/>/<see cref="Vector4D{T}"/>,
-    /// is unwrapped to that vector's component type.
-    /// </summary>
     private static Type? ElementOf(Type? type)
     {
-        if (type is null || type.IsGenericParameter) return null;
-        Type element = type;
-        bool isCandidate = false;
-        // Peel a rank-agnostic plug (T[*]) or a 2D field down to its element (a vector or a scalar channel).
-        if (AnyRank.IsAnyRankType(element))
-        {
-            element = AnyRank.ElementOf(element)!;
-            isCandidate = true;
-        }
-        else if (PlugField.TryShape(element, out int dim, out Type? f) && dim == 2)
-        {
-            element = f!;
-            isCandidate = true;
-        }
-        if (!isCandidate) return null;
+        if (AnyRank.LeafElement(type) is not { } element || element.IsGenericParameter) return null;
         // A vector element (Vector2D/3D/4D<T>) contributes its component type.
         var definition = element.IsGenericType ? element.GetGenericTypeDefinition() : null;
         if (definition is { } def

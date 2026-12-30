@@ -166,15 +166,14 @@ The document saves a compact recipe for direct quantization. More general chains
 
 ### Comparing and branching
 
-The **Compare** group holds the tests: **Equal**, **Not Equal**, **Less Than**, **Less or Equal**, **Greater Than**, **Greater or Equal**, **Between** and **In Range**. Each takes two operands of any numeric type at any rank — a scalar, an array or a field — and answers with a boolean at the inputs' rank, a scalar broadcasting to the other operand's shape. **Between** and **In Range** take a lower and an upper bound, both inclusive; a bound may be typed inline or wired like any other input. **Not In Range** reports the complement.
+A `Bool[*]` plug carries one boolean or a mask of any rank. See [Working with scalar, array and field plugs](ANY-RANK.md) for examples, wiring rules and implementation guidance.
 
-The **Flow** group acts on those answers:
+Comparisons return one boolean per position. The operands align on their trailing axes. A row repeats across a grid and a scalar repeats across every element. **Between**, **In Range** and **Not In Range** also accept wired bounds. The bounds are inclusive and a minimum greater than its maximum reports an error.
 
-- **Branch** routes a value by a test, re-emitting the chosen candidate on `value` and both candidates on `true`/`false`. Its test may be a single boolean or a mask: a mask selects element by element.
-- **Switch** chooses element by element from `whenTrue`/`whenFalse` using a boolean mask. A scalar mask picks one whole operand; a mask of the operands' rank picks per element.
-- **In Range** and **Not In Range** turn a numeric band into a mask.
-
-A band whose minimum is above its maximum selects nothing, so the node reports it rather than answering silently. An unconnected or null condition is *not* treated as false: nothing has decided yet, so no value is selected and the node reports it in blue instead of quietly taking one branch. Feed the candidates through **Coalesce** to choose whichever branch actually has data.
+- **And**, **Or** and **Xor** combine two inputs element by element. **Not** inverts each element.
+- **All (AND)** and **Any (OR)** reduce a complete mask to one decision. Use these before Branch to require every path or at least one path to exist.
+- **Branch** makes one decision using the first boolean and passes the entire chosen candidate to `value`. An empty or absent condition selects neither candidate.
+- **Switch** chooses between `whenTrue` and `whenFalse` at each position in the combined shape. If its mask is missing, it passes through the first available candidate.
 
 ## Authoring a workflow
 

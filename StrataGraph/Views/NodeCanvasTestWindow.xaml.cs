@@ -1,6 +1,7 @@
 using System.Windows;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Nodes;
+using StrataGraph.Engine.Types;
 using StrataGraph.Engine.Presentation;
 
 namespace StrataGraph.Views;
@@ -36,8 +37,8 @@ public partial class NodeCanvasTestWindow : Window
         value.Position = new System.Drawing.PointF(430, 300);
         value.SetValue("value", 123.45f);
 
-        // import.height32 (float[,]) -> extents.value (float[,])
-        _graph.Connect(import.Output<float[,]>("height32"), extents.Input<float[,]>("value"));
+        // import.height32 (Float32[,]) -> extents.value (Float32[*])
+        _graph.Connect(import.Output<IPlugField2D<float>>("height32"), extents.Input<AnyRank<float>>("value"));
     }
 
     private void OnAddImport(object sender, RoutedEventArgs e) => Spawn("battlezone.ter.import");

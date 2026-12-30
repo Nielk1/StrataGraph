@@ -1,6 +1,7 @@
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Nodes;
+using StrataGraph.Engine.Types;
 using Xunit;
 
 namespace StrataGraph.Engine.Tests;
@@ -30,7 +31,7 @@ public class FileNodesTests
     }
 
     [Fact]
-    public void FilePathFamily_ExistenceNodesTakeAStringPathAndProduceABool()
+    public void FilePathFamily_ExistenceNodesAcceptPathsAndReturnMasks()
     {
         var registry = Registry;
         foreach (var id in new[] { "file.exists", "file.directory.exists" })
@@ -38,10 +39,10 @@ public class FileNodesTests
             var type = registry[id];
             Assert.Single(type.Inputs);
             Assert.Equal("path", type.Inputs[0].Name);
-            Assert.Equal(typeof(string), type.Inputs[0].DataType);
+            Assert.Equal(typeof(AnyRank<string>), type.Inputs[0].DataType);
             Assert.Single(type.Outputs);
             Assert.Equal("exists", type.Outputs[0].Name);
-            Assert.Equal(typeof(bool), type.Outputs[0].DataType);
+            Assert.Equal(typeof(AnyRank<bool>), type.Outputs[0].DataType);
         }
     }
 
@@ -145,7 +146,7 @@ public class FileNodesTests
             var source = graph.AddNode(Registry["value.string.file"].Create());
             source.SetValue("value", path);
             var probe = graph.AddNode(Registry["file.exists"].Create());
-            graph.Connect(source.Output<string>("value"), probe.Input<string>("path"));
+            graph.Connect(source.Output<string>("value"), probe.Input<AnyRank<string>>("path"));
             var evaluator = new GraphEvaluator(graph);
             await evaluator.PullNodeAsync(probe);
             Assert.Equal(true, evaluator.TryGetOutput(probe, "exists"));

@@ -141,13 +141,13 @@ public static class PlugField
     /// <summary>
     /// The (dimensionality, element) shape of a declared <paramref name="type"/>: a scalar → (0, T),
     /// a <c>T[]</c>/<c>T[,]</c>/<c>T[,,]</c> → (rank, T), or an <c>IPlugFieldN&lt;T&gt;</c> → (N, T).
-    /// Returns false when the type has no concrete shape (a generic parameter/definition).
+    /// Returns false when the type has no concrete shape (a wildcard rank or open generic).
     /// </summary>
     public static bool TryShape(Type? type, out int dim, out Type? element)
     {
         dim = -1;
         element = null;
-        if (type is null || type.IsGenericParameter || type.IsGenericTypeDefinition) return false;
+        if (type is null || type.IsGenericParameter || type.IsGenericTypeDefinition || AnyRank.IsAnyRankType(type)) return false;
         if (type.IsArray && type.GetElementType() is { } arrayElement)
         {
             dim = type.GetArrayRank();
@@ -187,70 +187,74 @@ public static class PlugField
         return true;
     }
 
-    /// <summary>The field dimensionality (0-3) and element type a runtime value exposes, read from its interfaces.</summary>
+    // Discover the contract once per runtime type. Calling through the interface also
+    // works with explicit implementations and avoids reflection per sample.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Type, Reader> Readers = new();
+
+    private static Reader For(object value) => Readers.GetValue(value.GetType(), static type =>
+    {
+        foreach (var contract in type.GetInterfaces())
+        {
+            int rank = FieldDim(contract);
+            if (rank < 0) continue;
+            var element = contract.GenericTypeArguments[0];
+            return (Reader)Activator.CreateInstance(typeof(FieldReader<>).MakeGenericType(element), rank)!;
+        }
+        return new Reader(-1, null);
+    });
+
+    private class Reader(int rank, Type? element)
+    {
+        public int Rank => rank;
+        public Type? Element => element;
+        public virtual int[] Shape(object value) => [];
+        public virtual object? Read(object value, int[] index) => value;
+    }
+
+    private sealed class FieldReader<T>(int rank) : Reader(rank, typeof(T))
+    {
+        public override int[] Shape(object value) => Rank switch
+        {
+            1 => [((IPlugField1D<T>)value).Length],
+            2 => [((IPlugField2D<T>)value).Rows, ((IPlugField2D<T>)value).Cols],
+            3 => [((IPlugField3D<T>)value).D0, ((IPlugField3D<T>)value).D1, ((IPlugField3D<T>)value).D2],
+            _ => []
+        };
+
+        public override object? Read(object value, int[] index) => Rank switch
+        {
+            0 => ((IPlugField<T>)value).Value,
+            1 => ((IPlugField1D<T>)value)[index[0]],
+            2 => ((IPlugField2D<T>)value)[index[0], index[1]],
+            3 => ((IPlugField3D<T>)value)[index[0], index[1], index[2]],
+            _ => throw new InvalidOperationException()
+        };
+    }
+
+    /// <summary>The field dimensionality (0-3) and element type exposed by the runtime value.</summary>
     public static bool TryFieldInfo(object value, out int dim, out Type? element)
     {
-        foreach (var iface in value.GetType().GetInterfaces())
-        {
-            var d = FieldDim(iface);
-            if (d >= 0)
-            {
-                dim = d;
-                element = iface.GetGenericArguments()[0];
-                return true;
-            }
-        }
-        dim = -1;
-        element = null;
-        return false;
+        var reader = For(value);
+        dim = reader.Rank;
+        element = reader.Element;
+        return dim >= 0;
     }
 
     /// <summary>The row-major lengths of a runtime value (empty for a 0D scalar).</summary>
-    public static int[] ShapeOf(object value)
-    {
-        if (TryFieldInfo(value, out int dim, out _))
-        {
-            var t = value.GetType();
-            if (dim == 1) return new[] { (int)t.GetProperty("Length")!.GetValue(value)! };
-            if (dim == 2) return new[] { (int)t.GetProperty("Rows")!.GetValue(value)!, (int)t.GetProperty("Cols")!.GetValue(value)! };
-            if (dim == 3)
-                return new[]
-                {
-                    (int)t.GetProperty("D0")!.GetValue(value)!,
-                    (int)t.GetProperty("D1")!.GetValue(value)!,
-                    (int)t.GetProperty("D2")!.GetValue(value)!,
-                };
-            return Array.Empty<int>();
-        }
-        if (value is global::System.Array arr)
-            return System.Linq.Enumerable.Range(0, arr.Rank).Select(arr.GetLength).ToArray();
-        return Array.Empty<int>();
-    }
+    public static int[] ShapeOf(object value) => value is Array array
+        ? Enumerable.Range(0, array.Rank).Select(array.GetLength).ToArray()
+        : For(value).Shape(value);
 
-    /// <summary>Reads one element of a runtime value (scalar, array or field) at the given row-major <paramref name="index"/>, boxed.</summary>
-    public static object? IndexAt(object value, int[] index)
-    {
-        if (value is global::System.Array arr)
-            return arr.GetValue(index);
-        var indexer = value.GetType().GetProperty("Item", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
-        if (indexer is null) return value; // a 0D scalar field carries no indexer
-        var args = new object[index.Length];
-        for (int i = 0; i < index.Length; i++) args[i] = index[i];
-        return indexer.GetValue(value, args);
-    }
+    /// <summary>Read one sample at the supplied coordinates, including [] for a scalar.</summary>
+    public static object? IndexAt(object value, int[] index) => value is Array array
+        ? array.GetValue(index)
+        : For(value).Read(value, index);
 
-    /// <summary>
-    /// The single value carried by a runtime value: a 0D field's (<see cref="IPlugField{T}"/>) <c>Value</c>, a
-    /// rank-0 array's lone element, or a plain scalar itself — boxed. The 0D counterpart of <see cref="IndexAt"/>,
-    /// so a scalar and a 0D field are interchangeable when reading one value.
-    /// </summary>
+    /// <summary>Unwrap a 0D field. Other values keep their original shape.</summary>
     public static object? ScalarOf(object value)
     {
-        if (TryFieldInfo(value, out int dim, out _) && dim == 0)
-            return value.GetType().GetProperty("Value", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)!.GetValue(value);
-        if (value is global::System.Array arr && arr.Rank == 0)
-            return arr.GetValue(Array.Empty<int>());
-        return value;
+        var reader = For(value);
+        return reader.Rank == 0 ? reader.Read(value, []) : value;
     }
 
     /// <summary>
@@ -263,15 +267,8 @@ public static class PlugField
         var shape = ShapeOf(value);
         if (shape.Length == 0)
         {
-            // 0D: a plain scalar, or a 0D field (unwrap it to its single value before converting).
-            if (TryFieldInfo(value, out int dim, out _) && dim == 0)
-            {
-                var scalar = value.GetType()
-                    .GetProperty("Value", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)!
-                    .GetValue(value)!;
-                return convert is null ? scalar : convert(scalar)!;
-            }
-            return convert is null ? value : convert(value)!;
+            var scalar = ScalarOf(value);
+            return convert is null ? scalar! : convert(scalar)!;
         }
 
         var target = global::System.Array.CreateInstance(targetElement, shape);

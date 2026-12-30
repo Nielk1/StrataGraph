@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Linq;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Types;
@@ -9,40 +8,28 @@ namespace StrataGraph.Engine.Nodes;
 /// <summary>
 /// Element-wise comparison over rank-agnostic numeric values (<c>T</c>, <c>T[]</c>, <c>T[,]</c>, a plug field, …).
 /// Both operands are coerced to <c>double</c> for a common comparison (so any two numeric types are comparable);
-/// a scalar operand broadcasts to the other's shape; otherwise the two operand shapes must match.
+/// a missing or singleton axis repeats to match the other operand.
 /// </summary>
 public static class CompareOps
 {
     /// <summary>Applies <paramref name="op"/> element-wise to two rank-agnostic numeric values, returning a <c>bool</c> value at the common rank.</summary>
     public static object Binary(object a, object b, Func<double, double, bool> op)
+        => Broadcast.Map(typeof(bool), [a, b], cell => op(ToDouble(cell[0]), ToDouble(cell[1])))!;
+
+    internal static object InBand(EvaluationContext ctx, object value, bool invert)
     {
-        var shapeA = PlugField.ShapeOf(a);
-        var shapeB = PlugField.ShapeOf(b);
-        int[] shape; bool scalarA = false, scalarB = false;
-        if (SameShape(shapeA, shapeB)) { shape = shapeA; }
-        else if (shapeA.Length == 0) { shape = shapeB; scalarA = true; }
-        else if (shapeB.Length == 0) { shape = shapeA; scalarB = true; }
-        else throw new InvalidOperationException($"Incompatible operand shapes {Describe(shapeA)} and {Describe(shapeB)}.");
-
-        bool wasField = PlugField.TryFieldInfo(a, out _, out _) || PlugField.TryFieldInfo(b, out _, out _);
-        if (shape.Length == 0)
-            return op(ToDouble(a), ToDouble(b));
-
-        var target = global::System.Array.CreateInstance(typeof(bool), shape);
-        var index = new int[shape.Length];
-        long total = 1;
-        foreach (var len in shape) total *= len;
-        for (long n = 0; n < total; n++)
+        var minimum = ctx.GetInput("minimum");
+        var maximum = ctx.GetInput("maximum");
+        return Broadcast.Map(typeof(bool), [value, minimum, maximum], cell =>
         {
-            target.SetValue(op(ToDouble(scalarA ? a : PlugField.IndexAt(a, index)!),
-                              ToDouble(scalarB ? b : PlugField.IndexAt(b, index)!)), index);
-            for (int d = shape.Length - 1; d >= 0; d--)
-            {
-                if (++index[d] < shape[d]) break;
-                index[d] = 0;
-            }
-        }
-        return wasField && shape.Length <= 3 ? PlugField.Wrap(target) : target;
+            var number = ToDouble(cell[0]);
+            var low = ToDouble(cell[1]);
+            var high = ToDouble(cell[2]);
+            if (low > high)
+                throw new NodeConfigurationException(ctx.Node,
+                    $"The band is empty: minimum {low} is greater than maximum {high}.");
+            return (number >= low && number <= high) ^ invert;
+        }, ctx.CancellationToken)!;
     }
 
     private static double ToDouble(object? element)
@@ -50,10 +37,6 @@ public static class CompareOps
             ? c.ToDouble(CultureInfo.InvariantCulture)
             : throw new InvalidCastException($"Cannot convert a value of {element?.GetType().Name} to a number for comparison.");
 
-    private static bool SameShape(int[] a, int[] b)
-        => a.Length == b.Length && a.Zip(b).All(pair => pair.First == pair.Second);
-
-    private static string Describe(int[] shape) => shape.Length == 0 ? "scalar" : string.Join(" x ", shape);
 }
 
 /// <summary>A comparison node: two Any-typed numeric operands, one <c>Bool[*]</c> result.</summary>
@@ -98,8 +81,7 @@ public abstract class ComparisonNodeType : NodeType
     public override string Group => "Compare";
     public override string Name => _name;
     public override string? Description =>
-        $"{_description} Operands may be any numeric type and any rank (scalar, array, or field); a scalar " +
-        $"broadcasts to the other's shape. The result is Bool at the inputs' rank.";
+        $"{_description} Numeric operands broadcast over missing leading axes and length-one axes.";
     public override string? PaletteDescription => $"{Name}: element-wise, any rank, of two numbers.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
@@ -175,19 +157,19 @@ public sealed class BetweenNodeType : NodeType
     public override string? Description =>
         "True where each value falls inside the inclusive band [minimum, maximum]. The operand may be any " +
         "numeric type and any rank (scalar, array, or field); the bounds are settable, pinnable or wireable, " +
-        "and the result is Bool at the value's rank.";
+        "and the result is Bool at the highest input rank.";
     public override string? PaletteDescription => "Between: an inclusive numeric band test, any rank.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         PortSpec.Any("value", "The value to test (any numeric type, any rank)."),
-        new PortSpec("minimum", typeof(double), 0d, new NumberEditor(), "The band's lower bound (inclusive)."),
-        new PortSpec("maximum", typeof(double), 1d, new NumberEditor(), "The band's upper bound (inclusive)."),
+        new PortSpec("minimum", typeof(AnyRank<double>), 0d, new NumberEditor(), "The band's lower bound (inclusive)."),
+        new PortSpec("maximum", typeof(AnyRank<double>), 1d, new NumberEditor(), "The band's upper bound (inclusive)."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
     {
-        PortSpec.AnyRank("value", typeof(bool), "True where the value is inside the band, at the input's rank."),
+        PortSpec.AnyRank("value", typeof(bool), "True where the value is inside the band, at the highest input rank."),
     };
 
     public override Node Create() => new BetweenNode(this);
@@ -204,35 +186,10 @@ public sealed class BetweenNode : Node
         if (!ctx.TryGetInput<object>("value", out var value) || value is null)
             return Null();
 
-        var minimum = ToDouble(BranchOps.Any(ctx, "minimum"));
-        var maximum = ToDouble(BranchOps.Any(ctx, "maximum"));
-        if (minimum > maximum)
-            throw new NodeConfigurationException(this,
-                $"The band is empty: minimum {minimum} is greater than maximum {maximum}.");
-
-        var result = InBand(value, minimum, maximum);
+        var result = CompareOps.InBand(ctx, value, false);
         return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["value"] = result });
     }
-
-    /// <summary>
-    /// Tests the inclusive band element-wise, reusing the comparison and logic nodes' shape/broadcast
-    /// machinery: a scalar bound broadcasts to the value's shape for free, and the result comes back at
-    /// the value's own rank (a field in, a field out).
-    /// </summary>
-    private static object InBand(object value, double minimum, double maximum)
-    {
-        var lower = CompareOps.Binary(value, minimum, (a, b) => a >= b);
-        var upper = CompareOps.Binary(value, maximum, (a, b) => a <= b);
-        if (PlugField.ShapeOf(lower).Length == 0)
-            return (bool)lower && (bool)upper;
-        return LogicOps.BinaryBool(lower, upper, (a, b) => a && b);
-    }
-
-    private static double ToDouble(object? element)
-        => element is IConvertible convertible
-            ? convertible.ToDouble(CultureInfo.InvariantCulture)
-            : throw new InvalidCastException($"Cannot convert a value of {element?.GetType().Name} to a number for comparison.");
 
     private static ValueTask<IReadOnlyDictionary<string, object?>> Null()
         => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(

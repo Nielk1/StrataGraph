@@ -77,14 +77,14 @@ public sealed class BinaryMathNodeType : NodeType
         _op = op;
         _name = name;
         _description = description;
-        _outputs = new[] { PortSpec.AnyRank("value", _to, $"The result as {TypeDisplay.Name(_to)}, at the same rank as the inputs.") };
+        _outputs = new[] { PortSpec.AnyRank("value", _to, $"The result as {TypeDisplay.Name(_to)}, at the highest input rank.") };
     }
 
     public override string Group => "Math";
     public override string Name => _name;
     public override string? Description =>
-        $"{_description} Operands may be any numeric type and any rank (scalar, array, or field); a scalar " +
-        $"broadcasts to the other's shape. The result is {TypeDisplay.Name(_to)}, at the inputs' rank.";
+        $"{_description} Numeric operands broadcast over missing leading axes and length-one axes. " +
+        $"The result is {TypeDisplay.Name(_to)} at the highest input rank.";
     public override string? PaletteDescription => $"{Name}: element-wise, any rank, as {TypeDisplay.Name(_to)}.";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]

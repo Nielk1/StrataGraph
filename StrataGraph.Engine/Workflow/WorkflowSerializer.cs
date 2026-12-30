@@ -196,7 +196,7 @@ public static class WorkflowSerializer
             foreach (var spec in node.Type.Inputs)
             {
                 if (nodeDoc.Params.TryGetValue(spec.Name, out var text) && text != "null")
-                    node.SetValue(spec.Name, ParseParameter(text, spec.DataType));
+                    node.SetValue(spec.Name, ParseParameter(text, spec.LiteralType));
             }
         }
 

@@ -67,10 +67,10 @@ public static class ValueNodeRegistration
 
         foreach (var slot in inputs.Where(s => s.Editor != null))
         {
-            var id = IdFor(slot.DataType, slot.Editor);
-            if (id == null || id == IdFor(slot.DataType) || existingIds.Contains(id)) continue;
-            var name = $"Value ({TypeDisplay.Name(slot.DataType)} · {slot.Editor!.Label})";
-            yield return (NodeType)Activator.CreateInstance(typeof(ValueNodeType<>).MakeGenericType(slot.DataType),
+            var id = IdFor(slot.LiteralType, slot.Editor);
+            if (id == null || id == IdFor(slot.LiteralType) || existingIds.Contains(id)) continue;
+            var name = $"Value ({TypeDisplay.Name(slot.LiteralType)} · {slot.Editor!.Label})";
+            yield return (NodeType)Activator.CreateInstance(typeof(ValueNodeType<>).MakeGenericType(slot.LiteralType),
                 id, name, slot.Editor)!;
         }
     }

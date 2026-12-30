@@ -32,7 +32,7 @@ public static class AnyRank
 
     /// <summary>The element <c>T</c> of an <c>AnyRank&lt;T&gt;</c> type; null when it is not one.</summary>
     public static Type? ElementOf(Type? type)
-        => IsAnyRankType(type) ? type.GetGenericArguments()[0] : null;
+        => IsAnyRankType(type) ? type!.GetGenericArguments()[0] : null;
 
     /// <summary>Builds the <c>AnyRank&lt;element&gt;</c> plug type for a concrete element type.</summary>
     public static Type Make(Type element)
@@ -52,10 +52,11 @@ public static class AnyRank
         return type;
     }
 
-    /// <summary>The array rank a port type names: 0 for a scalar, N for a native array or an <c>IPlugFieldN</c> element.</summary>
+    /// <summary>The array rank a port type names: -1 for a wildcard, 0 for a scalar, N for a native array or an <c>IPlugFieldN</c> element.</summary>
     public static int RankOf(Type? type)
     {
         if (type is null) return 0;
+        if (IsAnyRankType(type)) return -1;
         if (type.IsArray) return type.GetArrayRank();
         if (PlugField.TryShape(type, out int dim, out _)) return dim;
         return 0;
@@ -69,7 +70,7 @@ public static class AnyRank
     /// <item>lower→higher <b>broadcasts</b>, giving each new leading dimension a size of one (a <c>T</c>→<c>T[,]</c> is a 1×1 map; a <c>T[]</c>→<c>T[,]</c> is a single row).</item>
     /// </list>
     /// The element type is unchanged. Returns the value unchanged when it is already at <paramref name="targetRank"/>
-    /// (and null stays null).
+    /// (and null stays null). Dropping an empty axis yields null because no first slice exists.
     /// </summary>
     public static object? Coerce(object? value, int targetRank)
     {
@@ -79,50 +80,52 @@ public static class AnyRank
         var shape = PlugField.ShapeOf(value);
         int sourceRank = shape.Length;
         if (sourceRank == targetRank) return value;
+        if (sourceRank > targetRank && shape.Take(sourceRank - targetRank).Contains(0))
+            return null; // No first slice exists.
         return sourceRank > targetRank
             ? SliceLeading(value, shape, targetRank)
             : BroadcastLeading(value, shape, targetRank);
     }
 
     /// <summary>Takes the first element along the extra leading dimensions, yielding the last <paramref name="targetRank"/> dims.</summary>
-    private static object SliceLeading(object value, int[] sourceShape, int targetRank)
+    private static object? SliceLeading(object value, int[] sourceShape, int targetRank)
     {
         int sourceRank = sourceShape.Length;
         int drop = sourceRank - targetRank;
         var targetShape = new int[targetRank];
         Array.Copy(sourceShape, drop, targetShape, 0, targetRank);
+        var sourceIndex = new int[sourceRank];
         return Build(value, targetShape, index =>
         {
-            var sourceIndex = new int[sourceRank];      // the dropped leading dims stay 0
             Array.Copy(index, 0, sourceIndex, drop, targetRank);
             return PlugField.IndexAt(value, sourceIndex);
         });
     }
 
     /// <summary>Broadcasts: each new leading dimension has size one, the existing dims are preserved in order.</summary>
-    private static object BroadcastLeading(object value, int[] sourceShape, int targetRank)
+    private static object? BroadcastLeading(object value, int[] sourceShape, int targetRank)
     {
         int sourceRank = sourceShape.Length;
         int pad = targetRank - sourceRank;
         var targetShape = new int[targetRank];
         Array.Copy(sourceShape, 0, targetShape, pad, sourceRank);
         for (int d = 0; d < pad; d++) targetShape[d] = 1;
+        var sourceIndex = new int[sourceRank];
         return Build(value, targetShape, index =>
         {
-            var sourceIndex = new int[sourceRank];
             Array.Copy(index, pad, sourceIndex, 0, sourceRank);   // the size-one leading dims are all 0
             return PlugField.IndexAt(value, sourceIndex);
         });
     }
 
     /// <summary>Builds a native array of <paramref name="targetShape"/> (a scalar when the shape is empty), each cell read via <paramref name="read"/>.</summary>
-    private static object Build(object source, int[] targetShape, Func<int[], object?> read)
+    private static object? Build(object source, int[] targetShape, Func<int[], object?> read)
     {
         if (targetShape.Length == 0)
             return read(Array.Empty<int>());    // scalar target: the single (broadcast or first) element
 
-        var elementType = ElementTypeOf(source);
-        var target = global::System.Array.CreateInstance(elementType, targetShape);
+        PlugField.TryShape(source, out _, out var elementType);
+        var target = global::System.Array.CreateInstance(elementType!, targetShape);
         var index = new int[targetShape.Length];
         long total = 1;
         foreach (var len in targetShape) total *= len;
@@ -136,13 +139,5 @@ public static class AnyRank
             }
         }
         return target;
-    }
-
-    /// <summary>The element type of a value: a native array's element, a field's element, or a scalar's own type.</summary>
-    private static Type ElementTypeOf(object value)
-    {
-        if (value is global::System.Array array) return array.GetType().GetElementType()!;
-        if (PlugField.TryFieldInfo(value, out _, out Type? element)) return element!;
-        return value.GetType();
     }
 }

@@ -11,6 +11,20 @@ public sealed class WorkflowPlanTests : IDisposable
     private readonly string _dir = Directory.CreateTempSubdirectory().FullName;
     public void Dispose() => Directory.Delete(_dir,true);
 
+    [Theory]
+    [InlineData("flow.inrange", true)]
+    [InlineData("bool.not", false)]
+    public void FieldChoiceChecksWildcardElement(string id, bool expected)
+    {
+        var doc = FieldDocument.NewHeight(4, 4);
+        var graph = new Graph();
+        var source = graph.AddNode(new DocumentFieldNodeType().Create());
+        var operation = graph.AddNode(StandardNodes.Create()[id].Create());
+        graph.Connect(source.Output<object>("value"), (InputPort)operation.GetPort("value"));
+        var plan = new WorkflowPlan(doc, doc.Fields[0], graph);
+        Assert.Equal(expected, plan.Accepts("@active", doc.Fields[0]));
+    }
+
     [Fact]
     public void RegistryAndCategoryRoundTrip()
     {

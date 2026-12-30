@@ -185,82 +185,21 @@ internal static class BitPack
     /// </summary>
     private static object PackSegments(List<(int index, int width)> segments, object?[] values, Type target)
     {
-        int targetRank = 0;
-        var targetShape = Array.Empty<int>();
-        foreach (var (valueIndex, _) in segments)
+        // Unreferenced inputs must not change the output shape.
+        var used = new object?[values.Length];
+        foreach (var (index, _) in segments) used[index] = values[index];
+        return Types.Broadcast.Map(target, used, cell =>
         {
-            var value = values[valueIndex];
-            if (value is null) continue;
-            var shape = Types.PlugField.ShapeOf(value);
-            if (shape.Length > targetRank)
-            {
-                targetRank = shape.Length;
-                targetShape = shape;
-            }
-        }
-
-        // Every used value is a scalar (a value or a 0D field): one packed value.
-        if (targetRank == 0)
-            return MakeValue(Assemble(segments, values, Array.Empty<int>()), target);
-
-        var output = global::System.Array.CreateInstance(target, targetShape);
-        var index = new int[targetRank];
-        long total = 1;
-        foreach (var length in targetShape) total *= length;
-        for (long n = 0; n < total; n++)
-        {
-            output.SetValue(MakeValue(Assemble(segments, values, index), target), index);
-            for (int d = targetRank - 1; d >= 0; d--)
-            {
-                if (++index[d] < targetShape[d]) break;
-                index[d] = 0;
-            }
-        }
-        return output;
+            ulong packed = 0;
+            foreach (var (index, width) in segments)
+                packed = (packed << width) | ExtractBits(cell[index], width);
+            return MakeValue(packed, target);
+        })!;
     }
 
-    /// <summary>
-    /// Combines the pattern's segments at one <paramref name="cell"/> into a single unsigned integer,
-    /// most-significant first: segment (valueIndex, width) takes the <c>width</c> lowest bits of value
-    /// <c>valueIndex</c> at that cell and places them at the segment's bit position.
-    /// </summary>
-    private static ulong Assemble(List<(int index, int width)> segments, object?[] values, int[] cell)
+    private static ulong ExtractBits(object? element, int width)
     {
-        int total = 0;
-        foreach (var (_, width) in segments) total += width;
-        int position = total;
-        ulong packed = 0;
-        foreach (var (valueIndex, width) in segments)   // most-significant first
-        {
-            position -= width;
-            ulong bits = ExtractBits(values[valueIndex], cell, width);
-            packed |= bits << position;
-        }
-        return packed;
-    }
-
-    /// <summary>
-    /// The <paramref name="width"/> lowest bits of a value at <paramref name="cell"/>: a null value contributes
-    /// zero, a scalar (value or 0D field) broadcasts to every cell, and an array or field view is read through
-    /// the shared <see cref="PlugField"/> projection, trailing-index aligned to the output shape.
-    /// </summary>
-    private static ulong ExtractBits(object? value, int[] cell, int width)
-    {
-        if (value is null) return 0;
-
-        object? element;
-        var shape = Types.PlugField.ShapeOf(value);
-        if (shape.Length == 0)
-            element = Types.PlugField.ScalarOf(value);   // a plain scalar, or a 0D field - one value
-        else
-        {
-            if (shape.Length > cell.Length)
-                throw new ArgumentException($"A value has {shape.Length} dimensions, more than the output's {cell.Length}.");
-            var valueIndex = new int[shape.Length];
-            Array.Copy(cell, cell.Length - shape.Length, valueIndex, 0, shape.Length);
-            element = Types.PlugField.IndexAt(value, valueIndex);
-        }
-
+        if (element is null) return 0;
         ulong number;
         try
         {
