@@ -86,8 +86,8 @@ public sealed class Trn2ImportNodeType : NodeType
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = false, Filter = "TRN files (*.trn)|*.trn|All files (*.*)|*.*" }, "Path to the .TRN file."),
-        new PortSpec("useDefaults", typeof(bool), false, new BooleanEditor(), "Use format defaults when no TRN path or stream is supplied."),
         PortSpec.Any("stream", "An alternative to 'path': a stream of TRN-file bytes (e.g. from a Standard In source)."),
+        new PortSpec("useDefaults", typeof(bool), false, new BooleanEditor(), "Use format defaults when no TRN path or stream is supplied."),
     };
 
     public override IReadOnlyList<PortSpec> Outputs { get; } = BuildOutputSpecs();
