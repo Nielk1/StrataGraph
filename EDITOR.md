@@ -141,8 +141,8 @@ In the graph editor, use the **Workflows** tab to load an entry. Set **Current w
 
 | Category | Bundled workflows | Contract |
 | --- | --- | --- |
-| General | Noise preview | Regular graphs and CLI automation. |
-| Importer | Battlezone terrain, Battlezone terrain with preview, Create flat height, Create noise, Create noise with live offset | Globals supply files or parameters. Each run creates a new group. |
+| General | Noise preview, Highest Score of 3 | Regular graphs and CLI automation. |
+| Importer | Battlezone HGT, Battlezone terrain, Battlezone terrain with preview, Create flat height, Create noise, Create noise with live offset | Globals supply files or parameters. Each run creates a new group. |
 | Exporter | Write Battlezone terrain, Render height PNG | Return one named image or savable file. The editor asks for the destination after evaluation. |
 | Derived | Quantized preview, Raise copy | Return named arrays or scalar values in a new group. Direct quantization and supported output chains stay live. Independent array results are editable snapshots. |
 | Tool | Raise brush | Return a padded grid matching the input. A click commits the circular footprint, clipped to the selection. |
@@ -155,6 +155,38 @@ For example, run the bundled CLI from the extracted directory in PowerShell.
 ```
 
 The second command returns version 6, width 192 and spacing 2 in stdout JSON. The CLI still accepts registered workflows by name. Graphs that need document fields require appropriate fallback branches to run outside the editor.
+
+## Importing a Battlezone 1 map
+
+Choose **Import → Battlezone HGT**. Set **Map** to any file with the map's base name. The importer finds matching HGT, LGT, MAT and TRN files, including mixed-case extensions. An explicit path takes priority over discovery. To import just one layer or ignore a suspect TRN, leave **Map** blank and choose the files individually. At least one HGT, LGT or MAT is required.
+
+Inspect **Layout** before editing. The CLI can report the same decision without printing the fields.
+
+```powershell
+.\StrataGraph.Cli.exe "Battlezone HGT" --Map=".\Maps\example.hgt" --out:zoneCols --out:zoneRows --out:source --out:score
+```
+
+| Source | How the grid was chosen |
+| --- | --- |
+| TRN | The BZ1 sidecar gives `[Size]` Width and Depth in meters. Each zone spans 1,280 meters. One valid axis fixes the other from the zone count. Height is a separate reference value. |
+| count | Only one factor pair fits the count and minimum edge. |
+| heuristic | The chosen grid has the lowest combined seam cost. |
+| ambiguous | Multiple layouts tied. The importer picks the closest to square, then the wider grid. Check the result and reimport with a TRN if needed. |
+
+Missing or zero extents allow inference. Fractional zones, trailing bytes, conflicting counts and inconsistent bounds fail the import. The score is a normalized lead over the second-best candidate. A tie scores zero and a forced grid scores one. Treat it as a ranking aid. For example, six identical zones alone cannot distinguish 2×3 from 3×2.
+
+### Building or upgrading a graph
+
+1. Connect each supplied importer's `stack` to **BZ1 Zone Layout** (`battlezone.zone.heuristic`). It replaces the three format-specific heuristic nodes. The headerless importers derive `numZones` from file length. Remove old `zoneCols` and `zoneRows` parameters and take the grid dimensions from Layout. Connect TRN Size/Width, Size/Depth, Size/MinX and Size/MinZ directly in meters.
+2. Feed the same columns and rows to each typed **BZ Zone Unstack**. Choose HGT/HG2 for UInt16, LGT for UInt8 and MAT for MatCell. Enable **flipY** to put north at the top. Legacy UInt16 unstack nodes retain their file-order default.
+3. Use **BZ1 HGT Split** for elevation and coplanarity flags. Use **BZ1 MAT Split** after unstacking to extract base, next, variant, cap, flip and rotation. The optional symmetry output combines the orientation bits. The importer's MAT stack carries packed cells throughout layout. Material cells cover 2×2 full-resolution samples, so use `cells` sampling for their outputs and `vertices` for elevation and light.
+4. The workflow supplies 10 meters per sample, 0.1 meters per elevation unit and the signed map origin. Absent layers produce null outputs and contribute no document fields.
+
+Each candidate uses the same ordered factor pair across all layers. For each shared boundary, the scorer compares differences across the join to changes one sample inside each zone. It averages excess discontinuity per join, normalizes the costs within each layer and sums them. Elevation uses the low 12 bits, lighting uses luma, and material distance compares unordered texture pairs. Flat layers give no preference. Valid TRN bounds bypass seam reads entirely.
+
+The engine retains a stack indexed by `[zone, localY, localX]`. A read-only `IPlugField2D<T>` maps grid coordinates into the stack. The north-up view flips the full grid, including the order of zone rows. Splitting channels also uses lazy indexers. A consumer requesting a native array, including the editor creating an editable snapshot, materializes the requested field.
+
+For other graphs, **Flow → Select by Score** accepts up to three Float64 scores and arbitrary payloads. It returns the selected payload, score and one-based slot. It skips missing and nonfinite scores, keeps the earliest tie and can select the lowest score. Chain score and payload into another selector for more candidates. The bundled **Highest Score of 3** workflow preserves its existing inputs and output.
 
 ## Building a live field in a workflow
 

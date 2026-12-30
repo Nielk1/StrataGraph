@@ -5,6 +5,7 @@ using Bz2ZoneFile;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Nodes;
+using StrataGraph.Engine.Nodes.Battlezone;
 using StrataGraph.Engine.Types;
 using Xunit;
 
@@ -177,11 +178,10 @@ public class CompanionImportTests : IDisposable
         var path = Path.Combine(_tempDir, "map.hgt");
         File.WriteAllBytes(path, ZoneFile<ushort>.WriteUShortZones(samples));
 
-        var (graph, import) = MakeGraph("battlezone.zone.hgt.import", path, ("zoneCols", 1), ("zoneRows", 1));
+        var (graph, import) = MakeGraph("battlezone.zone.hgt.import", path);
         var evaluator = new GraphEvaluator(graph);
 
-        Assert.Equal(edge, await evaluator.PullAsync<int>(import.Output<int>("width")));
-        Assert.Equal(edge, await evaluator.PullAsync<int>(import.Output<int>("height")));
+        Assert.Equal(edge, await evaluator.PullAsync<int>(import.Output<int>("zoneEdge")));
         Assert.Equal(1, await evaluator.PullAsync<int>(import.Output<int>("numZones")));
         var stack = evaluator.TryGetOutput(import, "stack") as IPlugField3D<ushort>;
         Assert.NotNull(stack);
@@ -226,7 +226,7 @@ public class CompanionImportTests : IDisposable
     }
 
     [Fact]
-    public async Task MatImport_ExposesDecomposedBitfields()
+    public async Task MatImport_StaysPackedUntilSplit()
     {
         const int edge = ZoneFile<ushort>.Bz1MaterialEdge; // 64
         // Encode a known material index: Base=1 (bits 12-15), Next=2 (bits 8-11), Var=3, Cap=1, Flip=1, Rot=2.
@@ -236,21 +236,26 @@ public class CompanionImportTests : IDisposable
         var path = Path.Combine(_tempDir, "map.mat");
         File.WriteAllBytes(path, ZoneFile<ushort>.WriteUShortZones(samples));
 
-        var (graph, import) = MakeGraph("battlezone.zone.mat.import", path, ("zoneCols", 1), ("zoneRows", 1));
+        var (graph, import) = MakeGraph("battlezone.zone.mat.import", path);
         var evaluator = new GraphEvaluator(graph);
 
-        Assert.Equal(edge, await evaluator.PullAsync<int>(import.Output<int>("width")));
-        Assert.Equal(edge, await evaluator.PullAsync<int>(import.Output<int>("height")));
-        var stack = evaluator.TryGetOutput(import, "stack") as IPlugField3D<ushort>;
-        Assert.NotNull(stack);
-        Assert.Equal(raw, stack![0, 0, 0]);
-        // The five decomposition outputs must each reflect the encoded bitfields.
-        Assert.Equal(1, (int)(evaluator.TryGetOutput(import, "base") as IPlugField3D<int>)![0, 0, 0]);
-        Assert.Equal(2, (int)(evaluator.TryGetOutput(import, "next") as IPlugField3D<int>)![0, 0, 0]);
-        Assert.Equal(3, (int)(evaluator.TryGetOutput(import, "variant") as IPlugField3D<int>)![0, 0, 0]);
-        Assert.True((bool)(evaluator.TryGetOutput(import, "cap") as IPlugField3D<bool>)![0, 0, 0]);
-        // Rot=2, Flip=1 → MirrorRotate180.
-        Assert.Equal(TileSymmetry.MirrorRotate180, (evaluator.TryGetOutput(import, "symmetry") as IPlugField3D<TileSymmetry>)![0, 0, 0]);
+        Assert.Equal(edge, await evaluator.PullAsync<int>(import.Output<int>("zoneEdge")));
+        var stack = Assert.IsAssignableFrom<IPlugField3D<MatCell>>(evaluator.TryGetOutput(import, "stack"));
+        Assert.Equal(raw, stack[0, 0, 0].Raw);
+        var registry = StandardNodes.Create();
+        var grid = graph.AddNode(registry["battlezone.zone.unstack.mat"].Create());
+        var split = graph.AddNode(registry["battlezone.zone.mat.split"].Create());
+        graph.Connect(import.Output<IPlugField3D<MatCell>>("stack"), grid.Input<IPlugField3D<MatCell>>("stack"));
+        graph.Connect(grid.Output<IPlugField2D<MatCell>>("grid"), split.Input<IPlugField2D<MatCell>>("grid"));
+        await evaluator.PullNodeAsync(split);
+        T First<T>(string name) => Assert.IsAssignableFrom<IPlugField2D<T>>(evaluator.TryGetOutput(split, name))[0, 0];
+        Assert.Equal(1, First<int>("base"));
+        Assert.Equal(2, First<int>("next"));
+        Assert.Equal(3, First<int>("variant"));
+        Assert.True(First<bool>("cap"));
+        Assert.True(First<bool>("flip"));
+        Assert.Equal(2, First<int>("rotation"));
+        Assert.Equal(TileSymmetry.MirrorRotate270, First<TileSymmetry>("symmetry"));
     }
 
     [Fact]
@@ -263,11 +268,10 @@ public class CompanionImportTests : IDisposable
         File.WriteAllBytes(path, ZoneFile<byte>.WriteByteGrid(samples));
 
         // The LGT grid is zoneRows × zoneCols of zoneEdge×zoneEdge zones; 40×30 = 4×3 zones of 10×10.
-        var (graph, import) = MakeGraph("battlezone.zone.lgt.import", path, ("zoneEdge", edge), ("zoneCols", cols / edge), ("zoneRows", rows / edge));
+        var (graph, import) = MakeGraph("battlezone.zone.lgt.import", path, ("zoneEdge", edge));
         var evaluator = new GraphEvaluator(graph);
 
-        Assert.Equal(cols, await evaluator.PullAsync<int>(import.Output<int>("width")));
-        Assert.Equal(rows, await evaluator.PullAsync<int>(import.Output<int>("height")));
+        Assert.Equal(cols / edge * (rows / edge), await evaluator.PullAsync<int>(import.Output<int>("numZones")));
         var stack = evaluator.TryGetOutput(import, "stack") as IPlugField3D<byte>;
         Assert.NotNull(stack);
         Assert.Equal((cols / edge) * (rows / edge), stack!.D0);
@@ -291,8 +295,6 @@ public class CompanionImportTests : IDisposable
         var graph = new Graph();
         var import = graph.AddNode(StandardNodes.Create()["battlezone.zone.hgt.import"].Create());
         import.SetValue("path", path);
-        import.SetValue("zoneCols", zoneCols);
-        import.SetValue("zoneRows", zoneRows);
         var unstack = graph.AddNode(StandardNodes.Create()["battlezone.zone.unstack"].Create());
         unstack.SetValue("zoneCols", zoneCols);
         unstack.SetValue("zoneRows", zoneRows);
@@ -318,25 +320,18 @@ public class CompanionImportTests : IDisposable
         // The HGT format uses a fixed 128 edge, so a 2×3 zone grid is a 384×256 sample grid (6 zones).
         const int edge = ZoneFile<ushort>.Bz1ZoneEdge; // 128
         const int zoneCols = 2, zoneRows = 3;
-        var samples = new ushort[zoneRows * edge, zoneCols * edge];
-        for (int y = 0; y < zoneRows * edge; y++) for (int x = 0; x < zoneCols * edge; x++) samples[y, x] = (ushort)(x + y);
-        var path = Path.Combine(_tempDir, "heuristic.hgt");
-        File.WriteAllBytes(path, ZoneFile<ushort>.WriteUShortZones(samples));
+        using (var writer = new BinaryWriter(File.Create(Path.Combine(_tempDir, "heuristic.hgt"))))
+            for (int z = 0; z < zoneCols * zoneRows; z++)
+                for (int y = 0; y < edge; y++)
+                    for (int x = 0; x < edge; x++)
+                        writer.Write((ushort)(z % zoneCols * edge + x + z / zoneCols * edge + y));
 
-        var graph = new Graph();
-        var import = graph.AddNode(StandardNodes.Create()["battlezone.zone.hgt.import"].Create());
-        import.SetValue("path", path);
-        import.SetValue("zoneCols", zoneCols);
-        import.SetValue("zoneRows", zoneRows);
-        var heuristic = graph.AddNode(StandardNodes.Create()["battlezone.zone.hgt.heuristic"].Create());
-        heuristic.SetValue("zoneEdge", edge);
-        graph.Connect(import.Output<IPlugField3D<ushort>>("stack"), heuristic.Input<IPlugField3D<ushort>>("stack"));
-
+        var (graph, import) = MakeGraph("battlezone.zone.hgt.import", Path.Combine(_tempDir, "heuristic.hgt"));
+        var heuristic = graph.AddNode(StandardNodes.Create()["battlezone.zone.heuristic"].Create());
+        graph.Connect(import.Output<IPlugField3D<ushort>>("stack"), heuristic.Input<IPlugField3D<ushort>>("hgt"));
         var evaluator = new GraphEvaluator(graph);
-        var cols = await evaluator.PullAsync<int>(heuristic.Output<int>("zoneCols"));
-        var rows = await evaluator.PullAsync<int>(heuristic.Output<int>("zoneRows"));
-        // The arrangement is unique up to transposition; the product must equal the zone count.
-        Assert.Equal(zoneCols * zoneRows, cols * rows);
+        Assert.Equal(zoneCols, await evaluator.PullAsync(heuristic.Output<int>("zoneCols")));
+        Assert.Equal(zoneRows, evaluator.TryGetOutput(heuristic, "zoneRows"));
     }
 
     // ---- BZ1/BZ98R TRN import (Bz1TrnFile.Trn1File) ------------------------------------------------------

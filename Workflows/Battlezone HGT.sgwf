@@ -2,299 +2,815 @@
   "Category": "Importer",
   "Format": "bzter.workflow/1",
   "Name": "Battlezone HGT",
-  "Globals": [],
+  "Instructions": "Select any map file to find its companions, or leave Map blank and choose files individually. Supply at least one HGT, LGT or MAT. Explicit paths take priority. TRN bounds set the layout when available. Otherwise check the inferred layout in Layout before editing.",
+  "Globals": [
+    {
+      "Name": "Map",
+      "Description": "Find same-name .hgt, .lgt, .mat and .trn files in this folder.",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "IsSave": false,
+        "IsDirectory": false
+      }
+    },
+    {
+      "Name": "HGT",
+      "Description": "Height samples and coplanarity flags.",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "IsSave": false,
+        "IsDirectory": false,
+        "Filter": "HGT files (*.hgt)|*.hgt|All files (*.*)|*.*"
+      }
+    },
+    {
+      "Name": "LGT",
+      "Description": "Lighting samples.",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "IsSave": false,
+        "IsDirectory": false,
+        "Filter": "LGT files (*.lgt)|*.lgt|All files (*.*)|*.*"
+      }
+    },
+    {
+      "Name": "MAT",
+      "Description": "Material tiles at half resolution on each axis.",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "IsSave": false,
+        "IsDirectory": false,
+        "Filter": "MAT files (*.mat)|*.mat|All files (*.*)|*.*"
+      }
+    },
+    {
+      "Name": "TRN",
+      "Description": "Optional. Width and Depth are in meters. Leave Map and TRN blank to force analysis.",
+      "Type": "String",
+      "Value": "",
+      "Editor": {
+        "Kind": "file",
+        "IsSave": false,
+        "IsDirectory": false,
+        "Filter": "TRN files (*.trn)|*.trn|All files (*.*)|*.*"
+      }
+    }
+  ],
   "Nodes": [
     {
-      "Id": "n4",
+      "Id": "hgt",
       "Type": "battlezone.zone.hgt.import",
-      "X": 1.6,
-      "Y": -111.69001,
-      "Width": 240,
+      "X": -23.958,
+      "Y": 77.05824,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "zoneCols": "1",
-        "zoneRows": "1"
-      }
-    },
-    {
-      "Id": "n5",
-      "Type": "battlezone.zone.lgt.import",
-      "X": 0.8,
-      "Y": 108.009995,
-      "Width": 244,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "zoneEdge": "128",
-        "zoneCols": "1",
-        "zoneRows": "1"
-      }
-    },
-    {
-      "Id": "n6",
-      "Type": "battlezone.zone.mat.import",
-      "X": -4.9615,
-      "Y": -447.67822,
-      "Width": 246,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "zoneCols": "1",
-        "zoneRows": "1"
-      }
-    },
-    {
-      "Id": "n7",
-      "Type": "battlezone.zone.hgt.heuristic",
-      "X": 282.9,
-      "Y": -112.29001,
-      "Width": 258,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "zoneEdge": "128",
-        "minEdge": "1"
-      }
-    },
-    {
-      "Id": "n8",
-      "Type": "battlezone.zone.lgt.heuristic",
-      "X": 290.2,
-      "Y": 107.80999,
-      "Width": 254,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "zoneEdge": "128",
-        "minEdge": "1"
-      }
-    },
-    {
-      "Id": "n9",
-      "Type": "battlezone.zone.mat.heuristic",
-      "X": 277.80606,
-      "Y": -447.12598,
-      "Width": 253,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "zoneEdge": "64",
-        "minEdge": "1"
-      }
-    },
-    {
-      "Id": "n1",
-      "Type": "Highest Score of 3",
-      "Workflow": "Highest Score of 3",
-      "X": 747.3756,
-      "Y": -305.83157,
-      "Width": 225,
-      "Height": 96,
-      "SplitRatio": 0.52722335,
-      "CustomName": "zoneCols",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "score1": "0",
-        "value1": "0",
-        "score2": "0",
-        "value2": "0",
-        "score3": "0",
-        "value3": "0"
-      }
-    },
-    {
-      "Id": "n2",
-      "Type": "Highest Score of 3",
-      "Workflow": "Highest Score of 3",
-      "X": 743.1844,
-      "Y": -78.078804,
-      "Width": 224.3,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "zoneRows",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "score1": "0",
-        "value1": "0",
-        "score2": "0",
-        "value2": "0",
-        "score3": "0",
-        "value3": "0"
-      }
-    },
-    {
-      "Id": "n3",
-      "Type": "battlezone.trn1.import",
-      "X": -43.443424,
-      "Y": -1608.5764,
-      "Width": 284,
-      "Height": 96,
-      "SplitRatio": 0.32169938,
-      "HideUnconnectedPorts": false,
-      "Params": {}
-    },
-    {
-      "Id": "n10",
-      "Type": "value.int32",
-      "X": 315.5698,
-      "Y": -644.2076,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Const 1280",
+      "SplitRatio": 0.47,
       "HideUnconnectedPorts": true,
       "Params": {
-        "value": "0"
+        "path": "$HGT",
+        "map": "$Map"
       }
     },
     {
-      "Id": "n11",
-      "Type": "math.divide.int32",
-      "X": 593.6142,
-      "Y": -713.33997,
-      "Width": 200,
+      "Id": "lgt",
+      "Type": "battlezone.zone.lgt.import",
+      "X": -26.62,
+      "Y": 242.30075,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "path": "$LGT",
+        "map": "$Map",
+        "zoneEdge": "128"
+      }
+    },
+    {
+      "Id": "mat",
+      "Type": "battlezone.zone.mat.import",
+      "X": -29.69461,
+      "Y": 407.478,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "path": "$MAT",
+        "map": "$Map"
+      }
+    },
+    {
+      "Id": "trn",
+      "Type": "battlezone.trn1.import",
+      "X": -15.944049,
+      "Y": 853.2637,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "path": "$TRN",
+        "map": "$Map"
+      }
+    },
+    {
+      "Id": "layout",
+      "Type": "battlezone.zone.heuristic",
+      "X": 365,
+      "Y": 780,
+      "Width": 280,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "width": "0",
+        "depth": "0",
+        "minX": "0",
+        "minZ": "0",
+        "minEdge": "1"
+      }
+    },
+    {
+      "Id": "hgtGrid",
+      "Type": "battlezone.zone.unstack",
+      "X": 755.6294,
+      "Y": 79.720245,
+      "Width": 270,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneCols": "1",
+        "zoneRows": "1",
+        "flipY": "true"
+      }
+    },
+    {
+      "Id": "hgtSplit",
+      "Type": "battlezone.zone.hgt.split",
+      "X": 1116.4569,
+      "Y": 77.948685,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "lgtGrid",
+      "Type": "battlezone.zone.unstack.lgt",
+      "X": 752.08624,
+      "Y": 241.74838,
+      "Width": 270,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneCols": "1",
+        "zoneRows": "1",
+        "flipY": "true"
+      }
+    },
+    {
+      "Id": "matGrid",
+      "Type": "battlezone.zone.unstack.mat",
+      "X": 752.08624,
+      "Y": 400.77698,
+      "Width": 270,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneCols": "1",
+        "zoneRows": "1",
+        "flipY": "true"
+      }
+    },
+    {
+      "Id": "matSplit",
+      "Type": "battlezone.zone.mat.split",
+      "X": 1094.277,
+      "Y": 409.63477,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "outelevation",
+      "Type": "meta.output",
+      "X": 1480,
+      "Y": -21.258732,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "elevation",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "elevation",
+        "folder": "Terrain",
+        "semantic": "core.elevation",
+        "binding": "elevation",
+        "sampling": "vertices",
+        "topology": "grid.nw-se",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outcoplanarSquares",
+      "Type": "meta.output",
+      "X": 1480,
+      "Y": 76.79259,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "coplanarSquares",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "coplanarSquares",
+        "folder": "Terrain/Flags",
+        "semantic": "battlezone.hgt.squares",
+        "binding": "coplanarSquares",
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outcoplanarTriangles",
+      "Type": "meta.output",
+      "X": 1478.2284,
+      "Y": 174.8439,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "coplanarTriangles",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "coplanarTriangles",
+        "folder": "Terrain/Flags",
+        "semantic": "battlezone.hgt.triangles",
+        "binding": "coplanarTriangles",
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outlight",
+      "Type": "meta.output",
+      "X": 1478.2284,
+      "Y": 271.86493,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "light",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "light",
+        "folder": "Lighting",
+        "semantic": "battlezone.lgt",
+        "binding": "light",
+        "sampling": "vertices",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outbase",
+      "Type": "meta.output",
+      "X": 1478.2284,
+      "Y": 369.51068,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "base",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "base",
+        "folder": "Materials",
+        "semantic": "battlezone.mat.base",
+        "binding": "base",
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outnext",
+      "Type": "meta.output",
+      "X": 1475.6,
+      "Y": 460.29044,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "next",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "next",
+        "folder": "Materials",
+        "semantic": "battlezone.mat.next",
+        "binding": "next",
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outvariant",
+      "Type": "meta.output",
+      "X": 1479.1431,
+      "Y": 552.4133,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "variant",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "variant",
+        "folder": "Materials",
+        "semantic": "battlezone.mat.variant",
+        "binding": "variant",
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outcap",
+      "Type": "meta.output",
+      "X": 1480,
+      "Y": 645.39307,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "cap",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "cap",
+        "folder": "Materials",
+        "semantic": "battlezone.mat.cap",
+        "binding": "cap",
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outflip",
+      "Type": "meta.output",
+      "X": 1480.4285,
+      "Y": 737.9444,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "flip",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "flip",
+        "folder": "Materials",
+        "semantic": "battlezone.mat.flip",
+        "binding": "flip",
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outrotation",
+      "Type": "meta.output",
+      "X": 1480.5026,
+      "Y": 829.3875,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "rotation",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "rotation",
+        "folder": "Materials",
+        "semantic": "battlezone.mat.rotation",
+        "binding": "rotation",
+        "sampling": "cells",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outzoneCols",
+      "Type": "meta.output",
+      "X": 1094.7462,
+      "Y": 615.6382,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.49699554,
       "CustomName": "zoneCols",
-      "HideUnconnectedPorts": false,
-      "Params": {}
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "zoneCols",
+        "folder": "Layout",
+        "semantic": "battlezone.zone.zoneCols",
+        "binding": "zoneCols",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
     },
     {
-      "Id": "n12",
-      "Type": "math.divide.int32",
-      "X": 593.6142,
-      "Y": -571.33997,
-      "Width": 200,
+      "Id": "outzoneRows",
+      "Type": "meta.output",
+      "X": 1093.7505,
+      "Y": 706.4547,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
+      "SplitRatio": 0.47,
       "CustomName": "zoneRows",
-      "HideUnconnectedPorts": false,
-      "Params": {}
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "zoneRows",
+        "folder": "Layout",
+        "semantic": "battlezone.zone.zoneRows",
+        "binding": "zoneRows",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
     },
     {
-      "Id": "n13",
-      "Type": "null.coalesce",
-      "X": 1173.6141,
-      "Y": -549.33997,
-      "Width": 200,
+      "Id": "outnumZones",
+      "Type": "meta.output",
+      "X": 1093.9198,
+      "Y": 796.77045,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "zoneCols",
-      "HideUnconnectedPorts": false,
-      "Params": {}
+      "SplitRatio": 0.47,
+      "CustomName": "numZones",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "numZones",
+        "folder": "Layout",
+        "semantic": "battlezone.zone.numZones",
+        "binding": "numZones",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
     },
     {
-      "Id": "n14",
-      "Type": "null.coalesce",
-      "X": 1170.6141,
-      "Y": -419.34,
-      "Width": 200,
+      "Id": "outsource",
+      "Type": "meta.output",
+      "X": 1092.6978,
+      "Y": 888.5868,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "zoneRows",
-      "HideUnconnectedPorts": false,
-      "Params": {}
+      "SplitRatio": 0.47,
+      "CustomName": "source",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "source",
+        "folder": "Layout",
+        "semantic": "battlezone.zone.source",
+        "binding": "source",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outscore",
+      "Type": "meta.output",
+      "X": 1094.9823,
+      "Y": 979.2917,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "score",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "score",
+        "folder": "Layout",
+        "semantic": "battlezone.zone.score",
+        "binding": "score",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outwidth",
+      "Type": "meta.output",
+      "X": 1093.9966,
+      "Y": 1070.9094,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "width",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "width",
+        "folder": "Layout",
+        "semantic": "surface.width",
+        "binding": "width",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outheight",
+      "Type": "meta.output",
+      "X": 1091.7305,
+      "Y": 1162.9044,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "height",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "height",
+        "folder": "Layout",
+        "semantic": "surface.height",
+        "binding": "height",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outminX",
+      "Type": "meta.output",
+      "X": 1094.9949,
+      "Y": 1255.4045,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "minX",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "minX",
+        "folder": "Layout",
+        "semantic": "surface.minX",
+        "binding": "minX",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "outmaxZ",
+      "Type": "meta.output",
+      "X": 1095.339,
+      "Y": 1349.8251,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "maxZ",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "maxZ",
+        "folder": "Layout",
+        "semantic": "surface.maxZ",
+        "binding": "maxZ",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "spacing",
+      "Type": "value.float64",
+      "X": 365,
+      "Y": 2440,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "Meters per sample",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "10"
+      }
+    },
+    {
+      "Id": "outspacing",
+      "Type": "meta.output",
+      "X": 745,
+      "Y": 2440,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "spacing",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "spacing",
+        "folder": "Layout",
+        "semantic": "surface.spacing",
+        "binding": "spacing",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
+    },
+    {
+      "Id": "granularity",
+      "Type": "value.float64",
+      "X": 365,
+      "Y": 2616,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "Meters per height unit",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "0.1"
+      }
+    },
+    {
+      "Id": "outgranularity",
+      "Type": "meta.output",
+      "X": 745,
+      "Y": 2616,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "CustomName": "granularity",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "name": "granularity",
+        "folder": "Layout",
+        "semantic": "surface.granularity",
+        "binding": "granularity",
+        "sampling": "",
+        "topology": "",
+        "material": ""
+      }
     }
   ],
   "Connections": [
     {
-      "From": "n6.stack",
-      "To": "n9.stack"
+      "From": "trn.Size/Width",
+      "To": "layout.width"
     },
     {
-      "From": "n5.stack",
-      "To": "n8.stack"
+      "From": "trn.Size/Depth",
+      "To": "layout.depth"
     },
     {
-      "From": "n4.stack",
-      "To": "n7.stack"
+      "From": "trn.Size/MinX",
+      "To": "layout.minX"
     },
     {
-      "From": "n9.score",
-      "To": "n1.score1"
+      "From": "trn.Size/MinZ",
+      "To": "layout.minZ"
     },
     {
-      "From": "n7.score",
-      "To": "n1.score2"
+      "From": "hgt.stack",
+      "To": "layout.hgt"
     },
     {
-      "From": "n8.score",
-      "To": "n1.score3"
+      "From": "hgt.stack",
+      "To": "hgtGrid.stack"
     },
     {
-      "From": "n9.score",
-      "To": "n2.score1"
+      "From": "layout.zoneCols",
+      "To": "hgtGrid.zoneCols"
     },
     {
-      "From": "n7.score",
-      "To": "n2.score2"
+      "From": "layout.zoneRows",
+      "To": "hgtGrid.zoneRows"
     },
     {
-      "From": "n8.score",
-      "To": "n2.score3"
+      "From": "hgtGrid.grid",
+      "To": "hgtSplit.grid"
     },
     {
-      "From": "n8.zoneRows",
-      "To": "n2.value3"
+      "From": "lgt.stack",
+      "To": "layout.lgt"
     },
     {
-      "From": "n8.zoneCols",
-      "To": "n1.value3"
+      "From": "lgt.stack",
+      "To": "lgtGrid.stack"
     },
     {
-      "From": "n7.zoneRows",
-      "To": "n2.value2"
+      "From": "layout.zoneCols",
+      "To": "lgtGrid.zoneCols"
     },
     {
-      "From": "n7.zoneCols",
-      "To": "n1.value2"
+      "From": "layout.zoneRows",
+      "To": "lgtGrid.zoneRows"
     },
     {
-      "From": "n9.zoneRows",
-      "To": "n2.value1"
+      "From": "mat.stack",
+      "To": "layout.mat"
     },
     {
-      "From": "n9.zoneCols",
-      "To": "n1.value1"
+      "From": "mat.stack",
+      "To": "matGrid.stack"
     },
     {
-      "From": "n3.Size/Width",
-      "To": "n11.a"
+      "From": "layout.zoneCols",
+      "To": "matGrid.zoneCols"
     },
     {
-      "From": "n3.Size/Depth",
-      "To": "n12.a"
+      "From": "layout.zoneRows",
+      "To": "matGrid.zoneRows"
     },
     {
-      "From": "n10.value",
-      "To": "n11.b"
+      "From": "matGrid.grid",
+      "To": "matSplit.grid"
     },
     {
-      "From": "n10.value",
-      "To": "n12.b"
+      "From": "hgtSplit.elevation",
+      "To": "outelevation.value"
     },
     {
-      "From": "n11.value",
-      "To": "n13.value"
+      "From": "hgtSplit.squares",
+      "To": "outcoplanarSquares.value"
     },
     {
-      "From": "n12.value",
-      "To": "n14.value"
+      "From": "hgtSplit.triangles",
+      "To": "outcoplanarTriangles.value"
     },
     {
-      "From": "n2.output",
-      "To": "n14.fallback"
+      "From": "lgtGrid.grid",
+      "To": "outlight.value"
     },
     {
-      "From": "n1.output",
-      "To": "n13.fallback"
+      "From": "matSplit.base",
+      "To": "outbase.value"
+    },
+    {
+      "From": "matSplit.next",
+      "To": "outnext.value"
+    },
+    {
+      "From": "matSplit.variant",
+      "To": "outvariant.value"
+    },
+    {
+      "From": "matSplit.cap",
+      "To": "outcap.value"
+    },
+    {
+      "From": "matSplit.flip",
+      "To": "outflip.value"
+    },
+    {
+      "From": "matSplit.rotation",
+      "To": "outrotation.value"
+    },
+    {
+      "From": "layout.zoneCols",
+      "To": "outzoneCols.value"
+    },
+    {
+      "From": "layout.zoneRows",
+      "To": "outzoneRows.value"
+    },
+    {
+      "From": "layout.numZones",
+      "To": "outnumZones.value"
+    },
+    {
+      "From": "layout.source",
+      "To": "outsource.value"
+    },
+    {
+      "From": "layout.score",
+      "To": "outscore.value"
+    },
+    {
+      "From": "layout.width",
+      "To": "outwidth.value"
+    },
+    {
+      "From": "layout.height",
+      "To": "outheight.value"
+    },
+    {
+      "From": "layout.minX",
+      "To": "outminX.value"
+    },
+    {
+      "From": "layout.maxZ",
+      "To": "outmaxZ.value"
+    },
+    {
+      "From": "spacing.value",
+      "To": "outspacing.value"
+    },
+    {
+      "From": "granularity.value",
+      "To": "outgranularity.value"
     }
   ]
 }

@@ -76,6 +76,18 @@ public class BranchNodesTests
     // -- flow.branch --------------------------------------------------------------------------------
 
     [Fact]
+    public async Task SelectScore_PreservesPayloadAndBreaksTiesBySlot()
+    {
+        var payload = new int[,] { { 1, 2 } };
+        var result = await PullAll("flow.selectscore", Of(("score1", -3d), ("score2", -1d), ("score3", -1d), ("value2", payload)));
+        Assert.Same(payload, result["value"]);
+        Assert.Equal(2, result["index"]);
+        Assert.Equal(-1d, result["score"]);
+        Assert.Equal(3, await Pull("flow.selectscore", Of(("score2", 1d), ("score3", 0d), ("lowest", true)), "index"));
+        Assert.Null(await Pull("flow.selectscore", Of(("score1", double.NaN), ("score3", double.PositiveInfinity)), "score"));
+    }
+
+    [Fact]
     public async Task Branch_ScalarSelectsOneOfTwoValues()
     {
         Assert.Equal(10, await Pull("flow.branch", Of(("condition", true), ("true", 10), ("false", 20)), "value"));

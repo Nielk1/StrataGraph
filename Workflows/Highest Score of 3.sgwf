@@ -66,154 +66,108 @@
   ],
   "Nodes": [
     {
-      "Id": "n1",
-      "Type": "compare.greaterequal",
-      "X": 1518.4506,
-      "Y": -326.06998,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.36111844,
-      "HideUnconnectedPorts": false,
-      "Params": {}
-    },
-    {
-      "Id": "n2",
-      "Type": "compare.greaterequal",
-      "X": 851.63556,
-      "Y": -259.34497,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {}
-    },
-    {
-      "Id": "n10",
-      "Type": "flow.branch",
-      "X": 1196.2816,
-      "Y": -90.63597,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "2/3 Value",
-      "HideUnconnectedPorts": false,
-      "Params": {}
-    },
-    {
-      "Id": "n3",
-      "Type": "value.int32",
-      "X": 578.212,
-      "Y": -42.67726,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Option 2",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "value": "$value2"
-      }
-    },
-    {
-      "Id": "n11",
-      "Type": "value.int32",
-      "X": 610.639,
-      "Y": 164.83675,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Option 3",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "value": "$value3"
-      }
-    },
-    {
-      "Id": "n12",
+      "Id": "score1",
       "Type": "value.float64",
-      "X": 602.3495,
-      "Y": -144.23456,
-      "Width": 200,
+      "X": 0,
+      "Y": 0,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Score 2",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "value": "$score2"
-      }
-    },
-    {
-      "Id": "n13",
-      "Type": "value.float64",
-      "X": 598.35547,
-      "Y": 66.304436,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Score 3",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "value": "$score3"
-      }
-    },
-    {
-      "Id": "n14",
-      "Type": "value.int32",
-      "X": 1517.1796,
-      "Y": -233.93556,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Option 1",
-      "HideUnconnectedPorts": false,
-      "Params": {
-        "value": "$value1"
-      }
-    },
-    {
-      "Id": "n15",
-      "Type": "value.float64",
-      "X": 1191.9196,
-      "Y": -372.37155,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "Score 1",
-      "HideUnconnectedPorts": false,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
       "Params": {
         "value": "$score1"
-      }
+      },
+      "CustomName": "score1"
     },
     {
-      "Id": "n16",
-      "Type": "flow.branch",
-      "X": 1199.9705,
-      "Y": -254.58456,
-      "Width": 200,
+      "Id": "value1",
+      "Type": "value.int32",
+      "X": 0,
+      "Y": 150,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
-      "CustomName": "2/3 Weight",
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$value1"
+      },
+      "CustomName": "value1"
+    },
+    {
+      "Id": "score2",
+      "Type": "value.float64",
+      "X": 0,
+      "Y": 310,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$score2"
+      },
+      "CustomName": "score2"
+    },
+    {
+      "Id": "value2",
+      "Type": "value.int32",
+      "X": 0,
+      "Y": 460,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$value2"
+      },
+      "CustomName": "value2"
+    },
+    {
+      "Id": "score3",
+      "Type": "value.float64",
+      "X": 0,
+      "Y": 620,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$score3"
+      },
+      "CustomName": "score3"
+    },
+    {
+      "Id": "value3",
+      "Type": "value.int32",
+      "X": 0,
+      "Y": 770,
+      "Width": 248,
+      "Height": 96,
+      "SplitRatio": 0.47,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$value3"
+      },
+      "CustomName": "value3"
+    },
+    {
+      "Id": "select",
+      "Type": "flow.selectscore",
+      "X": 350,
+      "Y": 250,
+      "Width": 265,
+      "Height": 96,
+      "SplitRatio": 0.47,
       "HideUnconnectedPorts": false,
       "Params": {}
     },
     {
-      "Id": "n17",
-      "Type": "flow.branch",
-      "X": 1772.0245,
-      "Y": -236.68855,
-      "Width": 200,
-      "Height": 96,
-      "SplitRatio": 0.5,
-      "HideUnconnectedPorts": false,
-      "Params": {}
-    },
-    {
-      "Id": "n18",
+      "Id": "outoutput",
       "Type": "meta.output",
-      "X": 2021.4589,
-      "Y": -236.73935,
-      "Width": 200,
+      "X": 715,
+      "Y": 250,
+      "Width": 248,
       "Height": 96,
-      "SplitRatio": 0.5,
+      "SplitRatio": 0.47,
       "HideUnconnectedPorts": true,
       "Params": {
         "name": "output",
@@ -223,65 +177,38 @@
         "sampling": "",
         "topology": "",
         "material": ""
-      }
+      },
+      "CustomName": "output"
     }
   ],
   "Connections": [
     {
-      "From": "n2.value",
-      "To": "n10.condition"
+      "From": "score1.value",
+      "To": "select.score1"
     },
     {
-      "From": "n11.value",
-      "To": "n10.false"
+      "From": "value1.value",
+      "To": "select.value1"
     },
     {
-      "From": "n3.value",
-      "To": "n10.true"
+      "From": "score2.value",
+      "To": "select.score2"
     },
     {
-      "From": "n13.value",
-      "To": "n2.b"
+      "From": "value2.value",
+      "To": "select.value2"
     },
     {
-      "From": "n12.value",
-      "To": "n2.a"
+      "From": "score3.value",
+      "To": "select.score3"
     },
     {
-      "From": "n15.value",
-      "To": "n1.a"
+      "From": "value3.value",
+      "To": "select.value3"
     },
     {
-      "From": "n12.value",
-      "To": "n16.true"
-    },
-    {
-      "From": "n13.value",
-      "To": "n16.false"
-    },
-    {
-      "From": "n2.value",
-      "To": "n16.condition"
-    },
-    {
-      "From": "n16.value",
-      "To": "n1.b"
-    },
-    {
-      "From": "n1.value",
-      "To": "n17.condition"
-    },
-    {
-      "From": "n14.value",
-      "To": "n17.true"
-    },
-    {
-      "From": "n10.value",
-      "To": "n17.false"
-    },
-    {
-      "From": "n17.value",
-      "To": "n18.value"
+      "From": "select.value",
+      "To": "outoutput.value"
     }
   ]
 }

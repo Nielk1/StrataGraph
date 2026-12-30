@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bz1TrnFile;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
@@ -9,64 +10,17 @@ namespace StrataGraph.Engine.Nodes.Battlezone;
 /// that determines the terrain's spatial extent: the <c>[Layer0]</c>..<c>[Layer7]</c> procedural material
 /// layers and the <c>[Size]</c> map bounds (MinX/MinZ/Width/Depth). Outputs use path-style
 /// <c>Section/Key</c> names (e.g. <c>Layer0/ElevationStart</c>, <c>Size/Width</c>) so a workflow can bind
-/// them directly. The TRN stores the terrain's elevation/slope band and material per layer — not the zone
-/// grid itself — so these feed the workflow's conditionals that decide whether a <c>battlezone.zone.{hgt,mat,lgt}.heuristic</c>
-/// is needed to recover the zone grid of a header-less zone file.
+/// them directly. Width and Depth are BZ1 world extents in meters.
 /// </summary>
-public sealed class Trn1ImportNode : Node
+public sealed class Trn1ImportNode : ZoneImportNodeBase
 {
     /// <summary>The layer sections the TRN format defines (<c>[Layer0]</c>..<c>[Layer7]</c>).</summary>
     internal const int LayerCount = Trn1File.LAYER_COUNT;
 
-    internal Trn1ImportNode(NodeType type) : base(type) { }
+    internal Trn1ImportNode(NodeType type) : base(type, "trn") { }
 
-    public override object? GetContentFingerprint()
-    {
-        var path = GetValue<string>("path");
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            var info = new FileInfo(path);
-            return info.Exists ? (info.LastWriteTimeUtc, info.Length) : "missing-file";
-        }
-        return GetValue<Types.StreamValue>("stream") is not null ? "stream" : "empty";
-    }
-
-    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
-    {
-        // Resolve the source: a file path wins when present, otherwise a stream, otherwise there is no input.
-        var path = ctx.TryGetInput<string>("path", out var p) ? p : null;
-        byte[]? data = null;
-        Stream? stream = null;
-        if (!string.IsNullOrWhiteSpace(path))
-        {
-            if (!File.Exists(path))
-                throw new NodeConfigurationException(this, $"{Type.Name}: TRN file not found: {path}");
-            data = File.ReadAllBytes(path);
-        }
-        else if (ctx.TryGetInput<Types.StreamValue>("stream", out var streamValue) && streamValue is { } sv && sv.HasContent)
-        {
-            stream = sv.Stream;
-        }
-        else
-        {
-            throw new NodeConfigurationException(this, $"{Type.Name}: no TRN input — neither a 'path' nor a 'stream' was provided.");
-        }
-
-        var task = Task.Run(() =>
-        {
-            if (stream != null)
-            {
-                using var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
-                data = buffer.ToArray();
-            }
-            cancellation.ThrowIfCancellationRequested();
-            var trn = Trn1File.Read(data!);
-            return (IReadOnlyDictionary<string, object?>)BuildOutputs(trn);
-        }, cancellation);
-
-        return new ValueTask<IReadOnlyDictionary<string, object?>>(task);
-    }
+    protected override IReadOnlyDictionary<string, object?> Read(Stream input, EvaluationContext ctx)
+        => BuildOutputs(Trn1File.Read(input));
 
     /// <summary>
     /// Builds the node's outputs from a parsed TRN: every key of every <c>[Layer0]</c>..<c>[Layer7]</c>
@@ -89,12 +43,17 @@ public sealed class Trn1ImportNode : Node
             outputs[$"{section}/Material"] = definition.Material;
         }
 
-        // The [Size] section holds the map's spatial bounds; expose them with path-style names. The game
-        // reads Width/Depth/MinX/MinZ here (and Height for the height map) — see MakeTRN.c / zonemgr.c.
-        outputs["Size/MinX"] = trn.GetInt("Size", "MinX", 0);
-        outputs["Size/MinZ"] = trn.GetInt("Size", "MinZ", 0);
-        outputs["Size/Width"] = trn.GetInt("Size", "Width", 0);
-        outputs["Size/Depth"] = trn.GetInt("Size", "Depth", 0);
+        // The pinned Trn1File.GetInt skips the leading sign. Parse the bounds as whole
+        // meters here so a negative origin survives and a fractional zone cannot be truncated.
+        foreach (string key in new[] { "MinX", "MinZ", "Width", "Depth" })
+        {
+            var raw = trn.GetString("Size", key)?.Split(';', '#')[0].Trim();
+            int meters = 0;
+            if (!string.IsNullOrEmpty(raw) && !int.TryParse(raw, NumberStyles.Integer | NumberStyles.AllowDecimalPoint,
+                    CultureInfo.InvariantCulture, out meters))
+                throw new InvalidDataException($"TRN [Size] {key} must be a whole number of meters, got '{raw}'.");
+            outputs[$"Size/{key}"] = meters;
+        }
         outputs["Size/Height"] = trn.GetFloat("Size", "Height", 0f);
 
         return outputs;
@@ -114,6 +73,7 @@ public sealed class Trn1ImportNodeType : NodeType
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = false, Filter = "TRN files (*.trn)|*.trn|All files (*.*)|*.*" }, "Path to the .TRN file."),
+        ZoneImportNodeBase.MapInput(),
         PortSpec.Any("stream", "An alternative to 'path': a stream of TRN-file bytes (e.g. from a Standard In source)."),
     };
 

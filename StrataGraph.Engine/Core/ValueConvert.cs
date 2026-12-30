@@ -29,6 +29,11 @@ public static class ValueConvert
             && Types.PlugField.TryShape(value, out int sourceDim, out Type? sourceElement)
             && sourceDim == targetDim && targetElement is not null)
         {
+            // The receiving interface is read-only. A matching native array can back
+            // its adapter directly, including a zone stack that may never be flattened.
+            if (value is Array && sourceElement == targetElement && Types.PlugField.FieldDim(to) >= 1)
+                return Types.PlugField.Wrap(value);
+
             var converter = sourceElement == targetElement
                 ? null
                 : (Func<object?, object?>)(v => Nodes.CastConvert.Element(v!, targetElement!));
