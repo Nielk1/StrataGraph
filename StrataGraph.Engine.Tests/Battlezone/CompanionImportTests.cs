@@ -328,9 +328,8 @@ public class CompanionImportTests : IDisposable
         import.SetValue("path", path);
         import.SetValue("zoneCols", zoneCols);
         import.SetValue("zoneRows", zoneRows);
-        var heuristic = graph.AddNode(StandardNodes.Create()["battlezone.zone.heuristic"].Create());
+        var heuristic = graph.AddNode(StandardNodes.Create()["battlezone.zone.hgt.heuristic"].Create());
         heuristic.SetValue("zoneEdge", edge);
-        heuristic.SetValue("sampleKind", "height");
         graph.Connect(import.Output<IPlugField3D<ushort>>("stack"), heuristic.Input<IPlugField3D<ushort>>("stack"));
 
         var evaluator = new GraphEvaluator(graph);

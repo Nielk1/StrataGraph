@@ -10,7 +10,7 @@ namespace StrataGraph.Engine.Nodes.Battlezone;
 /// layers and the <c>[Size]</c> map bounds (MinX/MinZ/Width/Depth). Outputs use path-style
 /// <c>Section/Key</c> names (e.g. <c>Layer0/ElevationStart</c>, <c>Size/Width</c>) so a workflow can bind
 /// them directly. The TRN stores the terrain's elevation/slope band and material per layer — not the zone
-/// grid itself — so these feed the workflow's conditionals that decide whether <c>battlezone.zone.heuristic</c>
+/// grid itself — so these feed the workflow's conditionals that decide whether a <c>battlezone.zone.{hgt,mat,lgt}.heuristic</c>
 /// is needed to recover the zone grid of a header-less zone file.
 /// </summary>
 public sealed class Trn1ImportNode : Node

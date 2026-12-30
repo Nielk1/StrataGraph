@@ -128,7 +128,7 @@ public abstract class ZoneImportNodeBase : Node
 /// samples at a fixed <see cref="ZoneFile{T}.Bz1ZoneEdge"/> (128) zone edge — and exposes it as a flat
 /// zone stack <c>[numZones, edge, edge]</c>. The zone grid (east-west / north-south) is not stored in the
 /// file, so it is supplied by the <c>zoneCols</c>/<c>zoneRows</c> inputs (typically driven by
-/// <c>battlezone.zone.heuristic</c>).
+/// <c>battlezone.zone.{hgt,mat,lgt}.heuristic</c>).
 /// </summary>
 public sealed class HgtImportNode : ZoneImportNodeBase
 {
@@ -307,7 +307,7 @@ public sealed class HgtImportNodeType : NodeType
     public HgtImportNodeType() : base("battlezone.zone.hgt.import") { }
 
     public override string Name => "BZ1 HGT Import";
-    public override string? Description => "Reads a BZ1 zoned-height file (.HGT): a header-less run of ushort elevation samples in 128×128 zones. The zone grid is not stored, so supply zoneCols/zoneRows (e.g. from battlezone.zone.heuristic).";
+    public override string? Description => "Reads a BZ1 zoned-height file (.HGT): a header-less run of ushort elevation samples in 128×128 zones. The zone grid is not stored, so supply zoneCols/zoneRows (e.g. from battlezone.zone.hgt.heuristic).";
     public override string Group => "Battlezone";
 
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
