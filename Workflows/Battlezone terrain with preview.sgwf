@@ -2,9 +2,11 @@
   "Format": "bzter.workflow/1",
   "Name": "Battlezone terrain with preview",
   "Category": "Importer",
+  "Instructions": "Import a terrain and create a live Quantized preview. Adjusting the preview leaves the source heights unchanged.",
   "Globals": [
     {
       "Name": "Terrain",
+      "Description": "Select a .ter file. This importer uses default grid settings and skips companion .trn files.",
       "Type": "String",
       "Value": "",
       "Editor": {
@@ -14,16 +16,19 @@
     },
     {
       "Name": "Levels",
+      "Description": "Choose at least two height levels.",
       "Type": "Int32",
       "Value": "10"
     },
     {
       "Name": "Minimum",
+      "Description": "Lowest preview height. Values below it round up to this level.",
       "Type": "Float32",
       "Value": "0"
     },
     {
       "Name": "Step",
+      "Description": "Positive distance between levels. With 10 levels starting at 0, a step of 5 gives heights from 0 to 45.",
       "Type": "Float32",
       "Value": "10"
     }

@@ -2,19 +2,23 @@
   "Format": "bzter.workflow/1",
   "Name": "Create noise",
   "Category": "Importer",
+  "Instructions": "Generate a height grid using Perlin noise. No source file is needed.",
   "Globals": [
     {
       "Name": "Width",
+      "Description": "Number of samples across the grid.",
       "Type": "Int32",
       "Value": "256"
     },
     {
       "Name": "Height",
+      "Description": "Number of rows in the grid.",
       "Type": "Int32",
       "Value": "256"
     },
     {
       "Name": "Seed",
+      "Description": "Reuse the same seed and dimensions to reproduce the pattern.",
       "Type": "Int32",
       "Value": "4"
     }

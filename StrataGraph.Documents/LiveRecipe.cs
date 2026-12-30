@@ -109,6 +109,7 @@ public sealed record LiveRecipe(string Workflow, Guid[] Sources)
         if (keep.Any(n=>!Registry.Value.Contains(n.Type.Id) || n is DocumentFieldNode))
             throw new InvalidDataException($"'{key}' mixes live outputs with unsupported nodes. Route each imported grid through its own named Output first.");
         var fragment = graph.Clone();
+        fragment.Instructions = null; // Import instructions do not apply to a saved calculation.
         var kept = keep.Select(n=>n.Id).ToHashSet();
         foreach (var n in fragment.Nodes.Where(n=>!kept.Contains(n.Id)).ToList()) fragment.RemoveNode(n);
         foreach (var (node,field) in boundaries)

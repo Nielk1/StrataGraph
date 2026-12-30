@@ -41,6 +41,25 @@ public sealed class WorkflowPlanTests : IDisposable
     }
 
     [Fact]
+    public async Task ImportInstructionsStayOnTheFormAndOnlyRelevantInputsReachTheRecipe()
+    {
+        var doc = new FieldDocument();
+        var graph = TestWorkflows.Load("Create noise with live offset");
+        graph.Instructions = "Select grid dimensions.";
+        graph.Globals.Single(g => g.Name == "Amount").Description = "Offset in sample units.";
+        var plan = new WorkflowPlan(doc, null, graph);
+        Assert.Equal(graph.Instructions, plan.Graph.Instructions);
+        await plan.CreateAsync("Run");
+
+        var recipe = doc.Find("Result").Spec.Recipe!;
+        var fragment = WorkflowSerializer.Deserialize(recipe.Workflow, StandardNodes.Create());
+        Assert.Null(fragment.Instructions);
+        var input = Assert.Single(fragment.Globals);
+        Assert.Equal("Amount", input.Name);
+        Assert.Equal("Offset in sample units.", input.Description);
+    }
+
+    [Fact]
     public async Task LiveQuantizationDuplicateReplaceAndUndo()
     {
         var doc=FieldDocument.NewHeight(16,12);

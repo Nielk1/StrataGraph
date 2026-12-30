@@ -2,9 +2,11 @@
   "Category": "Importer",
   "Format": "bzter.workflow/1",
   "Name": "Battlezone terrain",
+  "Instructions": "Automatic — Set Map to any file with the same base name as the terrain.\nManual — Leave Map blank, select TER and optionally select TRN.",
   "Globals": [
     {
       "Name": "Map",
+      "Description": "Each matching .ter or .trn file in the same folder takes priority. The paths below fill in missing files.",
       "Type": "String",
       "Value": "",
       "Editor": {
@@ -15,6 +17,7 @@
     },
     {
       "Name": "TER",
+      "Description": "Required unless Map finds a matching .ter file.",
       "Type": "String",
       "Value": "",
       "Editor": {
@@ -26,6 +29,7 @@
     },
     {
       "Name": "TRN",
+      "Description": "Optional. Without a .trn file, the importer uses the default grid spacing and height scale.",
       "Type": "String",
       "Value": "",
       "Editor": {

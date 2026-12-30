@@ -22,6 +22,7 @@ public static class WorkflowSerializer
         public WorkflowCategory Category { get; set; }
         public string Format { get; set; } = FormatId;
         public string? Name { get; set; }
+        public string? Instructions { get; set; }
         public List<GlobalDoc> Globals { get; set; } = new();
         public List<NodeDoc> Nodes { get; set; } = new();
         public List<ConnectionDoc> Connections { get; set; } = new();
@@ -30,6 +31,7 @@ public static class WorkflowSerializer
     private sealed class GlobalDoc
     {
         public string Name { get; set; } = "";
+        public string? Description { get; set; }
         public string Type { get; set; } = "String";
         public string? Value { get; set; }
         public EditorSpec? Editor { get; set; }
@@ -65,12 +67,18 @@ public static class WorkflowSerializer
     public static string Serialize(Graph graph)
     {
         if (graph is null) throw new ArgumentNullException(nameof(graph));
-        var doc = new WorkflowDoc { Name = graph.Name, Category = graph.Category };
+        var doc = new WorkflowDoc
+        {
+            Name = graph.Name,
+            Category = graph.Category,
+            Instructions = string.IsNullOrWhiteSpace(graph.Instructions) ? null : graph.Instructions,
+        };
 
         foreach (var global in graph.Globals)
             doc.Globals.Add(new GlobalDoc
             {
                 Name = global.Name,
+                Description = string.IsNullOrWhiteSpace(global.Description) ? null : global.Description,
                 Type = TypeDisplay.Token(global.DataType),
                 Value = global.Value == null ? null : ValueToText(global.Value),
                 Editor = EditorSpec.From(global.Editor),
@@ -151,7 +159,7 @@ public static class WorkflowSerializer
         if (!string.Equals(doc.Format, FormatId, StringComparison.Ordinal))
             throw new InvalidWorkflowException($"Unsupported workflow format '{doc.Format}' (expected '{FormatId}').");
 
-        var graph = new Graph { Name = doc.Name, Category = doc.Category };
+        var graph = new Graph { Name = doc.Name, Category = doc.Category, Instructions = doc.Instructions };
 
         UpgradeValueNodes(doc, registry);
 
@@ -204,6 +212,7 @@ public static class WorkflowSerializer
             graph.AddGlobal(new GlobalVariable
             {
                 Name = globalDoc.Name,
+                Description = globalDoc.Description,
                 DataType = type,
                 Value = globalDoc.Value is null ? null :
                     globalDoc.Value.Length == 0 && type.IsValueType ? Activator.CreateInstance(type) :

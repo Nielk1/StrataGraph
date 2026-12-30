@@ -2,19 +2,23 @@
   "Format": "bzter.workflow/1",
   "Name": "Create flat height",
   "Category": "Importer",
+  "Instructions": "Create a uniform height grid with up to 16,777,216 samples.",
   "Globals": [
     {
       "Name": "Width",
+      "Description": "Number of columns, at least 2.",
       "Type": "Int32",
       "Value": "256"
     },
     {
       "Name": "Height",
+      "Description": "Number of rows, at least 2.",
       "Type": "Int32",
       "Value": "256"
     },
     {
       "Name": "Elevation",
+      "Description": "Starting height for every sample.",
       "Type": "Float32",
       "Value": "0"
     }

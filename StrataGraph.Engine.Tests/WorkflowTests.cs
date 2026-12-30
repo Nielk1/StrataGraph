@@ -11,6 +11,44 @@ namespace StrataGraph.Engine.Tests;
 public class WorkflowTests
 {
     [Fact]
+    public void GuidanceSurvivesRenameReorderSaveAndClone()
+    {
+        var graph = new Graph { Instructions = "Choose a source.\nThen check the scale." };
+        var source = graph.AddGlobal(new GlobalVariable { Name = "source", Description = "$path <file> & Ω\nSecond line" });
+        graph.AddGlobal(new GlobalVariable { Name = "scale", DataType = typeof(int), Value = 2 });
+        source.Name = "path";
+        graph.Globals.Reverse();
+
+        var restored = WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(graph), StandardNodes.Create());
+        var copy = restored.Clone();
+        Assert.Equal(graph.Instructions, copy.Instructions);
+        Assert.Equal(new[] { "scale", "path" }, copy.Globals.Select(g => g.Name));
+        Assert.Null(copy.Globals[0].Description);
+        Assert.Equal(source.Description, copy.Globals[1].Description);
+        copy.Globals[1].Description = "Changed";
+        Assert.Equal(source.Description, restored.Globals[1].Description);
+    }
+
+    [Fact]
+    public void BlankGuidanceIsOmittedAndInstructionsNeedNoGlobal()
+    {
+        var registry = StandardNodes.Create();
+        var graph = new Graph { Instructions = "Review the output." };
+        var restored = WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(graph), registry);
+        Assert.Equal(graph.Instructions, restored.Instructions);
+        Assert.Empty(restored.Globals);
+
+        graph.Instructions = "  ";
+        graph.AddGlobal(new GlobalVariable { Name = "value", Description = "\r\n" });
+        var json = WorkflowSerializer.Serialize(graph);
+        Assert.DoesNotContain("\"Instructions\"", json);
+        Assert.DoesNotContain("\"Description\"", json);
+        var legacy = WorkflowSerializer.Deserialize(json, registry);
+        Assert.Null(legacy.Instructions);
+        Assert.Null(Assert.Single(legacy.Globals).Description);
+    }
+
+    [Fact]
     public void RoundTrip_PreservesGraph()
     {
         var registry = StandardNodes.Create();

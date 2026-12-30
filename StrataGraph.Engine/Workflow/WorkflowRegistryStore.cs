@@ -127,7 +127,7 @@ public static class WorkflowRegistryStore
 
             var graph = Load(path);
             var inputs = graph.Globals.Select(g => new PortSpec(g.Name, g.DataType, g.Value, g.EffectiveEditor,
-                $"Global input '{g.Name}' of the boxed workflow.")).ToList();
+                string.IsNullOrWhiteSpace(g.Description) ? $"Global input '{g.Name}' of the boxed workflow." : g.Description)).ToList();
             var outputs = new List<PortSpec>();
             foreach (var node in graph.Nodes)
             {

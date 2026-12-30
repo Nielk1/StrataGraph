@@ -134,6 +134,22 @@ public class WorkflowRegistryStoreTests : IDisposable
         return graph;
     }
 
+    [Fact]
+    public void BoxUsesInputGuidanceWithoutAddingPortsOrChangingRegistrySummary()
+    {
+        var child = Child();
+        child.Instructions = "Set the amount before running.";
+        child.Globals.Single().Description = "Amount to add.";
+        WorkflowRegistryStore.Save("child", child, "Registry summary");
+
+        var box = WorkflowRegistryStore.Box(Assert.Single(WorkflowRegistryStore.List()), StandardNodes.Create());
+        Assert.Equal("Registry summary", box.Description);
+        var input = Assert.Single(box.Inputs);
+        Assert.Equal("amount", input.Name);
+        Assert.Equal("Amount to add.", input.Description);
+        Assert.Equal(typeof(int), input.DataType);
+    }
+
     private static Graph Parent(string key)
     {
         var graph = new Graph { Name = "Parent" };

@@ -18,7 +18,7 @@ For a quick live-field demonstration, use **Import… → Battlezone terrain wit
 
 ## Try the sample
 
-1. Start **StrataGraph.Editor.exe**. Use **Import… → Battlezone terrain**, set the group name to **Valley** and browse to **Samples/Valley.ter**. The synthetic map contains no game assets. **Open…** loads saved `.sgproj` projects.
+1. Start **StrataGraph.Editor.exe**. Use **Import… → Battlezone terrain**, set the group name to **Valley** and use **Map** to browse to **Samples/Valley.ter**. The synthetic map contains no game assets. **Open…** loads saved `.sgproj` projects.
 2. Expand **Valley → Values**. The sample reports version 6, width 192, height 128 and spacing 2. Click a value to see its type in the status bar. The last selected grid remains the editing target.
 3. Select **Valley → Terrain → height32**. Choose **Raise**, set the amount to 5 and drag on the map. Release to rebuild the mesh and record a single undo step. **Ctrl+Z** and **Ctrl+Y** undo and redo.
 4. Choose **Create field… → Quantized preview**. Keep the default ten levels, minimum 0 and step 10. The upper pane keeps the editable source. The lower pane shows heights rounded to 0, 10, …, 90. Paint the source again to see the preview update.
@@ -55,7 +55,7 @@ The default for newly imported integer TER heights is 0.1 m per unit. A height o
 
 **World scale** edits project metadata. Enter positive values for **Spacing (m)** and **m / height unit**, then **Apply scale to group**. For example, a height difference of 40 at 0.25 m per unit gives 10 m of relief. The group preserves the relative alignment of vertex and cluster grids. The two TER defaults both yield a 32 m cluster pitch. Live previews follow their source. Independent snapshots keep the scale they had at creation.
 
-At vertical exaggeration 1, the mesh uses a common scale across all three axes. Changing the exaggeration slider affects only the view. Neither setting rewrites raw samples. The bundled BZ2/BZCC importer does not apply TRN overrides yet. Enter any TRN overrides manually and keep the matching TRN with the game map.
+At vertical exaggeration 1, the mesh uses a common scale across all three axes. Changing the exaggeration slider affects only the view. Neither setting rewrites raw samples. **Battlezone terrain** reads grid settings from a matching or explicitly selected TRN. **Battlezone terrain with preview** uses the format defaults.
 
 ## Describe a surface in the workflow
 
@@ -151,7 +151,7 @@ For example, run the bundled CLI from the extracted directory in PowerShell.
 
 ```powershell
 .\StrataGraph.Cli.exe "Noise preview"
-.\StrataGraph.Cli.exe "Battlezone terrain" --Terrain=".\Samples\Valley.ter" --out:version --out:width --out:spacing
+.\StrataGraph.Cli.exe "Battlezone terrain" --Map=".\Samples\Valley.ter" --out:version --out:width --out:spacing
 ```
 
 The second command returns version 6, width 192 and spacing 2 in stdout JSON. The CLI still accepts registered workflows by name. Graphs that need document fields require appropriate fallback branches to run outside the editor.
@@ -178,7 +178,12 @@ A band whose minimum is above its maximum selects nothing, so the node reports i
 
 ## Authoring a workflow
 
-- Expose one global per file or parameter. File-path editors get individual browse controls. Optional paths may be left blank. The graph must handle the empty value before reading that file. In **Battlezone terrain**, select the TER file in **Terrain**. **Map** is a separate, unused path in this graph. The TRN node has **useDefaults** enabled, so it supplies format defaults when neither a path nor a stream is connected.
+In the workflow editor, open **Globals** and use **Workflow instructions** for guidance that applies to the whole form. The Editor displays it above the inputs, even when there are no globals. Use the **Description** below a global for units, limits or conditions specific to that input. It moves with the global and also describes that input when you box the workflow.
+
+Both fields accept multiline plain text. The workflow stores them as optional `Instructions` on the graph and `Description` on each global in the `.sgwf` file. Blank text is omitted. The registry summary stays in `.meta.json`. Guidance adds no CLI arguments or ports.
+
+- Expose one global per file or parameter. File-path editors get individual browse controls. The graph must handle optional paths left blank.
+- In **Battlezone terrain**, **Map** looks for matching `.ter` and `.trn` files in the same folder. Each match takes priority over the corresponding manual path. To choose files yourself, leave **Map** blank, select **TER** and optionally select **TRN**. Without a TRN, the importer uses format defaults.
 - Use **Document Field** with `@active`, a field name, a qualified path or a field GUID. Give each user-selectable role a distinct key. A fallback connection supplies data when running independently. Editor bindings override that connection. An unassigned editor input supplies null.
 - Use named **Output** nodes with unique names. A 2D result becomes a field. A simple rank-zero value becomes a typed entry under **Values**. Null outputs are skipped. The built-in TER importer also returns a hidden `template` for the original file. A matching exporter reads it through `@template`.
 - Export auto-fill checks bindings before matching names in the chosen group. Matching scalar bindings or names initialize globals such as `version`. Switching groups resets the suggested bindings. Review the assignments afterward. Fields from another group may be selected explicitly. The serializer checks required height inputs and dimensions. Use **height16** for BZ2 and **height32** for BZCC.
@@ -209,4 +214,4 @@ The publish script uses an empty destination so it cannot overwrite a custom reg
 
 The engine tests generate deterministic integer and floating-point TER maps. Workflow tests load the shipped graphs. Discovery tests cover constructibility, stable IDs, plugin isolation and port behavior without fixing the size of the palette. Document tests exercise graph dependency chains, deleting and restoring dependents, frozen copies, live settings, scalar-only projects, blank projects and multi-map export.
 
-The Windows x64 applications were cross-built on Linux. For Windows smoke testing, verify the selected row stays readable when focus leaves the field tree. Enable navigation, click the 3D view and hold an arrow key. Confirm the camera moves and the tree selection stays put. Tab to a text box to check caret movement. In the workflow editor load Battlezone terrain, open Globals and verify the Terrain picker filters TER files. Check Up, Down and Remove with more than one global.
+The Windows x64 applications were cross-built on Linux. For Windows smoke testing, verify the selected row stays readable when focus leaves the field tree. Enable navigation, click the 3D view and hold an arrow key. Confirm the camera moves and the tree selection stays put. Tab to a text box to check caret movement. In the workflow editor load Battlezone terrain, open Globals and verify the TER picker filters TER files. Check Up, Down and Remove with more than one global. Save a copy with multiline instructions and an input description. Open it under Import, check the line breaks, then switch workflows and verify the guidance changes.

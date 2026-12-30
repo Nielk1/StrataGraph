@@ -95,6 +95,14 @@
             </Setter>
         </Style>
 
+        <Style x:Key="WorkflowHelpBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="AcceptsReturn" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="MaxLines" Value="5" />
+        </Style>
+
         <!-- Consistent square toggle for pinning a slot to a global; highlighted while pinned. -->
         <Style x:Key="PinToggle" TargetType="ToggleButton">
             <Setter Property="Width" Value="30" />
@@ -490,7 +498,12 @@
                             <Button Content="＋ Add global" Padding="8,3" Command="{Binding AddGlobalCommand}" />
                         </StackPanel>
                         <TextBlock DockPanel.Dock="Top" Margin="6,0,6,6" Opacity="0.6" TextWrapping="Wrap"
-                                   Text="Pinned inputs — named slots you set here and pin a node input to. They drive the workflow and are saved with it." />
+                                   Text="Pin inputs in Selected. Set their defaults here and add guidance for the Editor." />
+                        <TextBlock DockPanel.Dock="Top" Margin="6,0,6,3" Text="Workflow instructions (optional)" />
+                        <TextBox DockPanel.Dock="Top" Style="{StaticResource WorkflowHelpBox}" MinLines="2" Margin="6,0,6,6"
+                                 AutomationProperties.Name="Workflow instructions"
+                                 ToolTip="Shown once above the inputs, including on forms without globals."
+                                 Text="{Binding Observable.Graph.Instructions, UpdateSourceTrigger=PropertyChanged}" />
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="6">
                             <ItemsControl ItemsSource="{Binding Globals}">
                                 <ItemsControl.ItemTemplate>
@@ -531,6 +544,11 @@
                                                             CommandParameter="{Binding}" Visibility="{Binding CanBrowse, Converter={StaticResource BoolToVis}}" />
                                                     <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ValueEditorTemplate}" />
                                                 </DockPanel>
+                                                <TextBlock Text="Description (optional)" Margin="0,5,0,2" FontSize="12" Opacity="0.8" />
+                                                <TextBox Style="{StaticResource WorkflowHelpBox}"
+                                                         AutomationProperties.Name="Input description"
+                                                         ToolTip="Shown below this input in the Editor. Include units, limits or when to leave it blank."
+                                                         Text="{Binding Variable.Description, UpdateSourceTrigger=PropertyChanged}" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>

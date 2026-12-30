@@ -16,6 +16,8 @@ internal sealed class WorkflowDialog : Window
     private readonly Field? _active;
     private readonly WorkflowCategory _category;
     private readonly StackPanel _form = new();
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled, Margin=new Thickness(0,6,0,10) };
     private readonly ComboBox _jobs = new();
     private readonly TextBox _title = new();
     private readonly CheckBox _reference = new() { Content="Add as read-only reference",Margin=new Thickness(0,8,0,0),Foreground=Brushes.White };
@@ -108,7 +110,8 @@ internal sealed class WorkflowDialog : Window
         if (category == WorkflowCategory.Exporter)
             header.Children.Add(new TextBlock { Foreground=Brushes.LightSteelBlue, Margin=new Thickness(0,10,0,0),
                 TextWrapping=TextWrapping.Wrap,Text="Check the field assignments and values. Leave unused inputs unassigned. Choose the output file next." });
-        root.Children.Add(new ScrollViewer { Content=_form,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new Thickness(0,6,0,10) });
+        _scroll.Content=_form;
+        root.Children.Add(_scroll);
         if (supplied != null)
         {
             _graph=supplied;
@@ -139,14 +142,11 @@ internal sealed class WorkflowDialog : Window
         _error.Text="";
         _apply.Clear();
         _form.Children.Clear();
+        _scroll.ScrollToTop();
         try
         {
             Plan=new WorkflowPlan(_doc,_active,_graph,_jobs.SelectedItem as DocumentRun);
-            foreach (var global in Plan.Graph.Globals)
-            {
-                _form.Children.Add(Label($"{global.Name}  ·  {TypeDisplay.Name(global.DataType)}"));
-                _form.Children.Add(GlobalInput(this,global,_apply,message=>_error.Text=message));
-            }
+            AddGlobals(_form,this,Plan.Graph,_apply,message=>_error.Text=message);
             foreach (var key in Plan.Inputs.Keys)
             {
                 if (_category==WorkflowCategory.Tool && key=="@active") continue;
@@ -164,7 +164,28 @@ internal sealed class WorkflowDialog : Window
         catch (Exception ex) { _error.Text=ex.Message; }
     }
 
-    internal static FrameworkElement GlobalInput(Window owner, GlobalVariable global, List<Action> apply, Action<string> showError)
+    internal static void AddGlobals(Panel form, Window owner, Graph graph, List<Action> apply, Action<string> showError)
+    {
+        void AddHelp(string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            form.Children.Add(new TextBlock
+            {
+                Text=text, TextWrapping=TextWrapping.Wrap, Foreground=Brushes.LightSteelBlue,
+                Margin=new Thickness(0,4,0,2)
+            });
+        }
+
+        AddHelp(graph.Instructions);
+        foreach (var global in graph.Globals)
+        {
+            form.Children.Add(Label($"{global.Name}  ·  {TypeDisplay.Name(global.DataType)}"));
+            form.Children.Add(GlobalInput(owner,global,apply,showError));
+            AddHelp(global.Description);
+        }
+    }
+
+    private static FrameworkElement GlobalInput(Window owner, GlobalVariable global, List<Action> apply, Action<string> showError)
     {
         if (global.EffectiveEditor is BooleanEditor)
         {

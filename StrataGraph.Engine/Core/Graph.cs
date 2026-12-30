@@ -8,6 +8,8 @@ public sealed class Graph
 {
     public WorkflowCategory Category { get; set; }
     public string? Name { get; set; }
+    /// <summary>Optional plain text shown above the workflow's inputs, even if it has no globals.</summary>
+    public string? Instructions { get; set; }
     public List<GlobalVariable> Globals { get; } = new();
     public List<Node> Nodes { get; } = new();
     public List<Connection> Connections { get; } = new();
@@ -358,11 +360,12 @@ public sealed class Graph
     /// </summary>
     public Graph Clone()
     {
-        var clone = new Graph { Name = Name, Category = Category };
+        var clone = new Graph { Name = Name, Category = Category, Instructions = Instructions };
         foreach (var global in Globals)
             clone.AddGlobal(new GlobalVariable
             {
                 Name = global.Name,
+                Description = global.Description,
                 DataType = global.DataType,
                 Value = global.Value,
                 Editor = global.Editor,

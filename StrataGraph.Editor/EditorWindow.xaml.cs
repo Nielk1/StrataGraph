@@ -424,11 +424,7 @@ public partial class EditorWindow : Window
         GraphName.Text = graph.Name ?? "Graph snapshot";
         _parameters.Clear();
         Parameters.Children.Clear();
-        foreach (var global in graph.Globals)
-        {
-            Parameters.Children.Add(new TextBlock { Text = $"{global.Name} · {TypeDisplay.Name(global.DataType)}", Margin = new Thickness(4) });
-            Parameters.Children.Add(WorkflowDialog.GlobalInput(this,global,_parameters,message=>Status.Text=message));
-        }
+        WorkflowDialog.AddGlobals(Parameters,this,graph,_parameters,message=>Status.Text=message);
         Status.Text = "Workflow loaded. Review its inputs before running.";
     }
     private void CancelClick(object sender,RoutedEventArgs e) => _cancel?.Cancel();

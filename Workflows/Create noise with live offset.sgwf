@@ -2,24 +2,29 @@
   "Format": "bzter.workflow/1",
   "Name": "Create noise with live offset",
   "Category": "Importer",
+  "Instructions": "Generate a Height grid and a live Result field. Edits to Height automatically update Result.",
   "Globals": [
     {
       "Name": "Width",
+      "Description": "Number of samples across the grid.",
       "Type": "Int32",
       "Value": "256"
     },
     {
       "Name": "Height",
+      "Description": "Number of rows in the grid.",
       "Type": "Int32",
       "Value": "256"
     },
     {
       "Name": "Seed",
+      "Description": "Reuse the same seed and dimensions to reproduce the pattern.",
       "Type": "Int32",
       "Value": "4"
     },
     {
       "Name": "Amount",
+      "Description": "Added to each height in Result. Use a negative value to lower it.",
       "Type": "Float32",
       "Value": "0.25"
     }

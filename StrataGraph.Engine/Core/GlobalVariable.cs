@@ -16,6 +16,9 @@ public sealed class GlobalVariable
     private Type _dataType = typeof(string);
     private object? _value;
 
+    /// <summary>Optional plain-text guidance for this input, independent of its type, value and editor.</summary>
+    public string? Description { get; set; }
+
     /// <summary>
     /// The owning graph (assigned by <see cref="Graph.AddGlobal"/>); null while the variable is detached
     /// (e.g. after the editor removed it). A detached variable's name/type edits are plain stores — they
