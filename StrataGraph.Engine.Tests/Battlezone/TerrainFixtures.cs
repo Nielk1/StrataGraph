@@ -1,6 +1,6 @@
 using Bz2TerFile;
 
-namespace StrataGraph.Engine.Tests;
+namespace StrataGraph.Engine.Tests.Battlezone;
 
 /// <summary>Small, deterministic, asymmetric inputs. No external maps or working-directory assumptions.</summary>
 public sealed class TerrainFixtures : IDisposable

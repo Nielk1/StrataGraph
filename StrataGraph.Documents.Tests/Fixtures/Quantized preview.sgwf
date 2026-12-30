@@ -1,0 +1,18 @@
+{
+  "Name": "Quantized preview",
+  "Category": "Derived",
+  "Globals": [
+    {"Name": "Levels", "Type": "Int32", "Value": "10"},
+    {"Name": "Minimum", "Type": "Float32", "Value": "0"},
+    {"Name": "Step", "Type": "Float32", "Value": "10"}
+  ],
+  "Nodes": [
+    {"Id": "active", "Type": "document.field", "Params": {"field": "@active"}},
+    {"Id": "quant", "Type": "field.quantize", "Params": {"levels": "$Levels", "minimum": "$Minimum", "step": "$Step"}},
+    {"Id": "result", "Type": "meta.output", "Params": {"name": "Quantized"}}
+  ],
+  "Connections": [
+    {"From": "active.value", "To": "quant.source"},
+    {"From": "quant.result", "To": "result.value"}
+  ]
+}

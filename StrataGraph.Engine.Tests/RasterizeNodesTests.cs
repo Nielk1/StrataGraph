@@ -25,7 +25,7 @@ public class RasterizeNodesTests
 
     private static async Task<ImageMap8> RenderAsync<T>(string rasterizeId, T[,] data)
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var source = graph.AddNode(Source2D<T>("test.ras-src", data));
         var rasterize = graph.AddNode(registry[rasterizeId].Create());
@@ -35,7 +35,7 @@ public class RasterizeNodesTests
 
     private static Graph Rgb24Graph<T>(T[,] r, T[,] g, T[,] b, out Node rasterize) where T : struct
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var shortName = StandardNodes.RasterizeShortName(typeof(T)) ?? throw new InvalidOperationException("not a rasterizable type");
         rasterize = graph.AddNode(registry[$"rasterize.rgb24.{shortName}"].Create());
@@ -47,7 +47,7 @@ public class RasterizeNodesTests
 
     private static Graph Rgba32Graph<T>(T[,] r, T[,] g, T[,] b, T[,] a, out Node rasterize) where T : struct
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var shortName = StandardNodes.RasterizeShortName(typeof(T)) ?? throw new InvalidOperationException("not a rasterizable type");
         rasterize = graph.AddNode(registry[$"rasterize.rgba32.{shortName}"].Create());
@@ -61,7 +61,7 @@ public class RasterizeNodesTests
     [Fact]
     public void Rgb24_NamesAndDefaults_PerType()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         Assert.Equal("Rasterize RGB24 (Float32)", registry["rasterize.rgb24.float32"].Name);
         Assert.Equal("Rasterize RGB24 (Int16)", registry["rasterize.rgb24.int16"].Name);
         Assert.Equal("Rasterize RGB24 (UInt8)", registry["rasterize.rgb24.uint8"].Name);
@@ -83,7 +83,7 @@ public class RasterizeNodesTests
     [Fact]
     public void EveryCountableType_HasARasterizerWithTypedPorts()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var cases = new (string Id, Type Element)[]
         {
             ("rasterize.int16", typeof(short)), ("rasterize.int32", typeof(int)),
@@ -344,7 +344,7 @@ public class RasterizeNodesTests
     [Fact]
     public void TypedRasterizers_DefaultMinMax_ToTypeBounds()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var cases = new (string Id, object Min, object Max)[]
         {
             ("rasterize.int16", short.MinValue, short.MaxValue),
@@ -377,7 +377,7 @@ public class RasterizeNodesTests
     {
         // The workflow that used to fail: min/max typed as TEXT into UInt4 slots (as the GUI
         // commits them). The explicit 2..6 range must be honored, not dropped back to auto.
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var data = new UInt4[,] { { new UInt4(0), new UInt4(3), new UInt4(12) } };
         var rasterize = graph.AddNode(registry["rasterize.uint4"].Create());
@@ -398,7 +398,7 @@ public class RasterizeNodesTests
         // The old "negative bound = auto" rule made explicit negative ranges impossible to express.
         // Data -200..0 with an explicit -100..0 window: the -200 and -100 samples must both land
         // at (or clamp to) black, which auto-scaling would not do for -100.
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var data = new short[,] { { -200, -100, 0 } };
         var rasterize = graph.AddNode(registry["rasterize.int16"].Create());
@@ -438,7 +438,7 @@ public class RasterizeNodesTests
     {
         // Greyscale then Hue on the SAME node/evaluator: the re-run must produce the (different)
         // hue image, not replay the cached grey one.
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var data = new UInt4[,] { { new UInt4(0), new UInt4(7), new UInt4(15) } };
         var rasterize = graph.AddNode(registry["rasterize.uint4"].Create());

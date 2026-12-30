@@ -64,22 +64,22 @@ public class FileNodesTests
     {
         var graph = new Graph();
         var node = graph.AddNode(Registry["value.string.file"].Create());
-        node.SetValue("value", "C:/some/file.ter");
+        node.SetValue("value", "C:/some/file.txt");
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
-        Assert.Equal("C:/some/file.ter", evaluator.TryGetOutput(node, "value"));
+        Assert.Equal("C:/some/file.txt", evaluator.TryGetOutput(node, "value"));
     }
 
     [Fact]
     public async Task FilePath_ResolvesAPathPinnedToAGlobal()
     {
         var graph = new Graph();
-        graph.AddGlobal(new GlobalVariable { Name = "src", DataType = typeof(string), Value = "pinned.ter" });
+        graph.AddGlobal(new GlobalVariable { Name = "src", DataType = typeof(string), Value = "pinned.txt" });
         var node = graph.AddNode(Registry["value.string.file"].Create());
         node.SetPin("value", "src");
         var evaluator = new GraphEvaluator(graph);
         await evaluator.PullNodeAsync(node);
-        Assert.Equal("pinned.ter", evaluator.TryGetOutput(node, "value"));
+        Assert.Equal("pinned.txt", evaluator.TryGetOutput(node, "value"));
     }
 
     [Fact]

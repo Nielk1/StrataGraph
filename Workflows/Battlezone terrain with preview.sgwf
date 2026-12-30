@@ -512,6 +512,24 @@
       }
     },
     {
+      "Id": "defaults",
+      "Type": "battlezone.trn2.import",
+      "X": -360,
+      "Y": 5521,
+      "Width": 280,
+      "Params": {
+        "useDefaults": "true"
+      }
+    },
+    {
+      "Id": "dimensions",
+      "Type": "Battlezone Combat Commander Grid Dimension Decoder",
+      "Workflow": "Battlezone Combat Commander Grid Dimension Decoder",
+      "X": 0,
+      "Y": 5521,
+      "Width": 360
+    },
+    {
       "Id": "outspacing",
       "Type": "meta.output",
       "X": 420,
@@ -706,11 +724,23 @@
       "To": "outgridMaxZ.value"
     },
     {
-      "From": "ter.spacing",
+      "From": "ter.version",
+      "To": "dimensions.Version"
+    },
+    {
+      "From": "defaults.Size/MetersPerGrid",
+      "To": "dimensions.MetersPerGrid"
+    },
+    {
+      "From": "defaults.Size/HeightGranularity",
+      "To": "dimensions.HeightGranularity"
+    },
+    {
+      "From": "dimensions.MetersPerGrid",
       "To": "outspacing.value"
     },
     {
-      "From": "ter.granularity",
+      "From": "dimensions.HeightGranularity",
       "To": "outgranularity.value"
     },
     {

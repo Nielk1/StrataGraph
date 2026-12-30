@@ -103,8 +103,8 @@ public class GlobalVariableTests
         Assert.Equal(7, variable.Value);
         Assert.IsType<NumberEditor>(variable.Editor);
 
-        variable.DataType = typeof(UVMode); // 7 converts to the enum's backing numeric value
-        Assert.Equal((UVMode)7, variable.Value);
+        variable.DataType = typeof(PreviewColorMode); // 7 converts to the enum's backing numeric value
+        Assert.Equal((PreviewColorMode)7, variable.Value);
         Assert.IsType<EnumEditor>(variable.Editor);
     }
 
@@ -150,7 +150,7 @@ public class GlobalVariableTests
         Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(float)));
         Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(double)));
         Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(decimal)));
-        Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(UVMode)));
+        Assert.True(ValueNodeRegistration.CanProvideEditor(typeof(PreviewColorMode)));
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class GlobalVariableTests
     public void IdFor_StillMatchesCanProvideEditor()
     {
         // The two must never drift: every type IdFor names is editor-supporting, and vice versa.
-        foreach (var type in new[] { typeof(string), typeof(bool), typeof(int), typeof(float), typeof(double), typeof(UVMode) })
+        foreach (var type in new[] { typeof(string), typeof(bool), typeof(int), typeof(float), typeof(double), typeof(PreviewColorMode) })
         {
             Assert.NotNull(ValueNodeRegistration.IdFor(type));
             Assert.True(ValueNodeRegistration.CanProvideEditor(type));
@@ -185,7 +185,7 @@ public class GlobalVariableTests
         var graph = new Graph();
         graph.AddNode(TestGraphs.PassNode("n1")); // int "in"
         var enumNode = new TestFunctionNodeType("test.enum",
-            new[] { new PortSpec("mode", typeof(UVMode)) },
+            new[] { new PortSpec("mode", typeof(PreviewColorMode)) },
             new[] { new PortSpec("out", typeof(int)) },
             (ctx, ct) => ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(
                 new Dictionary<string, object?>(StringComparer.Ordinal)));
@@ -193,7 +193,7 @@ public class GlobalVariableTests
 
         var types = graph.InputPlugTypes();
         Assert.Contains(typeof(int), types);
-        Assert.Contains(typeof(UVMode), types);
+        Assert.Contains(typeof(PreviewColorMode), types);
         Assert.DoesNotContain(typeof(object), types); // Any-typed ports contribute nothing
     }
 

@@ -14,14 +14,14 @@ public class SpineTests
     [Fact]
     public void EditorSpec_RoundTrips()
     {
-        var file = EditorSpec.From(new FilePathEditor { IsSave = true, IsDirectory = false, Filter = "TER files (*.ter)|*.ter" });
+        var file = EditorSpec.From(new FilePathEditor { IsSave = true, IsDirectory = false, Filter = "Text files (*.txt)|*.txt" });
         Assert.Equal(EditorSpec.FilePath, file.Kind);
         Assert.True(file.IsSave);
-        Assert.Equal("TER files (*.ter)|*.ter", file.Filter);
+        Assert.Equal("Text files (*.txt)|*.txt", file.Filter);
         var editor = file.ToEditor();
         var restored = Assert.IsType<FilePathEditor>(editor);
         Assert.True(restored.IsSave);
-        Assert.Equal("TER files (*.ter)|*.ter", restored.Filter);
+        Assert.Equal("Text files (*.txt)|*.txt", restored.Filter);
 
         Assert.Equal(EditorSpec.Enum, EditorSpec.From(new EnumEditor()).Kind);
         Assert.IsType<EnumEditor>(EditorSpec.From(new EnumEditor()).ToEditor());
@@ -31,22 +31,20 @@ public class SpineTests
     [Fact]
     public void Global_EnumWithEditor_RoundTrips_AndResolvesByReflection()
     {
-        // UVMode is an enum that is NOT in the serializer's KnownTypes table, so this also proves the
-        // reflection type-resolution fallback (and the editor descriptor) both survive a round-trip.
         var graph = new Graph { Name = "globals" };
         graph.AddGlobal(new GlobalVariable
         {
             Name = "mode",
-            DataType = typeof(UVMode),
-            Value = UVMode.Triplanar,
+            DataType = typeof(PreviewColorMode),
+            Value = PreviewColorMode.Hue,
             Editor = new EnumEditor(),
         });
 
         var restored = WorkflowSerializer.Deserialize(WorkflowSerializer.Serialize(graph), StandardNodes.Create());
 
         var g = restored.Globals[0];
-        Assert.Equal(typeof(UVMode), g.DataType);
-        Assert.Equal(UVMode.Triplanar, g.Value);
+        Assert.Equal(typeof(PreviewColorMode), g.DataType);
+        Assert.Equal(PreviewColorMode.Hue, g.Value);
         Assert.IsType<EnumEditor>(g.Editor);
         Assert.IsType<EnumEditor>(g.EffectiveEditor);
     }
@@ -120,17 +118,17 @@ public class SpineTests
     {
         var graph = new Graph { Name = "bind" };
         graph.AddGlobal(new GlobalVariable { Name = "in", DataType = typeof(int), Value = 0 });
-        graph.AddGlobal(new GlobalVariable { Name = "mode", DataType = typeof(UVMode) });
+        graph.AddGlobal(new GlobalVariable { Name = "mode", DataType = typeof(PreviewColorMode) });
 
         var result = await WorkflowRunner.RunAsync(graph, new Dictionary<string, object?>
         {
             ["in"] = "42",
-            ["mode"] = "WallLock",
+            ["mode"] = "Greyscale",
         });
 
         Assert.True(result.Success, string.Join("; ", result.Errors));
         Assert.Equal(42, graph.Globals.First(g => g.Name == "in").Value);
-        Assert.Equal(UVMode.WallLock, graph.Globals.First(g => g.Name == "mode").Value);
+        Assert.Equal(PreviewColorMode.Greyscale, graph.Globals.First(g => g.Name == "mode").Value);
     }
 
     [Fact]

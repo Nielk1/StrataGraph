@@ -18,7 +18,7 @@ public class CastNodesTests
     private static async Task<object?> Pull(string castId, object? value)
     {
         var graph = new Graph();
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var source = graph.AddNode(Source("test.castinput", value));
         var cast = graph.AddNode(registry[castId].Create());
         graph.Connect(source.Output<object>("value"), cast.Input<object>("value"));
@@ -30,7 +30,7 @@ public class CastNodesTests
     private static async Task<(Exception Ex, Node Cast)> PullFailing(string castId, object value)
     {
         var graph = new Graph();
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var source = graph.AddNode(Source("test.castinput", value));
         var cast = graph.AddNode(registry[castId].Create());
         graph.Connect(source.Output<object>("value"), cast.Input<object>("value"));
@@ -118,7 +118,7 @@ public class CastNodesTests
     [Fact]
     public async Task FieldInput_PreservesFieldKindAndValues()
     {
-        // A plug field in (a TER Import-style output) yields a field out, not a bare array.
+        // A plug field in yields a field out, not a bare array.
         var field = new PlugAdapter2D<byte>(new byte[2, 2] { { 1, 2 }, { 3, 4 } });
         var result = await Pull("cast.float32", field);
         var outField = Assert.IsAssignableFrom<IPlugField2D<float>>(result);
@@ -143,7 +143,7 @@ public class CastNodesTests
     [Fact]
     public void Registry_HasOneCastPerTargetType()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var casts = registry.All.Where(t => t.Id.StartsWith("cast.", StringComparison.Ordinal)).ToList();
         Assert.All(casts, type => Assert.True(type.Inputs[0].IsAny));
         Assert.Contains(casts, t => t.Id == "cast.float32");

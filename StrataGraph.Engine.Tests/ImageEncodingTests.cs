@@ -218,7 +218,7 @@ public class ImageEncodingTests
                 new Dictionary<string, object?>(StringComparer.Ordinal) { ["image"] = image }));
 
         var registry = StandardNodes.Create();
-        var path = Path.Combine(Path.GetTempPath(), "bztest_save_image.png");
+        var path = Path.Combine(Path.GetTempPath(), $"image-{Guid.NewGuid():N}.png");
         var graph = new Graph();
         var source = graph.AddNode(sourceType.Create());
         var save = graph.AddNode(registry["image.save"].Create());

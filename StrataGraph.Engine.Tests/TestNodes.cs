@@ -1,6 +1,7 @@
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Nodes;
+using StrataGraph.Engine.Types;
 
 namespace StrataGraph.Engine.Tests;
 
@@ -44,6 +45,34 @@ public sealed class TestFunctionNodeType : NodeType
 /// <summary>Common test graph builders.</summary>
 public static class TestGraphs
 {
+    // Declare the sample types here so discovery works even if no installed nodes expose them.
+    [NodeRegistration]
+    public static IEnumerable<NodeType> NumericInputs(ISet<string> existing, Type[] inputs, Type[] outputs)
+    {
+        const string id = "test.numeric";
+        if (existing.Contains(id)) yield break;
+        yield return new TestFunctionNodeType(id,
+            [new PortSpec("indices", typeof(UInt4[,])), new PortSpec("samples", typeof(short[,]))],
+            null, (_, _) => throw new NotSupportedException("Discovery fixture only."));
+    }
+
+    public static NodeRegistry NumericRegistry() => StandardNodes.Create(typeof(TestGraphs).Assembly);
+
+    /// <summary>Two ordinary string inputs with distinct open-file filters.</summary>
+    public static NodeRegistry FilePickers()
+    {
+        var registry = StandardNodes.Create();
+        foreach (var extension in new[] { "txt", "csv" })
+        {
+            var picker = new FilePathEditor { Filter = $"Data|*.{extension}|All files (*.*)|*.*" };
+            registry.Register(new TestFunctionNodeType("test." + extension,
+                [new PortSpec("path", typeof(string), "", picker)], null,
+                (_, _) => throw new NotSupportedException("Editor fixture only.")));
+        }
+        return registry;
+    }
+
+
     /// <summary>A pass-through node type: int "in" -> int "out".</summary>
     public static Node PassNode(string id)
     {

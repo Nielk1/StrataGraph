@@ -15,37 +15,37 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph { Name = "roundtrip" };
-        graph.AddGlobal(new GlobalVariable { Name = "input1", DataType = typeof(string) });
+        graph.AddGlobal(new GlobalVariable { Name = "input1", DataType = typeof(int) });
         graph.AddGlobal(new GlobalVariable { Name = "scale", DataType = typeof(double), Value = 2.5 });
 
-        var import = graph.AddNode(registry["battlezone.ter.import"].Create());
-        import.SetValue("path", new GlobalReference("input1"));
-        import.Position = new PointF(10, 20);
+        var source = graph.AddNode(registry["field.flat"].Create());
+        source.SetValue("width", new GlobalReference("input1"));
+        source.Position = new PointF(10, 20);
 
-        var extents = graph.AddNode(registry["extents.int16"].Create());
+        var extents = graph.AddNode(registry["extents.float32"].Create());
         extents.Position = new PointF(200, 40);
 
-        graph.Connect(import.Output<IPlugField2D<Int16>>("height16"), extents.Input<AnyRank<Int16>>("value"));
+        graph.Connect(source.Output<IPlugField2D<float>>("field"), extents.Input<AnyRank<float>>("value"));
 
         var json = WorkflowSerializer.Serialize(graph);
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
 
         Assert.Equal("roundtrip", restored.Name);
         Assert.Equal(2, restored.Globals.Count);
-        Assert.Equal(typeof(string), restored.Globals[0].DataType);
+        Assert.Equal(typeof(int), restored.Globals[0].DataType);
         Assert.Equal(2.5, (double)restored.Globals[1].Value!);
 
-        var rImport = restored[import.Id];
-        Assert.Equal("battlezone.ter.import", rImport.Type.Id);
-        Assert.IsType<GlobalReference>(rImport.GetRawValue("path"));
-        Assert.Equal(10, rImport.Position.X);
-        Assert.Equal(20, rImport.Position.Y);
+        var restoredSource = restored[source.Id];
+        Assert.Equal("field.flat", restoredSource.Type.Id);
+        Assert.IsType<GlobalReference>(restoredSource.GetRawValue("width"));
+        Assert.Equal(10, restoredSource.Position.X);
+        Assert.Equal(20, restoredSource.Position.Y);
 
         Assert.Single(restored.Connections);
         var connection = restored.Connections[0];
-        Assert.Equal("height16", connection.Source.Name);
+        Assert.Equal("field", connection.Source.Name);
         Assert.Equal("value", connection.Target.Name);
-        Assert.Same(rImport, connection.SourceNode);
+        Assert.Same(restoredSource, connection.SourceNode);
     }
 
     [Fact]
@@ -76,21 +76,21 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var serialize = graph.AddNode(registry["battlezone.ter.serialize"].Create());
-        serialize.SetValue("version", 6);
+        var amount = graph.AddNode(registry["value.int32"].Create());
+        amount.SetValue("value", 6);
         var save = graph.AddNode(registry["file.save"].Create());
-        save.SetValue("path", "out.ter");
+        save.SetValue("path", "out.bin");
 
         var json = WorkflowSerializer.Serialize(graph);
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
-        Assert.Equal(6, restored[serialize.Id].GetValue<int>("version"));
-        Assert.Equal("out.ter", restored[save.Id].GetValue<string>("path"));
+        Assert.Equal(6, restored[amount.Id].GetValue<int>("value"));
+        Assert.Equal("out.bin", restored[save.Id].GetValue<string>("path"));
     }
 
     [Fact]
     public void Deserialize_UnknownNodeType_SkipsAndReports()
     {
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "no.such.type" } ] }""";
+        const string json = """{ "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "no.such.type" } ] }""";
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
 
@@ -103,14 +103,14 @@ public class WorkflowTests
     [Fact]
     public void Deserialize_WrongFormat_Throws()
     {
-        const string json = """{ "Format": "bzter.workflow/99", "Nodes": [] }""";
+        const string json = """{ "Format": "unsupported/99", "Nodes": [] }""";
         Assert.Throws<InvalidWorkflowException>(() => WorkflowSerializer.Deserialize(json, StandardNodes.Create()));
     }
 
     [Fact]
     public void Deserialize_BadConnection_SkipsAndReports()
     {
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "value.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.in" } ] }""";
+        const string json = """{ "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "value.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.in" } ] }""";
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
 
@@ -127,7 +127,7 @@ public class WorkflowTests
         // Legacy files stored the 'auto' min/max as -1 (a double). Now that min/max are typed to the
         // element type, a negative value no longer fits an unsigned slot and must degrade to the
         // type default (0) instead of failing the whole load.
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "rasterize.uint8", "Params": { "min": "-1", "max": "20" } } ] }""";
+        const string json = """{ "Nodes": [ { "Id": "n1", "Type": "rasterize.uint8", "Params": { "min": "-1", "max": "20" } } ] }""";
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
         var node = restored["n1"];
         Assert.Equal(0, node.GetValue<byte>("min"));    // -1 -> out of range for byte -> default (auto)
@@ -137,7 +137,7 @@ public class WorkflowTests
     [Fact]
     public void SaveLoad_RoundTripsThroughDisk()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"bzter-workflow-{Guid.NewGuid():N}.json");
+        var path = Path.Combine(Path.GetTempPath(), $"workflow-{Guid.NewGuid():N}.json");
         try
         {
             var graph = new Graph { Name = "disk" };
@@ -160,8 +160,8 @@ public class WorkflowTests
     {
         var registry = StandardNodes.Create();
         var graph = new Graph();
-        var import = graph.AddNode(registry["battlezone.ter.import"].Create());
-        import.SetValue("path", "in.ter");
+        var import = graph.AddNode(registry["file.exists"].Create());
+        import.SetValue("path", "in.bin");
         import.Width = 320f;
         import.Height = 180f;
         import.SplitRatio = 0.3f;
@@ -212,26 +212,12 @@ public class WorkflowTests
     [Fact]
     public void Deserialize_LegacyFileWithoutLayout_UsesDefaults()
     {
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32", "X": 10, "Y": 20 } ] }""";
+        const string json = """{ "Nodes": [ { "Id": "n1", "Type": "value.int32", "X": 10, "Y": 20 } ] }""";
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
         var node = restored["n1"];
         Assert.Equal(200f, node.Width);
         Assert.Equal(96f, node.Height);
         Assert.Equal(0.5f, node.SplitRatio, precision: 4);
-    }
-
-    [Fact]
-    public void Loads_TheCommittedExampleWorkflow()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory,"Workflows","Battlezone terrain.sgwf");
-        var reported = new List<string>();
-        var graph = WorkflowSerializer.Load(path, StandardNodes.Create(), reported.Add);
-        Assert.Empty(reported);
-        var input = Assert.Single(graph.Globals, g => g.Name == "Terrain");
-        Assert.IsType<FilePathEditor>(input.EffectiveEditor);
-        var importer = Assert.Single(graph.Nodes, n => n.Type.Id == "battlezone.ter.import");
-        Assert.Equal(input.Name, Assert.IsType<GlobalReference>(importer.GetRawValue("path")).Name);
-        Assert.Contains(graph.Connections,c => c.SourceNode == importer && c.Source.Name == "height16" && c.TargetNode is OutputNode);
     }
 
     [Fact]
@@ -278,7 +264,7 @@ public class WorkflowTests
     {
         // A workflow file written before waypoint support carries no "Points" arrays; the wire
         // must still load (with no waypoints) rather than fail.
-        const string json = """{ "Format": "bzter.workflow/1", "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "math.add.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.a" } ] }""";
+        const string json = """{ "Nodes": [ { "Id": "n1", "Type": "value.int32" }, { "Id": "n2", "Type": "math.add.int32" } ], "Connections": [ { "From": "n1.value", "To": "n2.a" } ] }""";
         var reported = new List<string>();
         var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create(), reported.Add);
         Assert.Empty(reported);

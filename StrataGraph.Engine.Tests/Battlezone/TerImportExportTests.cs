@@ -5,8 +5,9 @@ using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Types;
 using Xunit;
 
-namespace StrataGraph.Engine.Tests;
+namespace StrataGraph.Engine.Tests.Battlezone;
 
+[Trait("Category", "Battlezone")]
 public class TerImportExportTests(TerrainFixtures maps) : IClassFixture<TerrainFixtures>, IDisposable
 {
     private readonly string _tempDir = Directory.CreateTempSubdirectory("bzter-tests-").FullName;

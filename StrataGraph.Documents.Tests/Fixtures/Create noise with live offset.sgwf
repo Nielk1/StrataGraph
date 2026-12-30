@@ -1,0 +1,23 @@
+{
+  "Name": "Create noise with live offset",
+  "Category": "Importer",
+  "Globals": [
+    {"Name": "Width", "Type": "Int32", "Value": "256"},
+    {"Name": "Height", "Type": "Int32", "Value": "256"},
+    {"Name": "Seed", "Type": "Int32", "Value": "4"},
+    {"Name": "Amount", "Type": "Float32", "Value": "0.25"}
+  ],
+  "Nodes": [
+    {"Id": "noise", "Type": "noise.perlin2d", "Params": {"width": "$Width", "height": "$Height", "seed": "$Seed"}},
+    {"Id": "output", "Type": "meta.output", "Params": {"name": "Height", "semantic": "core.elevation", "sampling": "vertices"}},
+    {"Id": "amount", "Type": "value.float32", "Params": {"value": "$Amount"}},
+    {"Id": "add", "Type": "math.add.float32"},
+    {"Id": "result", "Type": "meta.output", "Params": {"name": "Result"}}
+  ],
+  "Connections": [
+    {"From": "noise.field", "To": "output.value"},
+    {"From": "output.value", "To": "add.a"},
+    {"From": "amount.value", "To": "add.b"},
+    {"From": "add.value", "To": "result.value"}
+  ]
+}

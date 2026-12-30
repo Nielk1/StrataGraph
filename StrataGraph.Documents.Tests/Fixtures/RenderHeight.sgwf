@@ -1,0 +1,14 @@
+{
+  "Name": "Export height PNG",
+  "Nodes": [
+    {"Id": "source", "Type": "document.field", "Params": {"field": "@active"}},
+    {"Id": "render", "Type": "rasterize.float32"},
+    {"Id": "result", "Type": "meta.output", "Params": {"name": "Height"}},
+    {"Id": "fallback", "Type": "noise.perlin2d", "Params": {"seed": "5", "width": "128", "height": "128"}}
+  ],
+  "Connections": [
+    {"From": "source.value", "To": "render.value"},
+    {"From": "render.image", "To": "result.value"},
+    {"From": "fallback.field", "To": "source.fallback"}
+  ]
+}

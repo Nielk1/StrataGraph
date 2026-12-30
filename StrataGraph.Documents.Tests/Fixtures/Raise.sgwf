@@ -1,0 +1,17 @@
+{
+  "Name": "Raise working height",
+  "Globals": [
+    {"Name": "Amount", "Type": "Float32", "Value": "5"}
+  ],
+  "Nodes": [
+    {"Id": "source", "Type": "document.field", "Params": {"field": "@active"}},
+    {"Id": "amount", "Type": "value.float32", "Params": {"value": "$Amount"}},
+    {"Id": "add", "Type": "math.add.float32"},
+    {"Id": "result", "Type": "meta.output", "Params": {"name": "Result"}}
+  ],
+  "Connections": [
+    {"From": "source.value", "To": "add.a"},
+    {"From": "amount.value", "To": "add.b"},
+    {"From": "add.value", "To": "result.value"}
+  ]
+}

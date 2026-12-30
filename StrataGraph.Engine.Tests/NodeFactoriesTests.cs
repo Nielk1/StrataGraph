@@ -81,16 +81,10 @@ public class NodeFactoriesTests
     public void BuiltinEnumsOnPorts_GetValueNodes()
     {
         var registry = StandardNodes.Create();
-        // UVMode & co. appear (as UVMode[,]) on the TER import/export ports -> value nodes are created.
-        Assert.True(registry.Contains("value.uvmode"));
-        Assert.True(registry.Contains("value.tilesymmetry"));
-        Assert.True(registry.Contains("value.tilescale"));
-
-        var uvmode = registry["value.uvmode"];
-        Assert.Equal(typeof(UVMode), uvmode.Inputs[0].DataType);
-        Assert.Equal(typeof(UVMode), uvmode.Outputs[0].DataType);
-        // and it carries the enum editor, like the other value nodes.
-        Assert.IsType<EnumEditor>(uvmode.Inputs[0].Editor);
+        var value = registry[ValueNodeRegistration.IdFor(typeof(PreviewColorMode))!];
+        Assert.Equal(typeof(PreviewColorMode), value.Inputs.Single().DataType);
+        Assert.Equal(typeof(PreviewColorMode), value.Outputs.Single().DataType);
+        Assert.IsType<EnumEditor>(value.Inputs.Single().Editor);
     }
 
     [Fact]

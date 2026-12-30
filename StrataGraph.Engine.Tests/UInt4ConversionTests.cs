@@ -91,7 +91,7 @@ public class UInt4ConversionTests
     public void NodeSetValue_Text_On_UInt4Slot_StoresUInt4()
     {
         // The path the GUI hits when the user types into a UInt4 slot (Node.SetValue).
-        var node = StandardNodes.Create()["rasterize.uint4"].Create();
+        var node = TestGraphs.NumericRegistry()["rasterize.uint4"].Create();
         node.SetValue("min", "7");
         Assert.Equal(new UInt4(7), (UInt4)node.GetRawValue("min")!);
     }
@@ -99,7 +99,7 @@ public class UInt4ConversionTests
     [Fact]
     public void GetValue_Typed_ReadsSlotText_AsUInt4()
     {
-        var node = StandardNodes.Create()["rasterize.uint4"].Create();
+        var node = TestGraphs.NumericRegistry()["rasterize.uint4"].Create();
         node.SetValue("min", "7");
         Assert.Equal(new UInt4(7), node.GetValue<UInt4>("min"));
     }
@@ -109,14 +109,14 @@ public class UInt4ConversionTests
     {
         // Workflow load parses stored text back into the slot type — this threw InvalidCastException
         // for UInt4 before the conversion went through ValueConvert.
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var graph = new Graph();
         var node = graph.AddNode(registry["rasterize.uint4"].Create());
         node.SetValue("min", "3");
         node.SetValue("max", "11");
 
         var json = WorkflowSerializer.Serialize(graph);
-        var restored = WorkflowSerializer.Deserialize(json, StandardNodes.Create());
+        var restored = WorkflowSerializer.Deserialize(json, TestGraphs.NumericRegistry());
 
         var restoredNode = restored.Nodes.Single();
         Assert.Equal(new UInt4(3), restoredNode.GetValue<UInt4>("min"));

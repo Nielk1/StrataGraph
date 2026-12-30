@@ -21,7 +21,7 @@ public class StandardNodesTests
     [Fact]
     public void ExtentsVariants_TakeAndProduceComparableElementTypes()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var extents = registry["extents.uint4"];
         Assert.Equal(typeof(AnyRank<UInt4>), extents.Inputs[0].DataType);
         Assert.Equal(typeof(UInt4), extents.Outputs[0].DataType);

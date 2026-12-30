@@ -46,11 +46,8 @@ public class NodeDiscoveryTests
         Assert.Equal("Null Handling", registry["null.isnull"].Group);
         Assert.Equal("Null Handling", registry["null.coalesce"].Group);
         Assert.Equal("Meta", registry["meta.note"].Group);
-        Assert.Equal("Battlezone", registry["battlezone.ter.import"].Group);
-        Assert.Equal("Battlezone", registry["battlezone.upsample"].Group);
-        Assert.Equal("Battlezone", registry["battlezone.ter.normal.decode"].Group);
-        Assert.Equal("Extents", registry["extents.int16"].Group);
-        Assert.Equal("Rasterize", registry["rasterize.int16"].Group);
+        Assert.Equal("Extents", registry["extents.float32"].Group);
+        Assert.Equal("Rasterize", registry["rasterize.float32"].Group);
         Assert.Equal("Image", registry["image.preview"].Group);
         Assert.Equal("Vector", registry["split.vector3d[,].uint8[,]"].Group);
         Assert.Equal("Cast", registry["cast.float32"].Group);

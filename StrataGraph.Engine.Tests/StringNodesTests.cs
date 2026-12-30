@@ -164,19 +164,26 @@ public class StringNodesTests
     [Fact]
     public async Task TempFilename_IsAUniquePath()
     {
-        // A scalar input yields one path per call; each call produces a distinct name.
-        var first = (string[]?)await Pull("string.path.tempfilename", "seed");
-        var second = (string[]?)await Pull("string.path.tempfilename", "seed");
-        Assert.NotNull(first);
-        Assert.NotNull(second);
-        Assert.Single(first!);
-        Assert.Single(second!);
-        Assert.NotEqual(first![0], second![0]);
+        var created = new List<string>();
+        async Task<string[]> Generate(object input)
+        {
+            var paths = Assert.IsType<string[]>(await Pull("string.path.tempfilename", input));
+            created.AddRange(paths);
+            return paths;
+        }
 
-        // An array input yields one path per element (the element count drives the output count).
-        var many = (string[]?)await Pull("string.path.tempfilename", new[] { "a", "b" });
-        Assert.NotNull(many);
-        Assert.Equal(2, many!.Length);
+        try
+        {
+            var first = Assert.Single(await Generate("seed"));
+            var second = Assert.Single(await Generate("seed"));
+            Assert.NotEqual(first, second);
+            Assert.Equal(2, (await Generate(new[] { "a", "b" })).Length);
+            Assert.All(created, path => Assert.True(File.Exists(path)));
+        }
+        finally
+        {
+            foreach (var path in created) File.Delete(path);
+        }
     }
 
     [Fact]

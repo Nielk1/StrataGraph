@@ -29,23 +29,23 @@ public class WorkflowRegistryStoreTests : IDisposable
     [Fact]
     public void FileEditorPropagatesThroughABoxAndItsParentOnReload()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.FilePickers();
         var child = new Graph();
-        child.AddGlobal(new GlobalVariable { Name = "path", Value = "valley.ter" });
-        child.AddNode(registry["battlezone.ter.import"].Create()).SetPin("path", "path");
+        child.AddGlobal(new GlobalVariable { Name = "path", Value = "input.txt" });
+        child.AddNode(registry["test.txt"].Create()).SetPin("path", "path");
         WorkflowRegistryStore.Save("child", child);
 
         var outer = new Graph();
-        outer.AddGlobal(new GlobalVariable { Name = "input", Value = "map.ter", Editor = new TextEditor() });
+        outer.AddGlobal(new GlobalVariable { Name = "input", Value = "map.txt", Editor = new TextEditor() });
         var box = WorkflowRegistryStore.Box(WorkflowRegistryStore.List().Single(), registry);
         outer.AddNode(box.Create()).SetPin("path", "input");
         WorkflowRegistryStore.Save("outer", outer);
 
-        var loaded = WorkflowRegistryStore.Load("outer", StandardNodes.Create())!;
+        var loaded = WorkflowRegistryStore.Load("outer", TestGraphs.FilePickers())!;
         var actual = Assert.IsType<FilePathEditor>(loaded.Globals.Single().EffectiveEditor);
         Assert.Equal(Assert.IsType<FilePathEditor>(child.Globals.Single().EffectiveEditor).Filter, actual.Filter);
-        Assert.Contains("*.ter", actual.DialogFilter);
-        Assert.Equal("map.ter", loaded.Nodes.Single().GetValue("path"));
+        Assert.Contains("*.txt", actual.DialogFilter);
+        Assert.Equal("map.txt", loaded.Nodes.Single().GetValue("path"));
     }
 
     private static Graph MakeGraph(string name)

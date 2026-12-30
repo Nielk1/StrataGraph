@@ -1,4 +1,3 @@
-using Bz2TerFile;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Workflow;
@@ -11,8 +10,6 @@ public sealed class LiveFieldTests : IDisposable
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
     private string Project => Path.Combine(_folder.FullName,"work.sgproj");
     public void Dispose() => _folder.Delete(true);
-    private static Graph Load(string name) => WorkflowRegistryStore.Load(name,StandardNodes.Create(),
-        issue=>throw new InvalidDataException(issue))!;
     private static void Paint(FieldDocument doc, Field f, object value)
     {
         using var e = doc.Begin("paint");
@@ -20,46 +17,10 @@ public sealed class LiveFieldTests : IDisposable
         e.Commit();
     }
 
-    [Theory]
-    [InlineData(3)]
-    [InlineData(6)]
-    public async Task ImportedLiveGridSurvivesMissingOriginalAndReactsToSettings(int version)
-    {
-        var path = Path.Combine(_folder.FullName,"source.ter");
-        TerFileBase t = version==3 ? new BZ2TerFile(3,0,0,16,16) : new BZCCTerFile(6,0,0,16,16);
-        for(int y=0;y<16;y++) for(int x=0;x<16;x++) t.ColorMap[y,x]=new Color24(0,1,2);
-        t.Write(path);
-        var doc = new FieldDocument();
-        var plan = new WorkflowPlan(doc,null,Load("Battlezone terrain with preview"));
-        plan.Graph.Globals.Single(g=>g.Name=="Terrain").Value=path;
-        await plan.CreateAsync("Original");
-        File.Delete(path);
-        var q=doc.Find("Quantized");
-        var source=doc.Find(version==3 ? "height16" : "height32");
-        Assert.Same(source,Assert.Single(q.Sources));
-        Assert.False(q.Editable);
-        Assert.DoesNotContain(q.Parameters,p=>p.Name=="Terrain");
-        Paint(doc,source,version==3 ? (object)(short)17 : 17f);
-        Assert.Equal(20d,q[0,0]);
-        doc.UpdateParameters(q,new Dictionary<string,string>{{"Step","4"}});
-        Assert.Equal(16d,q[0,0]);
-        doc.Undo();
-        Assert.Equal(20d,q[0,0]);
-        doc.Redo();
-        ProjectStore.Save(doc,Project);
-        doc=ProjectStore.Load(Project);
-        q=doc.Find("Quantized");
-        Assert.Equal(16d,q[0,0]);
-        Paint(doc,q.Root,version==3 ? (object)(short)7 : 7f);
-        Assert.Equal(8d,q[0,0]);
-        Assert.Equal(version==3 ? .1 : 1,q.Spec.Domain.Granularity);
-        Assert.Equal((uint)version,TerFileBase.Read(await TerrainWorkflows.Export(doc)).Version);
-    }
-
     [Fact]
     public async Task ReverseNodeOrderAndMultiStageRecipeFollowInputAndUndo()
     {
-        var g=Load("Create noise with live offset");
+        var g=TestWorkflows.Load("Create noise with live offset");
         var q=g.AddNode(new QuantizeNodeType().Create());
         var output=g.AddNode(new OutputNodeType().Create());
         output.SetValue("name","Final");
@@ -123,37 +84,9 @@ public sealed class LiveFieldTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAcrossRunsAndSaveEmptyProject()
-    {
-        var doc=await TerrainWorkflows.Import(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Valley.ter")));
-        var run=Assert.Single(doc.Runs);
-        var source=doc.Find("height32");
-        await new WorkflowPlan(doc,source,Load("Quantized preview")).CreateAsync("Levels");
-        var preview=doc.Find("Quantized");
-        doc.Delete([],run.Id,["width"]);
-        Assert.Null(doc.Runs.First().Value("width"));
-        doc.Undo();
-        Assert.Equal("192",doc.Runs.First().Value("width"));
-        doc.Delete([source]);
-        Assert.DoesNotContain(preview,doc.Fields);
-        Assert.Single(doc.Runs);
-        Assert.True(doc.Find("layer0").Editable);
-        doc.Undo();
-        Assert.Contains(preview,doc.Fields);
-        doc.Delete([],run.Id,wholeRun:true);
-        Assert.Empty(doc.Runs);
-        Assert.Empty(doc.Fields);
-        ProjectStore.Save(doc,Project);
-        Assert.Empty(ProjectStore.Load(Project).Fields);
-        doc.Undo();
-        Assert.True(doc.HasTemplates);
-        Assert.Contains(preview,doc.Fields);
-    }
-
-    [Fact]
     public async Task MultipleSourceFieldsInvalidateAndDeleteOnlyTheirConsumers()
     {
-        var g=Load("Create flat height");
+        var g=TestWorkflows.Load("Create flat height");
         foreach (var setting in g.Globals.Where(p=>p.Name!="Elevation")) setting.Value=8;
         var registry=StandardNodes.Create();
         var second = g.AddNode(registry["field.flat"].Create());
@@ -194,7 +127,7 @@ public sealed class LiveFieldTests : IDisposable
     public async Task LiveRecipesRejectExternalNodesInEditedManifests()
     {
         var doc=new FieldDocument();
-        await new WorkflowPlan(doc,null,Load("Create noise with live offset")).CreateAsync("Test");
+        await new WorkflowPlan(doc,null,TestWorkflows.Load("Create noise with live offset")).CreateAsync("Test");
         ProjectStore.Save(doc,Project);
         var json=File.ReadAllText(Project);
         Assert.Contains("math.add.float32",json);
@@ -206,7 +139,7 @@ public sealed class LiveFieldTests : IDisposable
     public async Task FixedReferenceHasNoRuntimeParametersOrDependencies()
     {
         var doc=new FieldDocument();
-        await new WorkflowPlan(doc,null,Load("Create noise with live offset")).CreateAsync("Compare",true);
+        await new WorkflowPlan(doc,null,TestWorkflows.Load("Create noise with live offset")).CreateAsync("Compare",true);
         var copy=doc.Find("Result");
         Assert.False(copy.Editable);
         Assert.Empty(copy.Sources);

@@ -27,7 +27,7 @@ public class BitPackTests
     private static async Task<object?> Pull(string packId, string? pattern, params object?[] valueValues)
     {
         var graph = new Graph();
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         var node = graph.AddNode(registry[packId].Create());
         if (pattern is not null)
             node.SetValue("pattern", pattern);
@@ -46,7 +46,7 @@ public class BitPackTests
     [Fact]
     public void Registry_HasAPackerPerUnsignedInt()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         foreach (var id in new[] { "pack.uint4", "pack.uint8", "pack.uint16", "pack.uint32", "pack.uint64" })
             Assert.True(registry.Contains(id), $"missing {id}");
 
@@ -69,7 +69,7 @@ public class BitPackTests
     [Fact]
     public void PaletteDescription_IsAShorterOneLinerThanTheFullDescription()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         foreach (var id in new[] { "pack.uint4", "pack.uint8", "pack.uint16", "pack.uint32", "pack.uint64",
                                    "pack.bitstring.uint4", "pack.bitstring.uint8", "pack.bitstring.uint16", "pack.bitstring.uint32", "pack.bitstring.uint64" })
         {
@@ -85,7 +85,7 @@ public class BitPackTests
     [Fact]
     public void PaletteDescription_DefaultsToTheFullDescription()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         // A node type that does not override PaletteDescription: it should equal the full description (which may be null).
         foreach (var id in new[] { "value.int32", "extents.int16", "cast.int16", "split.vector3d[,].uint8[,]", "compose.vector3d[,].uint8[,]" })
         {
@@ -258,7 +258,7 @@ public class BitPackTests
     [Fact]
     public void Registry_HasAPackBitstringPerUnsignedInt()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         foreach (var id in new[] { "pack.bitstring.uint4", "pack.bitstring.uint8", "pack.bitstring.uint16", "pack.bitstring.uint32", "pack.bitstring.uint64" })
             Assert.True(registry.Contains(id), $"missing {id}");
         Assert.Equal("Bit Pack (bitstring) UInt8", registry["pack.bitstring.uint8"].Name);

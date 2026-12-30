@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
 using StrataGraph.Engine.Nodes;
@@ -12,9 +11,6 @@ public sealed class SurfaceContractTests : IDisposable
 {
     private readonly DirectoryInfo _folder=Directory.CreateTempSubdirectory();
     private string Project => Path.Combine(_folder.FullName,"test.sgproj");
-    private static string Sample => Path.Combine(AppContext.BaseDirectory,"Valley.ter");
-    private static Graph Load(string name) => WorkflowRegistryStore.Load(name,StandardNodes.Create(),
-        issue=>throw new InvalidDataException(issue))!;
     public void Dispose() => _folder.Delete(true);
 
     private static Node Number(Graph graph,string name,string role,float value)
@@ -30,43 +26,9 @@ public sealed class SurfaceContractTests : IDisposable
     }
 
     [Fact]
-    public async Task OutputsDrivePresentationEvenWhenTheFileTemplateIsOmitted()
-    {
-        var graph=Load("Battlezone terrain");
-        graph.RemoveNode(graph["outtemplate"]);
-        graph.Globals.Single(g=>g.Name=="Terrain").Value=Sample;
-        var height=graph["outheight32"];
-        height.SetValue("name","Bedrock");
-        height.SetValue("folder","Map/Surface");
-        graph["outspacing"].SetValue("name","Pitch");
-        var doc=new FieldDocument();
-        var run=await new WorkflowPlan(doc,null,graph).CreateAsync("Example");
-        Assert.False(run.HasTemplate);
-        var field=doc.Find("Example/Map/Surface/Bedrock");
-        Assert.Equal("core.elevation",field.Spec.Semantic);
-        Assert.Equal("battlezone.ter",field.Spec.Material);
-        Assert.Equal((-192d,126d),field.Spec.Domain.World(0,0));
-        Assert.Equal(2,field.Spec.Domain.VertexSpacing);
-        Assert.Equal(32,doc.Find("Example/Clusters/layer0").Spec.Domain.Dx);
-        Assert.Equal("Example/Flags/water",doc.Find("water").Path);
-        Assert.Equal("Example/Terrain/alpha2",doc.Find("alpha2").Path);
-        var export=new WorkflowPlan(doc,field,Load("Write Battlezone terrain"));
-        Assert.Same(field,export.Inputs["height32"]);
-        using (var e=doc.Begin("Calibrate"))
-        {
-            e.SetScale(doc.Find("layer0"),3,.25);
-            e.Commit();
-        }
-        Assert.Equal("3",doc.Runs.Single().Value("Pitch"));
-        Assert.Equal(48,doc.Find("layer0").Spec.Domain.Dx);
-        doc.Undo();
-        Assert.Equal("2",doc.Runs.Single().Value("Pitch"));
-    }
-
-    [Fact]
     public async Task ArbitraryNamesAndWiredHintsSurviveSerializationWithoutChangingData()
     {
-        var graph=Load("Create flat height");
+        var graph=TestWorkflows.Load("Create flat height");
         graph.Globals.Single(g=>g.Name=="Elevation").Value=24f;
         var output=graph["output"];
         output.SetValue("name","Shelf");
@@ -100,8 +62,13 @@ public sealed class SurfaceContractTests : IDisposable
     [Fact]
     public async Task SnapshotsAndCombinedUndoPreserveSurfaceProperties()
     {
-        var doc=await TerrainWorkflows.Import(File.ReadAllBytes(Sample));
-        var field=doc.Find("height32");
+        var doc = new FieldDocument();
+        var graph = TestWorkflows.Load("Create flat height");
+        graph["output"].SetValue("material", "test.stone");
+        graph["output"].SetValue("binding", "source");
+        await new WorkflowPlan(doc, null, graph).CreateAsync("Surface");
+        var field = doc.Find("Height");
+        Assert.Equal("source", field.Spec.Binding);
         var before=field.Spec;
         using (var edit=doc.Begin("change scale and topology"))
         {
@@ -128,7 +95,7 @@ public sealed class SurfaceContractTests : IDisposable
     [Fact]
     public async Task UnannotatedWorkflowStillProducesPlainFields()
     {
-        var graph=Load("Create flat height");
+        var graph=TestWorkflows.Load("Create flat height");
         graph["output"].SetValue("semantic","");
         graph["output"].SetValue("sampling","");
         Number(graph,"granularity","",8);
@@ -146,7 +113,7 @@ public sealed class SurfaceContractTests : IDisposable
     [InlineData("surface.width",7.5f)]
     public async Task BadCalibrationIsAtomic(string key,float value)
     {
-        var graph=Load("Create flat height");
+        var graph=TestWorkflows.Load("Create flat height");
         Number(graph,"Setting",key,value);
         var doc=new FieldDocument();
         await Assert.ThrowsAsync<InvalidDataException>(()=>new WorkflowPlan(doc,null,graph).CreateAsync("Bad"));
@@ -158,7 +125,7 @@ public sealed class SurfaceContractTests : IDisposable
     [Fact]
     public async Task InvalidCellLayoutRollsBackRunAndEarlierFields()
     {
-        var graph=Load("Create flat height");
+        var graph=TestWorkflows.Load("Create flat height");
         graph["output"].SetValue("sampling","cells");
         Number(graph,"Columns","surface.width",257);
         Number(graph,"Rows","surface.height",256);
@@ -192,7 +159,7 @@ public sealed class SurfaceContractTests : IDisposable
     [Fact]
     public async Task DataDrivenSplitsRespondToMaskEditsAndCustomProvidersRemainOptional()
     {
-        var g=Load("Create noise with live offset");
+        var g=TestWorkflows.Load("Create noise with live offset");
         g["result"].SetValue("semantic","surface.diagonal");
         g["output"].SetValue("topology","grid.mask");
         var doc=new FieldDocument();
@@ -214,44 +181,5 @@ public sealed class SurfaceContractTests : IDisposable
         Assert.Equal(SurfaceGeometries.Default,geometry.Resolve(f.Spec.Topology).Id);
         geometry.Register(new GridGeometry("test.custom",(_,x,y)=>x==y));
         Assert.Equal("test.custom",geometry.Resolve(f.Spec.Topology).Id);
-    }
-
-    [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task OlderRunsKeepTheirAlignmentAndOpaqueTemplate(int version)
-    {
-        var bytes=File.ReadAllBytes(Sample);
-        var doc=await TerrainWorkflows.Import(bytes);
-        ProjectStore.Save(doc,Project);
-        var manifest=JsonNode.Parse(File.ReadAllText(Project))!.AsObject();
-        manifest["Version"]=version;
-        manifest["Terrain"]=true;
-        var folder=Path.Combine(Project+".data",Guid.Parse(manifest["Generation"]!.ToString()).ToString("N"));
-        var file=Directory.GetFiles(folder,"*.source").Single();
-        File.Move(file,Path.ChangeExtension(file,"ter"));
-        var job=manifest["Runs"]![0]!.AsObject();
-        job["Terrain"]=true;
-        job.Remove("HasTemplate");
-        foreach (var s in job["Scalars"]!.AsArray())
-        {
-            foreach (var k in new[]{"Semantic","Folder","Binding"}) s!.AsObject().Remove(k);
-        }
-        foreach (var n in manifest["Fields"]!.AsArray())
-        {
-            var f=n!.AsObject();
-            f["TerSlot"]=f["Binding"]?.DeepClone();
-            foreach (var k in new[]{"Binding","Material","Topology"}) f.Remove(k);
-            var d=f["Domain"]!.AsObject();
-            d.Remove("ColumnStride");
-            if (d["Name"]!.ToString()=="Cells") d["Name"]="Clusters";
-        }
-        File.WriteAllText(Project,manifest.ToJsonString());
-        doc=ProjectStore.Load(Project);
-        Assert.Equal("Values",doc.Runs.Single().Scalars.First().Folder);
-        Assert.Equal("battlezone.ter",doc.Find("height32").Spec.Material);
-        Assert.Equal(2,doc.Find("layer0").Spec.Domain.VertexSpacing);
-        ProjectStore.Save(doc,Project);
-        Assert.Equal(bytes,await TerrainWorkflows.Export(ProjectStore.Load(Project)));
     }
 }

@@ -18,6 +18,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\Samples\*.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\*.sgwf;Battlezone\Fixtures\*.sgwf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

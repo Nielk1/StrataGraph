@@ -79,18 +79,18 @@ public class ScalarDiscoveryTests
         var graph = WorkflowSerializer.Deserialize("""
             {
               "Globals": [
-                {"Name":"src","Type":"String","Value":"demo.ter","Editor":{"Kind":"text"}},
+                {"Name":"src","Type":"String","Value":"demo.txt","Editor":{"Kind":"text"}},
                 {"Name":"amount","Type":"String","Value":"7","Editor":{"Kind":"text"}},
                 {"Name":"factor","Type":"Double","Value":"0.125"}
               ],
               "Nodes": [
-                {"Id":"import","Type":"battlezone.ter.import","Params":{"path":"$src"}},
+                {"Id":"import","Type":"test.txt","Params":{"path":"$src"}},
                 {"Id":"val","Type":"value.int","Params":{"value":"$amount"}}
               ]
             }
-            """, StandardNodes.Create());
+            """, TestGraphs.FilePickers());
         var editor = Assert.IsType<FilePathEditor>(graph.Globals[0].EffectiveEditor);
-        Assert.Contains("*.ter", editor.DialogFilter);
+        Assert.Contains("*.txt", editor.DialogFilter);
         Assert.Equal(typeof(int), graph.Globals[1].DataType);
         Assert.Equal(7, graph.Globals[1].Value);
         Assert.IsType<NumberEditor>(graph.Globals[1].EffectiveEditor);
@@ -101,12 +101,12 @@ public class ScalarDiscoveryTests
     [Fact]
     public void EditorFollowsSharedPinsAndConflictsLeaveThePreviousPinIntact()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.FilePickers();
         var graph = new Graph();
-        var path = graph.AddGlobal(new GlobalVariable { Name = "path", Value = "map.ter" });
+        var path = graph.AddGlobal(new GlobalVariable { Name = "path", Value = "map.txt" });
         graph.AddGlobal(new GlobalVariable { Name = "amount", Value = "7" });
         var plain = graph.AddNode(registry["value.string"].Create());
-        var picker = graph.AddNode(registry["battlezone.ter.import"].Create());
+        var picker = graph.AddNode(registry["test.txt"].Create());
         var number = graph.AddNode(registry["value.int32"].Create());
         picker.SetPin("path", "path");
         plain.SetPin("value", "path");
@@ -114,18 +114,18 @@ public class ScalarDiscoveryTests
         number.SetPin("value", "amount");
         Assert.Throws<InvalidWorkflowException>(() => number.SetPin("value", "path"));
         Assert.Equal(7, number.GetValue("value"));
-        Assert.Equal("map.ter", path.Value);
+        Assert.Equal("map.txt", path.Value);
         Assert.Throws<InvalidOperationException>(() => path.DataType = typeof(int));
-        var second = graph.AddNode(registry["battlezone.trn2.import"].Create());
+        var second = graph.AddNode(registry["test.csv"].Create());
         second.SetPin("path", "path");
         var combined = Assert.IsType<FilePathEditor>(path.EffectiveEditor).DialogFilter;
-        Assert.Contains("*.ter", combined);
-        Assert.Contains("*.trn", combined);
+        Assert.Contains("*.txt", combined);
+        Assert.Contains("*.csv", combined);
         Assert.Single(combined.Split('|'), part => part == "*.*");
         var directory = graph.AddNode(registry["file.directory.exists"].Create());
         Assert.Throws<InvalidWorkflowException>(() => directory.SetPin("path", "path"));
         second.ClearPin("path");
-        Assert.DoesNotContain("*.trn", Assert.IsType<FilePathEditor>(path.EffectiveEditor).DialogFilter);
+        Assert.DoesNotContain("*.csv", Assert.IsType<FilePathEditor>(path.EffectiveEditor).DialogFilter);
         picker.ClearPin("path");
         Assert.IsType<TextEditor>(path.EffectiveEditor);
         picker.SetPin("path", "path");
@@ -140,7 +140,7 @@ public class ScalarDiscoveryTests
         var graph = WorkflowSerializer.Deserialize("""
             {
               "Nodes":[
-                {"Id":"first","Type":"file.path","Params":{"path":"demo.ter"}},
+                {"Id":"first","Type":"file.path","Params":{"path":"demo.txt"}},
                 {"Id":"second","Type":"file.path"},
                 {"Id":"v","Type":"value.float","Params":{"value":"0.25"}},
                 {"Id":"b","Type":"value.byte","Params":{"value":"9"}}
@@ -152,7 +152,7 @@ public class ScalarDiscoveryTests
         Assert.DoesNotContain("file.path", json);
         var copy = WorkflowSerializer.Deserialize(json, registry);
         Assert.Equal("value.string.file", copy["first"].Type.Id);
-        Assert.Equal("demo.ter", copy["first"].GetValue("value"));
+        Assert.Equal("demo.txt", copy["first"].GetValue("value"));
         Assert.Equal("value.float32", copy["v"].Type.Id);
         Assert.Equal("value.uint8", copy["b"].Type.Id);
         var wire = Assert.Single(copy.Connections);

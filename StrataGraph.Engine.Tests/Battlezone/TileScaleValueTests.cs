@@ -4,13 +4,14 @@ using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Types;
 using Xunit;
 
-namespace StrataGraph.Engine.Tests;
+namespace StrataGraph.Engine.Tests.Battlezone;
 
 /// <summary>
 /// The "battlezone.tilescale.float" node: a specialized enum converter that maps a TileScale to its
 /// tiling scale factor as a Float32, derived from the member name (Half → 0.5, Two → 2.0, …), for a
 /// scalar or an array of any rank.
 /// </summary>
+[Trait("Category", "Battlezone")]
 public class TileScaleValueTests
 {
     private const string NodeId = "battlezone.tilescale.float";

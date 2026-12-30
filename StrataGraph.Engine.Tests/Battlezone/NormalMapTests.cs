@@ -5,13 +5,14 @@ using StrataGraph.Engine.Types;
 using Bz2TerFile;
 using Xunit;
 
-namespace StrataGraph.Engine.Tests;
+namespace StrataGraph.Engine.Tests.Battlezone;
 
 /// <summary>
 /// The BZ2 stored-normal packing (one byte per vertex = an index into the 256-entry pitch/yaw
 /// table) and the nodes that convert it: Normal Decode (byte -> Float32 RGB map), Normal Encode
 /// (Float32 RGB map -> byte) and Normal Generate (height map -> Float32 RGB map).
 /// </summary>
+[Trait("Category", "Battlezone")]
 public class NormalMapTests
 {
     [Fact]

@@ -1,0 +1,16 @@
+{
+  "Name": "Create flat height",
+  "Category": "Importer",
+  "Globals": [
+    {"Name": "Width", "Type": "Int32", "Value": "256"},
+    {"Name": "Height", "Type": "Int32", "Value": "256"},
+    {"Name": "Elevation", "Type": "Float32", "Value": "0"}
+  ],
+  "Nodes": [
+    {"Id": "flat", "Type": "field.flat", "Params": {"width": "$Width", "height": "$Height", "value": "$Elevation"}},
+    {"Id": "output", "Type": "meta.output", "Params": {"name": "Height", "semantic": "core.elevation", "sampling": "vertices"}}
+  ],
+  "Connections": [
+    {"From": "flat.field", "To": "output.value"}
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "Category": "General",
+  "Name": "Battlezone Combat Commander Grid Dimension Decoder",
+  "Globals": [
+    {"Name": "Version", "Type": "Int32", "Value": "0"},
+    {"Name": "MetersPerGrid", "Type": "Float32", "Value": "0"},
+    {"Name": "HeightGranularity", "Type": "Float32", "Value": "0"}
+  ],
+  "Nodes": [
+    {"Id": "n2", "Type": "compare.greaterequal", "Params": {}},
+    {"Id": "n3", "Type": "value.int32", "Params": {"value": "4"}},
+    {"Id": "n4", "Type": "math.multiply.float32", "Params": {}},
+    {"Id": "n5", "Type": "math.multiply.float32", "Params": {}},
+    {"Id": "n6", "Type": "value.float32", "Params": {"value": "0.25"}},
+    {"Id": "n7", "Type": "value.float32", "Params": {"value": "10"}},
+    {"Id": "n1", "Type": "value.float32", "Params": {"value": "$HeightGranularity"}},
+    {"Id": "n8", "Type": "value.float32", "Params": {"value": "$MetersPerGrid"}},
+    {"Id": "n9", "Type": "value.int32", "Params": {"value": "$Version"}},
+    {"Id": "n10", "Type": "meta.output", "Params": {"name": "MetersPerGrid"}},
+    {"Id": "n11", "Type": "meta.output", "Params": {"name": "HeightGranularity"}},
+    {"Id": "n12", "Type": "flow.branch", "Params": {}},
+    {"Id": "n13", "Type": "flow.branch", "Params": {}}
+  ],
+  "Connections": [
+    {"From": "n3.value", "To": "n2.b"},
+    {"From": "n9.value", "To": "n2.a"},
+    {"From": "n2.value", "To": "n12.condition"},
+    {"From": "n2.value", "To": "n13.condition"},
+    {"From": "n4.value", "To": "n12.true"},
+    {"From": "n5.value", "To": "n13.true"},
+    {"From": "n8.value", "To": "n12.false"},
+    {"From": "n1.value", "To": "n13.false"},
+    {"From": "n12.value", "To": "n10.value"},
+    {"From": "n13.value", "To": "n11.value"},
+    {"From": "n8.value", "To": "n4.b"},
+    {"From": "n6.value", "To": "n4.a"},
+    {"From": "n7.value", "To": "n5.a"},
+    {"From": "n1.value", "To": "n5.b"}
+  ]
+}

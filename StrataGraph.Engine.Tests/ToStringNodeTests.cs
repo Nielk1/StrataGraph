@@ -36,7 +36,7 @@ public class ToStringNodeTests
     [Fact]
     public async Task Enums_FormatByMemberName()
     {
-        Assert.Equal("Half", (string?)await Pull(TileScale.Half));
+        Assert.Equal("Hue", (string?)await Pull(PreviewColorMode.Hue));
     }
 
     [Fact]

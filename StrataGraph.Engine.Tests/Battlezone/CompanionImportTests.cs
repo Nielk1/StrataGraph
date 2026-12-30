@@ -8,12 +8,13 @@ using StrataGraph.Engine.Nodes;
 using StrataGraph.Engine.Types;
 using Xunit;
 
-namespace StrataGraph.Engine.Tests;
+namespace StrataGraph.Engine.Tests.Battlezone;
 
 /// <summary>
 /// Exercises the BZMapTools companion-format import nodes (WAT, SKY, zone files) through the graph
 /// evaluator, mirroring the way <see cref="TerImportExportTests"/> drives the TER import node.
 /// </summary>
+[Trait("Category", "Battlezone")]
 public class CompanionImportTests : IDisposable
 {
     private readonly string _tempDir = Directory.CreateTempSubdirectory("bzcompanion-tests-").FullName;

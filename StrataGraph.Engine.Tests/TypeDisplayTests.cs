@@ -43,7 +43,7 @@ public class TypeDisplayTests
     [Fact]
     public void GenericNodeNames_AreTypeSpecific()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         Assert.Equal("Extents (Int16)", registry["extents.int16"].Name);
         Assert.Equal("Extents (Float32)", registry["extents.float32"].Name);
         Assert.Equal("Rasterize (Int16)", registry["rasterize.int16"].Name);
@@ -55,7 +55,7 @@ public class TypeDisplayTests
     [Fact]
     public void DistinctGenericTypes_HaveDistinctNames()
     {
-        var registry = StandardNodes.Create();
+        var registry = TestGraphs.NumericRegistry();
         Assert.NotEqual(registry["extents.int16"].Name, registry["extents.float32"].Name);
         Assert.NotEqual(registry["rasterize.uint4"].Name, registry["rasterize.uint8"].Name);
         Assert.NotEqual(registry["value.float32"].Name, registry["value.int32"].Name);
@@ -83,13 +83,6 @@ public class TypeDisplayTests
 
         var compose3 = registry["compose.vector3d[,].float32[,]"].Create();
         Assert.Equal("Vector3D<Float32>[*]", compose3.Outputs.Single(p => p.Name == "vector").DisplayType);
-
-        // A colour map (TER import) and a normal map are 3-component fields: same array type, named by their node.
-        var import = registry["battlezone.ter.import"].Create();
-        Assert.Equal("Vector3D<UInt8>[,]", import.Outputs.Single(p => p.Name == "color").DisplayType);
-
-        var decode = registry["battlezone.ter.normal.decode"].Create();
-        Assert.Equal("Vector3D<Float32>[*]", decode.Outputs.Single(p => p.Name == "normal").DisplayType);
 
         // A non-vector 2D channel port still derives its label from the array type.
         Assert.Equal("UInt8[*]", split3.Outputs.Single(p => p.Name == "x").DisplayType);
