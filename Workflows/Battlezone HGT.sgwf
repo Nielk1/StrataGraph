@@ -1,0 +1,300 @@
+{
+  "Category": "Importer",
+  "Format": "bzter.workflow/1",
+  "Name": "Battlezone HGT",
+  "Globals": [],
+  "Nodes": [
+    {
+      "Id": "n4",
+      "Type": "battlezone.zone.hgt.import",
+      "X": 1.6,
+      "Y": -111.69001,
+      "Width": 240,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneCols": "1",
+        "zoneRows": "1"
+      }
+    },
+    {
+      "Id": "n5",
+      "Type": "battlezone.zone.lgt.import",
+      "X": 0.8,
+      "Y": 108.009995,
+      "Width": 244,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneEdge": "128",
+        "zoneCols": "1",
+        "zoneRows": "1"
+      }
+    },
+    {
+      "Id": "n6",
+      "Type": "battlezone.zone.mat.import",
+      "X": -4.9615,
+      "Y": -447.67822,
+      "Width": 246,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneCols": "1",
+        "zoneRows": "1"
+      }
+    },
+    {
+      "Id": "n7",
+      "Type": "battlezone.zone.hgt.heuristic",
+      "X": 282.9,
+      "Y": -112.29001,
+      "Width": 258,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneEdge": "128",
+        "minEdge": "1"
+      }
+    },
+    {
+      "Id": "n8",
+      "Type": "battlezone.zone.lgt.heuristic",
+      "X": 290.2,
+      "Y": 107.80999,
+      "Width": 254,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneEdge": "128",
+        "minEdge": "1"
+      }
+    },
+    {
+      "Id": "n9",
+      "Type": "battlezone.zone.mat.heuristic",
+      "X": 277.80606,
+      "Y": -447.12598,
+      "Width": 253,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "zoneEdge": "64",
+        "minEdge": "1"
+      }
+    },
+    {
+      "Id": "n1",
+      "Type": "Highest Score of 3",
+      "Workflow": "Highest Score of 3",
+      "X": 747.3756,
+      "Y": -305.83157,
+      "Width": 225,
+      "Height": 96,
+      "SplitRatio": 0.52722335,
+      "CustomName": "zoneCols",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "score1": "0",
+        "value1": "0",
+        "score2": "0",
+        "value2": "0",
+        "score3": "0",
+        "value3": "0"
+      }
+    },
+    {
+      "Id": "n2",
+      "Type": "Highest Score of 3",
+      "Workflow": "Highest Score of 3",
+      "X": 743.1844,
+      "Y": -78.078804,
+      "Width": 224.3,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "zoneRows",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "score1": "0",
+        "value1": "0",
+        "score2": "0",
+        "value2": "0",
+        "score3": "0",
+        "value3": "0"
+      }
+    },
+    {
+      "Id": "n3",
+      "Type": "battlezone.trn1.import",
+      "X": -43.443424,
+      "Y": -1608.5764,
+      "Width": 284,
+      "Height": 96,
+      "SplitRatio": 0.32169938,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n10",
+      "Type": "value.int32",
+      "X": 315.5698,
+      "Y": -644.2076,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "Const 1280",
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "0"
+      }
+    },
+    {
+      "Id": "n11",
+      "Type": "math.divide.int32",
+      "X": 593.6142,
+      "Y": -713.33997,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "zoneCols",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n12",
+      "Type": "math.divide.int32",
+      "X": 593.6142,
+      "Y": -571.33997,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "zoneRows",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n13",
+      "Type": "null.coalesce",
+      "X": 1173.6141,
+      "Y": -549.33997,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "zoneCols",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n14",
+      "Type": "null.coalesce",
+      "X": 1170.6141,
+      "Y": -419.34,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": "zoneRows",
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    }
+  ],
+  "Connections": [
+    {
+      "From": "n6.stack",
+      "To": "n9.stack"
+    },
+    {
+      "From": "n5.stack",
+      "To": "n8.stack"
+    },
+    {
+      "From": "n4.stack",
+      "To": "n7.stack"
+    },
+    {
+      "From": "n9.score",
+      "To": "n1.score1"
+    },
+    {
+      "From": "n7.score",
+      "To": "n1.score2"
+    },
+    {
+      "From": "n8.score",
+      "To": "n1.score3"
+    },
+    {
+      "From": "n9.score",
+      "To": "n2.score1"
+    },
+    {
+      "From": "n7.score",
+      "To": "n2.score2"
+    },
+    {
+      "From": "n8.score",
+      "To": "n2.score3"
+    },
+    {
+      "From": "n8.zoneRows",
+      "To": "n2.value3"
+    },
+    {
+      "From": "n8.zoneCols",
+      "To": "n1.value3"
+    },
+    {
+      "From": "n7.zoneRows",
+      "To": "n2.value2"
+    },
+    {
+      "From": "n7.zoneCols",
+      "To": "n1.value2"
+    },
+    {
+      "From": "n9.zoneRows",
+      "To": "n2.value1"
+    },
+    {
+      "From": "n9.zoneCols",
+      "To": "n1.value1"
+    },
+    {
+      "From": "n3.Size/Width",
+      "To": "n11.a"
+    },
+    {
+      "From": "n3.Size/Depth",
+      "To": "n12.a"
+    },
+    {
+      "From": "n10.value",
+      "To": "n11.b"
+    },
+    {
+      "From": "n10.value",
+      "To": "n12.b"
+    },
+    {
+      "From": "n11.value",
+      "To": "n13.value"
+    },
+    {
+      "From": "n12.value",
+      "To": "n14.value"
+    },
+    {
+      "From": "n2.output",
+      "To": "n14.fallback"
+    },
+    {
+      "From": "n1.output",
+      "To": "n13.fallback"
+    }
+  ]
+}
