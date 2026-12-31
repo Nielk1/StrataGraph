@@ -14,30 +14,12 @@ public readonly record struct MatCell(ushort Raw)
 }
 
 /// <summary>Optional BZ1 companions share file discovery, stream support and cache invalidation.</summary>
-public abstract class ZoneImportNodeBase(NodeType type, string? extension = null) : Node(type)
+public abstract class ZoneImportNodeBase(NodeType type) : Node(type)
 {
-    internal static PortSpec MapInput() => new("map", typeof(string), null, new FilePathEditor(),
-        "Optional map file. Look for a same-stem companion when no explicit path or stream is supplied.");
-
-    private string? ResolvePath(string? path, string? map)
-    {
-        if (!string.IsNullOrWhiteSpace(path)) return path;
-        if (extension == null || string.IsNullOrWhiteSpace(map)) return null;
-        var candidate = Path.GetFullPath(Path.ChangeExtension(map, extension));
-        if (File.Exists(candidate)) return candidate;
-        // Game archives often mix extension case, even when unpacked on a case-sensitive system.
-        var directory = Path.GetDirectoryName(candidate)!;
-        if (!Directory.Exists(directory)) return null;
-        var name = Path.GetFileName(candidate);
-        return Directory.EnumerateFiles(directory)
-            .Where(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase))
-            .Order(StringComparer.Ordinal).FirstOrDefault();
-    }
-
     public override object? GetContentFingerprint()
     {
-        var path = ResolvePath(GetValue<string>("path"), extension == null ? null : GetValue<string>("map"));
-        if (path == null) return GetValue<StreamValue>("stream") is null ? "empty" : "stream";
+        var path = GetValue<string>("path");
+        if (string.IsNullOrWhiteSpace(path)) return GetValue<StreamValue>("stream") is null ? "empty" : "stream";
         var file = new FileInfo(path);
         return file.Exists ? (path, file.LastWriteTimeUtc.Ticks, file.Length) : "missing-file";
     }
@@ -59,10 +41,7 @@ public abstract class ZoneImportNodeBase(NodeType type, string? extension = null
             return Read(buffer, ctx);
         }
 
-        ctx.TryGetInput<string>("map", out var map);
-        path = ResolvePath(path, map);
-        if (path == null && extension != null) return new Dictionary<string, object?>();
-        if (path == null || !File.Exists(path))
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             throw new NodeConfigurationException(this, $"{Type.Name}: file not found or no input supplied: {path}");
         using var input = File.OpenRead(path);
         return Read(input, ctx);
@@ -72,8 +51,8 @@ public abstract class ZoneImportNodeBase(NodeType type, string? extension = null
 }
 
 /// <summary>Headerless data determines a count, never a shape. Read every complete zone before layout.</summary>
-internal sealed class ZoneStackImport<T>(NodeType type, string extension, int defaultEdge)
-    : ZoneImportNodeBase(type, extension) where T : unmanaged
+internal sealed class ZoneStackImport<T>(NodeType type, int defaultEdge)
+    : ZoneImportNodeBase(type) where T : unmanaged
 {
     protected override IReadOnlyDictionary<string, object?> Read(Stream input, EvaluationContext ctx)
     {
@@ -127,9 +106,8 @@ public abstract class ZoneStackImportType<T> : NodeType where T : unmanaged
         var inputs = new List<PortSpec>
         {
             new("path", typeof(string), null, new FilePathEditor { Filter = $"{label} files (*.{extension})|*.{extension}|All files (*.*)|*.*" },
-                $"Explicit {label} file. Leave blank to use a stream or Map."),
-            PortSpec.Any("stream", "Optional source of zone bytes."),
-            ZoneImportNodeBase.MapInput()
+                $"Explicit {label} file. Leave blank to use a stream."),
+            PortSpec.Any("stream", "Optional source of zone bytes.")
         };
         if (customEdge) inputs.Add(new("zoneEdge", typeof(int), edge, new NumberEditor(), "Samples per zone edge."));
         Inputs = inputs;
@@ -146,7 +124,7 @@ public abstract class ZoneStackImportType<T> : NodeType where T : unmanaged
         new("zoneEdge", typeof(int), "Samples per zone edge.")
     ];
 
-    public override Node Create() => new ZoneStackImport<T>(this, _extension, _edge);
+    public override Node Create() => new ZoneStackImport<T>(this, _edge);
 }
 
 [NodeExport]

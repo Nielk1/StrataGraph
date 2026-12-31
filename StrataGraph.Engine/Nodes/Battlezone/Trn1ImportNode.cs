@@ -2,6 +2,7 @@ using System.Globalization;
 using Bz1TrnFile;
 using StrataGraph.Engine.Core;
 using StrataGraph.Engine.Evaluation;
+using StrataGraph.Engine.Types;
 
 namespace StrataGraph.Engine.Nodes.Battlezone;
 
@@ -12,22 +13,66 @@ namespace StrataGraph.Engine.Nodes.Battlezone;
 /// <c>Section/Key</c> names (e.g. <c>Layer0/ElevationStart</c>, <c>Size/Width</c>) so a workflow can bind
 /// them directly. Width and Depth are BZ1 world extents in meters.
 /// </summary>
-public sealed class Trn1ImportNode : ZoneImportNodeBase
+public sealed class Trn1ImportNode : Node
 {
     /// <summary>The layer sections the TRN format defines (<c>[Layer0]</c>..<c>[Layer7]</c>).</summary>
     internal const int LayerCount = Trn1File.LAYER_COUNT;
 
-    internal Trn1ImportNode(NodeType type) : base(type, "trn") { }
-
-    protected override IReadOnlyDictionary<string, object?> Read(Stream input, EvaluationContext ctx)
-        => BuildOutputs(Trn1File.Read(input));
+    internal Trn1ImportNode(NodeType type) : base(type) { }
 
     /// <summary>
-    /// Builds the node's outputs from a parsed TRN: every key of every <c>[Layer0]</c>..<c>[Layer7]</c>
-    /// section, plus the <c>[Size]</c> map-bounds keys, named <c>Section/Key</c> (e.g.
-    /// <c>Layer0/ElevationStart</c>, <c>Size/Width</c>).
+    /// Resolves the TRN source: an explicit <c>path</c> wins; otherwise a <c>map</c> file's same-stem
+    /// <c>.trn</c> companion is located (extension case is matched case-insensitively, since game
+    /// archives mix case even on case-sensitive systems); otherwise a <c>stream</c> is read.
     /// </summary>
-    public static IReadOnlyDictionary<string, object?> BuildOutputs(Trn1File trn)
+    public override object? GetContentFingerprint()
+    {
+        var path = ResolvePath(GetValue<string>("path"), GetValue<string>("map"));
+        if (path == null) return GetValue<StreamValue>("stream") is null ? "empty" : "stream";
+        var file = new FileInfo(path);
+        return file.Exists ? (path, file.LastWriteTimeUtc.Ticks, file.Length) : "missing-file";
+    }
+
+    public override ValueTask<IReadOnlyDictionary<string, object?>> ComputeAsync(EvaluationContext ctx, CancellationToken cancellation)
+        => new(Task.Run(() => ReadSource(ctx, cancellation), cancellation));
+
+    private static string? ResolvePath(string? path, string? map)
+    {
+        if (!string.IsNullOrWhiteSpace(path)) return path;
+        if (string.IsNullOrWhiteSpace(map)) return null;
+        var candidate = Path.GetFullPath(Path.ChangeExtension(map, "trn"));
+        if (File.Exists(candidate)) return candidate;
+        var directory = Path.GetDirectoryName(candidate)!;
+        if (!Directory.Exists(directory)) return null;
+        var name = Path.GetFileName(candidate);
+        return Directory.EnumerateFiles(directory)
+            .Where(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal).FirstOrDefault();
+    }
+
+    private IReadOnlyDictionary<string, object?> ReadSource(EvaluationContext ctx, CancellationToken cancellation)
+    {
+        ctx.TryGetInput<string>("path", out var path);
+        // StreamValue.HasContent consumes a byte. Read from the current position and leave the stream open.
+        if (string.IsNullOrWhiteSpace(path) && ctx.TryGetInput<StreamValue>("stream", out var source) && source != null)
+        {
+            if (source.Stream.CanSeek) return BuildOutputs(Trn1File.Read(source.Stream));
+            using var buffer = new MemoryStream();
+            source.Stream.CopyTo(buffer);
+            cancellation.ThrowIfCancellationRequested();
+            buffer.Position = 0;
+            return BuildOutputs(Trn1File.Read(buffer));
+        }
+
+        ctx.TryGetInput<string>("map", out var map);
+        path = ResolvePath(path, map);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            throw new NodeConfigurationException(this, $"{Type.Name}: file not found or no input supplied: {path}");
+        using var input = File.OpenRead(path);
+        return BuildOutputs(Trn1File.Read(input));
+    }
+
+    private static IReadOnlyDictionary<string, object?> BuildOutputs(Trn1File trn)
     {
         if (trn is null) throw new ArgumentNullException(nameof(trn));
         var outputs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -73,7 +118,7 @@ public sealed class Trn1ImportNodeType : NodeType
     public override IReadOnlyList<PortSpec> Inputs { get; } = new[]
     {
         new PortSpec("path", typeof(string), null, new FilePathEditor { IsSave = false, Filter = "TRN files (*.trn)|*.trn|All files (*.*)|*.*" }, "Path to the .TRN file."),
-        ZoneImportNodeBase.MapInput(),
+        new PortSpec("map", typeof(string), null, new FilePathEditor(), "Optional map file. Look for a same-stem .trn companion when no explicit path or stream is supplied."),
         PortSpec.Any("stream", "An alternative to 'path': a stream of TRN-file bytes (e.g. from a Standard In source)."),
     };
 
