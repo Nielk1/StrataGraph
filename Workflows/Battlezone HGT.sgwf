@@ -73,10 +73,10 @@
       "Width": 248,
       "Height": 96,
       "SplitRatio": 0.47,
-      "HideUnconnectedPorts": true,
+      "HideUnconnectedPorts": false,
       "Params": {
-        "path": "$HGT",
-        "map": "$Map"
+        "path": "",
+        "map": ""
       }
     },
     {
@@ -87,10 +87,10 @@
       "Width": 248,
       "Height": 96,
       "SplitRatio": 0.47,
-      "HideUnconnectedPorts": true,
+      "HideUnconnectedPorts": false,
       "Params": {
-        "path": "$LGT",
-        "map": "$Map",
+        "path": "",
+        "map": "",
         "zoneEdge": "128"
       }
     },
@@ -102,10 +102,10 @@
       "Width": 248,
       "Height": 96,
       "SplitRatio": 0.47,
-      "HideUnconnectedPorts": true,
+      "HideUnconnectedPorts": false,
       "Params": {
-        "path": "$MAT",
-        "map": "$Map"
+        "path": "",
+        "map": ""
       }
     },
     {
@@ -116,10 +116,10 @@
       "Width": 248,
       "Height": 96,
       "SplitRatio": 0.47,
-      "HideUnconnectedPorts": true,
+      "HideUnconnectedPorts": false,
       "Params": {
-        "path": "$TRN",
-        "map": "$Map"
+        "path": "",
+        "map": ""
       }
     },
     {
@@ -653,6 +653,223 @@
         "topology": "",
         "material": ""
       }
+    },
+    {
+      "Id": "n1",
+      "Type": "value.string.file",
+      "X": -1389.0884,
+      "Y": 428.7096,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "value": "$Map"
+      }
+    },
+    {
+      "Id": "n3",
+      "Type": "value.string.file.%2A.mat",
+      "X": -637.9983,
+      "Y": 577.91486,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$MAT"
+      }
+    },
+    {
+      "Id": "n4",
+      "Type": "value.string.file.%2A.lgt",
+      "X": -625.401,
+      "Y": 365.29156,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$LGT"
+      }
+    },
+    {
+      "Id": "n5",
+      "Type": "value.string.file.%2A.trn",
+      "X": -652.3179,
+      "Y": 959.4325,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$TRN"
+      }
+    },
+    {
+      "Id": "n6",
+      "Type": "string.path.changeextension",
+      "X": -874.47375,
+      "Y": 75.24487,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": ".hgt",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "extension": ".hgt"
+      }
+    },
+    {
+      "Id": "n7",
+      "Type": "string.path.changeextension",
+      "X": -865.17377,
+      "Y": 283.6449,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": ".lgt",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "extension": ".lgt"
+      }
+    },
+    {
+      "Id": "n8",
+      "Type": "string.path.changeextension",
+      "X": -877.3738,
+      "Y": 494.7449,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": ".mat",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "extension": ".mat"
+      }
+    },
+    {
+      "Id": "n9",
+      "Type": "string.path.changeextension",
+      "X": -891.7738,
+      "Y": 854.34485,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "CustomName": ".trn",
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "extension": ".trn"
+      }
+    },
+    {
+      "Id": "n10",
+      "Type": "file.exists",
+      "X": -631.17377,
+      "Y": 63.34487,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": ""
+      }
+    },
+    {
+      "Id": "n11",
+      "Type": "file.exists",
+      "X": -626.8738,
+      "Y": 268.9449,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": ""
+      }
+    },
+    {
+      "Id": "n12",
+      "Type": "file.exists",
+      "X": -633.5738,
+      "Y": 476.74487,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": ""
+      }
+    },
+    {
+      "Id": "n13",
+      "Type": "file.exists",
+      "X": -653.602,
+      "Y": 802.5039,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {
+        "path": ""
+      }
+    },
+    {
+      "Id": "n2",
+      "Type": "value.string.file.%2A.hgt",
+      "X": -627.67377,
+      "Y": 159.9808,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": true,
+      "Params": {
+        "value": "$HGT"
+      }
+    },
+    {
+      "Id": "n14",
+      "Type": "flow.branch",
+      "X": -387.88797,
+      "Y": 74.14899,
+      "Width": 206.26009,
+      "Height": 96,
+      "SplitRatio": 0.6007833,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n15",
+      "Type": "flow.branch",
+      "X": -386.56784,
+      "Y": 280.9249,
+      "Width": 207.76135,
+      "Height": 96,
+      "SplitRatio": 0.6020795,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n16",
+      "Type": "flow.branch",
+      "X": -391.12717,
+      "Y": 492.26358,
+      "Width": 210.22414,
+      "Height": 96,
+      "SplitRatio": 0.6067577,
+      "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n17",
+      "Type": "flow.branch",
+      "X": -409.39377,
+      "Y": 850.41486,
+      "Width": 208.5055,
+      "Height": 96,
+      "SplitRatio": 0.59724003,
+      "HideUnconnectedPorts": true,
+      "Params": {}
     }
   ],
   "Connections": [
@@ -811,6 +1028,102 @@
     {
       "From": "granularity.value",
       "To": "outgranularity.value"
+    },
+    {
+      "From": "n1.value",
+      "To": "n6.value"
+    },
+    {
+      "From": "n1.value",
+      "To": "n7.value"
+    },
+    {
+      "From": "n1.value",
+      "To": "n8.value"
+    },
+    {
+      "From": "n1.value",
+      "To": "n9.value"
+    },
+    {
+      "From": "n6.path",
+      "To": "n10.path"
+    },
+    {
+      "From": "n7.path",
+      "To": "n11.path"
+    },
+    {
+      "From": "n8.path",
+      "To": "n12.path"
+    },
+    {
+      "From": "n9.path",
+      "To": "n13.path"
+    },
+    {
+      "From": "n10.exists",
+      "To": "n14.condition"
+    },
+    {
+      "From": "n11.exists",
+      "To": "n15.condition"
+    },
+    {
+      "From": "n12.exists",
+      "To": "n16.condition"
+    },
+    {
+      "From": "n13.exists",
+      "To": "n17.condition"
+    },
+    {
+      "From": "n9.path",
+      "To": "n17.true"
+    },
+    {
+      "From": "n8.path",
+      "To": "n16.true"
+    },
+    {
+      "From": "n7.path",
+      "To": "n15.true"
+    },
+    {
+      "From": "n6.path",
+      "To": "n14.true"
+    },
+    {
+      "From": "n2.value",
+      "To": "n14.false"
+    },
+    {
+      "From": "n4.value",
+      "To": "n15.false"
+    },
+    {
+      "From": "n3.value",
+      "To": "n16.false"
+    },
+    {
+      "From": "n5.value",
+      "To": "n17.false"
+    },
+    {
+      "From": "n14.value",
+      "To": "hgt.path"
+    },
+    {
+      "From": "n15.value",
+      "To": "lgt.path"
+    },
+    {
+      "From": "n16.value",
+      "To": "mat.path"
+    },
+    {
+      "From": "n17.value",
+      "To": "trn.path"
     }
   ]
 }
