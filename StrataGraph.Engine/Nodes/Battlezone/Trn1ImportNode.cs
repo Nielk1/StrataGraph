@@ -66,10 +66,29 @@ public sealed class Trn1ImportNode : Node
 
         ctx.TryGetInput<string>("map", out var map);
         path = ResolvePath(path, map);
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            throw new NodeConfigurationException(this, $"{Type.Name}: file not found or no input supplied: {path}");
-        using var input = File.OpenRead(path);
-        return BuildOutputs(Trn1File.Read(input));
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            if (!File.Exists(path))
+                throw new NodeConfigurationException(this, $"{Type.Name}: file not found: {path}");
+            using var input = File.OpenRead(path);
+            return BuildOutputs(Trn1File.Read(input));
+        }
+
+        // No source at all: a soft fail. Pass null on for every output so conditional flows can
+        // detect the empty input (the node shows blue rather than red).
+        MarkNulled("No input supplied: neither a 'path' nor a 'stream' was provided.");
+        return EmptyOutputs();
+    }
+
+    /// <summary>
+    /// All-null outputs for the soft-fail passthrough: every output port is null so conditional
+    /// flows can detect the empty input (the node shows blue rather than red).
+    /// </summary>
+    private static IReadOnlyDictionary<string, object?> EmptyOutputs()
+    {
+        var outputs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var spec in Trn1ImportNodeType.OutputSpecs) outputs[spec.Name] = null;
+        return outputs;
     }
 
     private static IReadOnlyDictionary<string, object?> BuildOutputs(Trn1File trn)
@@ -122,7 +141,9 @@ public sealed class Trn1ImportNodeType : NodeType
         PortSpec.Any("stream", "An alternative to 'path': a stream of TRN-file bytes (e.g. from a Standard In source)."),
     };
 
-    public override IReadOnlyList<PortSpec> Outputs { get; } = BuildOutputSpecs();
+    public override IReadOnlyList<PortSpec> Outputs { get; } = OutputSpecs;
+
+    internal static IReadOnlyList<PortSpec> OutputSpecs = BuildOutputSpecs();
 
     private static IReadOnlyList<PortSpec> BuildOutputSpecs()
     {

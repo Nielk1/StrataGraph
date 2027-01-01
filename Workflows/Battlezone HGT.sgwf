@@ -75,8 +75,7 @@
       "SplitRatio": 0.47,
       "HideUnconnectedPorts": false,
       "Params": {
-        "path": "",
-        "map": ""
+        "path": ""
       }
     },
     {
@@ -90,7 +89,6 @@
       "HideUnconnectedPorts": false,
       "Params": {
         "path": "",
-        "map": "",
         "zoneEdge": "128"
       }
     },
@@ -104,8 +102,7 @@
       "SplitRatio": 0.47,
       "HideUnconnectedPorts": false,
       "Params": {
-        "path": "",
-        "map": ""
+        "path": ""
       }
     },
     {
@@ -670,8 +667,8 @@
     {
       "Id": "n3",
       "Type": "value.string.file.%2A.mat",
-      "X": -637.9983,
-      "Y": 577.91486,
+      "X": -513.6983,
+      "Y": 596.61487,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -683,8 +680,8 @@
     {
       "Id": "n4",
       "Type": "value.string.file.%2A.lgt",
-      "X": -625.401,
-      "Y": 365.29156,
+      "X": -508.801,
+      "Y": 374.09155,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -696,8 +693,8 @@
     {
       "Id": "n5",
       "Type": "value.string.file.%2A.trn",
-      "X": -652.3179,
-      "Y": 959.4325,
+      "X": -532.41785,
+      "Y": 981.4325,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -709,8 +706,8 @@
     {
       "Id": "n6",
       "Type": "string.path.changeextension",
-      "X": -874.47375,
-      "Y": 75.24487,
+      "X": -1002.0737,
+      "Y": 80.74487,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -723,8 +720,8 @@
     {
       "Id": "n7",
       "Type": "string.path.changeextension",
-      "X": -865.17377,
-      "Y": 283.6449,
+      "X": -993.8738,
+      "Y": 284.7449,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -737,8 +734,8 @@
     {
       "Id": "n8",
       "Type": "string.path.changeextension",
-      "X": -877.3738,
-      "Y": 494.7449,
+      "X": -1011.5738,
+      "Y": 493.6449,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -751,8 +748,8 @@
     {
       "Id": "n9",
       "Type": "string.path.changeextension",
-      "X": -891.7738,
-      "Y": 854.34485,
+      "X": -1047.9738,
+      "Y": 865.34485,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -765,8 +762,8 @@
     {
       "Id": "n10",
       "Type": "file.exists",
-      "X": -631.17377,
-      "Y": 63.34487,
+      "X": -758.77374,
+      "Y": 51.244873,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -778,7 +775,7 @@
     {
       "Id": "n11",
       "Type": "file.exists",
-      "X": -626.8738,
+      "X": -754.47375,
       "Y": 268.9449,
       "Width": 200,
       "Height": 96,
@@ -791,8 +788,8 @@
     {
       "Id": "n12",
       "Type": "file.exists",
-      "X": -633.5738,
-      "Y": 476.74487,
+      "X": -771.0738,
+      "Y": 473.4449,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -804,8 +801,8 @@
     {
       "Id": "n13",
       "Type": "file.exists",
-      "X": -653.602,
-      "Y": 802.5039,
+      "X": -788.902,
+      "Y": 838.8039,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -817,8 +814,8 @@
     {
       "Id": "n2",
       "Type": "value.string.file.%2A.hgt",
-      "X": -627.67377,
-      "Y": 159.9808,
+      "X": -504.47375,
+      "Y": 174.2808,
       "Width": 200,
       "Height": 96,
       "SplitRatio": 0.5,
@@ -830,8 +827,8 @@
     {
       "Id": "n14",
       "Type": "flow.branch",
-      "X": -387.88797,
-      "Y": 74.14899,
+      "X": -519.88794,
+      "Y": 77.44899,
       "Width": 206.26009,
       "Height": 96,
       "SplitRatio": 0.6007833,
@@ -841,8 +838,8 @@
     {
       "Id": "n15",
       "Type": "flow.branch",
-      "X": -386.56784,
-      "Y": 280.9249,
+      "X": -513.0678,
+      "Y": 278.72488,
       "Width": 207.76135,
       "Height": 96,
       "SplitRatio": 0.6020795,
@@ -852,7 +849,7 @@
     {
       "Id": "n16",
       "Type": "flow.branch",
-      "X": -391.12717,
+      "X": -527.52716,
       "Y": 492.26358,
       "Width": 210.22414,
       "Height": 96,
@@ -863,12 +860,56 @@
     {
       "Id": "n17",
       "Type": "flow.branch",
-      "X": -409.39377,
-      "Y": 850.41486,
+      "X": -538.09375,
+      "Y": 861.41486,
       "Width": 208.5055,
       "Height": 96,
       "SplitRatio": 0.59724003,
       "HideUnconnectedPorts": true,
+      "Params": {}
+    },
+    {
+      "Id": "n18",
+      "Type": "null.coalesce",
+      "X": -266.6735,
+      "Y": 77.50093,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n19",
+      "Type": "null.coalesce",
+      "X": -264.5735,
+      "Y": 261.10095,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n20",
+      "Type": "null.coalesce",
+      "X": -270.1735,
+      "Y": 498.60098,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
+      "Params": {}
+    },
+    {
+      "Id": "n21",
+      "Type": "null.coalesce",
+      "X": -270.2735,
+      "Y": 887.90094,
+      "Width": 200,
+      "Height": 96,
+      "SplitRatio": 0.5,
+      "HideUnconnectedPorts": false,
       "Params": {}
     }
   ],
@@ -1094,35 +1135,51 @@
       "To": "n14.true"
     },
     {
-      "From": "n2.value",
-      "To": "n14.false"
-    },
-    {
-      "From": "n4.value",
-      "To": "n15.false"
+      "From": "n5.value",
+      "To": "n21.fallback"
     },
     {
       "From": "n3.value",
-      "To": "n16.false"
+      "To": "n20.fallback"
     },
     {
-      "From": "n5.value",
-      "To": "n17.false"
+      "From": "n4.value",
+      "To": "n19.fallback"
+    },
+    {
+      "From": "n2.value",
+      "To": "n18.fallback"
     },
     {
       "From": "n14.value",
-      "To": "hgt.path"
+      "To": "n18.value"
     },
     {
       "From": "n15.value",
-      "To": "lgt.path"
+      "To": "n19.value"
     },
     {
       "From": "n16.value",
+      "To": "n20.value"
+    },
+    {
+      "From": "n20.value",
       "To": "mat.path"
     },
     {
+      "From": "n19.value",
+      "To": "lgt.path"
+    },
+    {
+      "From": "n18.value",
+      "To": "hgt.path"
+    },
+    {
       "From": "n17.value",
+      "To": "n21.value"
+    },
+    {
+      "From": "n21.value",
       "To": "trn.path"
     }
   ]

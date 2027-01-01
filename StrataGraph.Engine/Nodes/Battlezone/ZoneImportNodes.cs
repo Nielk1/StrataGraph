@@ -13,7 +13,12 @@ public readonly record struct MatCell(ushort Raw)
     public MatEntry Entry => MatEntry.Decode(Raw);
 }
 
-/// <summary>Optional BZ1 companions share file discovery, stream support and cache invalidation.</summary>
+/// <summary>
+/// Shared import plumbing for the BZ1 zone companions (HGT / HG2 / MAT / LGT): file discovery,
+/// stream support, cache invalidation, and the "soft fail" null passthrough. When no <c>path</c>
+/// and no <c>stream</c> is supplied the node does not fail — it emits all-null outputs and marks
+/// itself <see cref="NodeStatus.Nulled"/>, so conditional flows can treat it as a soft failure.
+/// </summary>
 public abstract class ZoneImportNodeBase(NodeType type) : Node(type)
 {
     public override object? GetContentFingerprint()
@@ -41,11 +46,26 @@ public abstract class ZoneImportNodeBase(NodeType type) : Node(type)
             return Read(buffer, ctx);
         }
 
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            throw new NodeConfigurationException(this, $"{Type.Name}: file not found or no input supplied: {path}");
-        using var input = File.OpenRead(path);
-        return Read(input, ctx);
+        if (!string.IsNullOrWhiteSpace(path))
+        {
+            if (!File.Exists(path))
+                throw new NodeConfigurationException(this, $"{Type.Name}: file not found: {path}");
+            using var input = File.OpenRead(path);
+            return Read(input, ctx);
+        }
+
+        // No source at all: a soft fail. Pass null on for every output so conditional flows can
+        // detect the empty input (the node shows blue rather than red).
+        MarkNulled("No input supplied: neither a 'path' nor a 'stream' was provided.");
+        return EmptyOutputs();
     }
+
+    /// <summary>
+    /// All-null outputs for the soft-fail passthrough. Value-type ports default to zero, which the
+    /// evaluator's default heuristic would read as success, so the node marks itself
+    /// <see cref="NodeStatus.Nulled"/> explicitly (see <see cref="ZoneImportNodeBase"/>).
+    /// </summary>
+    protected abstract IReadOnlyDictionary<string, object?> EmptyOutputs();
 
     protected abstract IReadOnlyDictionary<string, object?> Read(Stream input, EvaluationContext ctx);
 }
@@ -54,6 +74,12 @@ public abstract class ZoneImportNodeBase(NodeType type) : Node(type)
 internal sealed class ZoneStackImport<T>(NodeType type, int defaultEdge)
     : ZoneImportNodeBase(type) where T : unmanaged
 {
+    protected override IReadOnlyDictionary<string, object?> EmptyOutputs()
+        => new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["stack"] = null, ["numZones"] = null, ["zoneEdge"] = null
+        };
+
     protected override IReadOnlyDictionary<string, object?> Read(Stream input, EvaluationContext ctx)
     {
         int edge = ctx.TryGetInput<int>("zoneEdge", out var supplied) ? supplied : defaultEdge;
@@ -145,6 +171,14 @@ public sealed class MatImportNodeType() : ZoneStackImportType<MatCell>("mat", Zo
 public sealed class Hg2ImportNode : ZoneImportNodeBase
 {
     internal Hg2ImportNode(NodeType type) : base(type) { }
+
+    protected override IReadOnlyDictionary<string, object?> EmptyOutputs()
+        => new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["stack"] = null, ["zoneCols"] = null, ["zoneRows"] = null, ["zoneEdge"] = null,
+            ["width"] = null, ["height"] = null, ["numZones"] = null,
+            ["structureVersion"] = null, ["zoneBits"] = null, ["mapVersion"] = null,
+        };
 
     protected override IReadOnlyDictionary<string, object?> Read(Stream input, EvaluationContext ctx)
     {

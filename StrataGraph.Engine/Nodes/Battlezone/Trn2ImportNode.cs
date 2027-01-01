@@ -42,7 +42,10 @@ public sealed class Trn2ImportNode : Node
         }
         else
         {
-            throw new NodeConfigurationException(this, $"{Type.Name}: no TRN input — neither a 'path' nor a 'stream' was provided.");
+            // No source at all: a soft fail. Pass null on for every output so conditional flows can
+            // detect the empty input (the node shows blue rather than red).
+            MarkNulled("No input supplied: neither a 'path' nor a 'stream' was provided.");
+            return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(EmptyOutputs());
         }
 
         var task = Task.Run(() =>
@@ -71,6 +74,17 @@ public sealed class Trn2ImportNode : Node
 
         return outputs;
     }
+
+    /// <summary>
+    /// All-null outputs for the soft-fail passthrough: every output port is null so conditional
+    /// flows can detect the empty input (the node shows blue rather than red).
+    /// </summary>
+    private static IReadOnlyDictionary<string, object?> EmptyOutputs()
+        => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Size/MetersPerGrid"] = null,
+            ["Size/HeightGranularity"] = null,
+        };
 }
 
 /// <summary>The "battlezone.trn2.import" node type: reads a Battlezone <c>.TRN</c> configuration file.</summary>

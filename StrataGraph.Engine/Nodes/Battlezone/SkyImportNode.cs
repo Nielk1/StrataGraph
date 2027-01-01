@@ -15,6 +15,17 @@ public sealed class SkyImportNode : Node
 {
     internal SkyImportNode(NodeType type) : base(type) { }
 
+    /// <summary>
+    /// All-null outputs for the soft-fail passthrough: every output port is null so conditional
+    /// flows can detect the empty input (the node shows blue rather than red).
+    /// </summary>
+    private static IReadOnlyDictionary<string, object?> EmptyOutputs()
+    {
+        var outputs = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var spec in SkyImportNodeType.OutputSpecs) outputs[spec.Name] = null;
+        return outputs;
+    }
+
     public override object? GetContentFingerprint()
     {
         var path = GetValue<string>("path");
@@ -43,7 +54,10 @@ public sealed class SkyImportNode : Node
         }
         else
         {
-            throw new NodeConfigurationException(this, "No SKY input: neither a 'path' nor a 'stream' was provided.");
+            // No source at all: a soft fail. Pass null on for every output so conditional flows can
+            // detect the empty input (the node shows blue rather than red).
+            MarkNulled("No input supplied: neither a 'path' nor a 'stream' was provided.");
+            return ValueTask.FromResult<IReadOnlyDictionary<string, object?>>(EmptyOutputs());
         }
 
         var task = Task.Run(() =>
@@ -118,7 +132,9 @@ public sealed class SkyImportNodeType : NodeType
         PortSpec.Any("stream", "An alternative to 'path': a stream of SKY bytes (e.g. from a Standard In source)."),
     };
 
-    public override IReadOnlyList<PortSpec> Outputs { get; } = new[]
+    public override IReadOnlyList<PortSpec> Outputs { get; } = OutputSpecs;
+
+    internal static IReadOnlyList<PortSpec> OutputSpecs = new[]
     {
         new PortSpec("template", typeof(RawContent), "Original bytes for round-tripping."),
         new PortSpec("version", typeof(int)),
